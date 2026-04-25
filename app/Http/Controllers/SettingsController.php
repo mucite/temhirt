@@ -1,0 +1,600 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Invite;
+use App\Models\School;
+use App\Models\SchoolClass;
+use App\Models\Session as SessionRow;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
+
+class SettingsController extends Controller
+{
+    public function index(Request $request)
+    {
+        return view('settings.index');
+    }
+
+    /** Account ─────────────────────────────────────────── */
+    public function account(Request $request)
+    {
+        return view('settings.account');
+    }
+
+    public function updateAccount(Request $request)
+    {
+        $me = $request->attributes->get('me');
+
+        // Identity-affecting fields (name + email) are principal-only. For
+        // teachers, both are read-only on the form and silently ignored on
+        // submit — only the principal can rename or rotate a teacher's
+        // login. Closes two impersonation/abuse paths:
+        //   - "departing teacher reroutes their own login" (email)
+        //   - "teacher renames to look like the principal" (name)
+        $rules = [
+            'current_password' => 'nullable|string',
+            'new_password'     => ['nullable', 'string', Password::defaults()],
+        ];
+        if ($me->isPrincipal()) {
+            $rules['name']  = 'required|string|max:255';
+            $rules['email'] = 'required|email|max:320|unique:users,email,'.$me->id.',id';
+        }
+        $data = $request->validate($rules);
+
+        $patch = [];
+        if ($me->isPrincipal() && isset($data['name'])) {
+            $patch['name'] = $data['name'];
+        }
+
+        // Email change for principals: require current password re-entry
+        // (same friction as the password change flow). Skip the check when
+        // the email is unchanged — saving the form with no email edit
+        // shouldn't ask for the password.
+        if ($me->isPrincipal() && isset($data['email'])) {
+            $newEmail = strtolower($data['email']);
+            if ($newEmail !== strtolower($me->email)) {
+                if (! $data['current_password'] || ! Hash::check($data['current_password'], $me->password_hash)) {
+                    return back()->with('error', __('set.account.emailNeedsPw'))->withInput();
+                }
+                // Changing the email invalidates any prior verification —
+                // the principal must re-prove the new address binds to a
+                // real phone before paid features unlock.
+                $patch['email']             = $newEmail;
+                $patch['email_verified_at'] = null;
+                $patch['phone_verified_at'] = null;
+            }
+        }
+
+        if (! empty($data['new_password'])) {
+            if (! $data['current_password'] || ! Hash::check($data['current_password'], $me->password_hash)) {
+                return back()->with('error', __('set.account.wrongPw'));
+            }
+            $patch['password_hash'] = Hash::make($data['new_password']);
+        }
+
+        User::where('id', $me->id)->update($patch);
+        return back()->with('toast', __('common.saved'));
+    }
+
+    /** School profile ──────────────────────────────────── */
+    public function school(Request $request)   { return view('settings.school'); }
+
+    public function updateSchool(Request $request)
+    {
+        // Normalize the phone before validation so any reasonable Ethiopian
+        // shape (0911..., 911..., +251 911...) is accepted, then enforce the
+        // canonical 0XXXXXXXXX pattern. Mirrors the signup flow exactly so
+        // there's only one valid persisted shape across the schema.
+        if ($raw = $request->input('phone')) {
+            $n = \App\Support\EthiopianPhone::normalize($raw);
+            if ($n) $request->merge(['phone' => $n]);
+        }
+
+        // sms_sender is intentionally NOT in this list — schools can't set
+        // their own sender from the UI. The sender ID has to be registered
+        // and approved with the SMS provider first; only platform staff can
+        // set the column once that approval is in hand.
+        $data = $request->validate([
+            'name'    => 'required|string|max:255',
+            'phone'   => 'required|regex:/^0\d{9}$/',
+            'address' => 'nullable|string|max:255',
+        ]);
+        School::where('id', $request->attributes->get('me')->school_id)->update($data);
+        return back()->with('toast', __('common.saved'));
+    }
+
+    /** Structure (grade levels + sections) ─────────────── */
+    public function structure(Request $request)
+    {
+        $me = $request->attributes->get('me');
+
+        // If the school hasn't saved an explicit list yet, derive what's
+        // already in use from existing classes — so the page shows reality
+        // instead of an empty form. Saving then promotes it to a real config.
+        $gradeLevels = $me->school->effectiveGradeLevels();
+        $sections    = $me->school->hasCustomSections() ? $me->school->effectiveSections() : [];
+
+        if (empty($gradeLevels) || empty($sections)) {
+            $existing = SchoolClass::where('school_id', $me->school_id)->get(['name', 'grade_level']);
+
+            if (empty($gradeLevels)) {
+                $gradeLevels = $existing
+                    ->pluck('grade_level')
+                    ->filter(fn ($g) => trim((string) $g) !== '')
+                    ->map(fn ($g) => trim((string) $g))
+                    ->unique()
+                    ->sort(fn ($a, $b) => is_numeric($a) && is_numeric($b) ? ((int) $a <=> (int) $b) : strcmp($a, $b))
+                    ->values()
+                    ->all();
+            }
+
+            if (empty($sections)) {
+                // Infer sections from class names like "Grade 4A", "5B", "1 - C".
+                // Anything trailing the grade level is captured as the section.
+                $sections = $existing
+                    ->map(function ($c) {
+                        if (preg_match('/([A-Za-z])\s*$/u', trim((string) $c->name), $m)) {
+                            return strtoupper($m[1]);
+                        }
+                        return null;
+                    })
+                    ->filter()
+                    ->unique()
+                    ->sort()
+                    ->values()
+                    ->all();
+                if (empty($sections)) $sections = ['A', 'B'];
+            }
+        }
+
+        return view('settings.structure', [
+            'gradeLevels'       => $gradeLevels,
+            'sections'          => $sections,
+            'hasCustomGrades'   => $me->school->hasCustomGradeLevels(),
+            'hasCustomSections' => $me->school->hasCustomSections(),
+            'classCount'        => SchoolClass::where('school_id', $me->school_id)->count(),
+        ]);
+    }
+
+    public function updateStructure(Request $request)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) abort(403);
+
+        $data = $request->validate([
+            'grade_levels'   => 'nullable|array|max:20',
+            'grade_levels.*' => 'required|string|max:16',
+            'sections'       => 'nullable|array|max:20',
+            'sections.*'     => 'required|string|max:8',
+        ]);
+
+        $clean = function (array $list, callable $key) {
+            return collect($list)
+                ->map(fn ($v) => trim($v))
+                ->filter(fn ($v) => $v !== '')
+                ->unique($key)
+                ->values()
+                ->all();
+        };
+
+        $grades   = $clean($data['grade_levels'] ?? [], fn ($g) => $g);
+        $sections = $clean($data['sections'] ?? [], fn ($s) => mb_strtoupper($s));
+
+        // Sort grades naturally so "10" comes after "9", and sections alphabetically.
+        usort($grades, fn ($a, $b) => is_numeric($a) && is_numeric($b) ? ((int) $a <=> (int) $b) : strcmp($a, $b));
+        sort($sections);
+
+        School::where('id', $me->school_id)->update([
+            'grade_levels' => empty($grades)   ? null : $grades,
+            'sections'     => empty($sections) ? null : $sections,
+        ]);
+        return back()->with('toast', __('common.saved'));
+    }
+
+    /** Subjects (per-grade-level grading list) ─────────── */
+    public function subjects(Request $request)
+    {
+        $me = $request->attributes->get('me');
+
+        // Distinct grade levels the school actually uses (from existing classes).
+        // Only show editor sections for grades that have at least one class —
+        // there's no point editing subjects for grades the school doesn't teach.
+        $gradeLevels = SchoolClass::where('school_id', $me->school_id)
+            ->whereNotNull('grade_level')
+            ->where('grade_level', '!=', '')
+            ->distinct()
+            ->orderBy('grade_level')
+            ->pluck('grade_level')
+            ->all();
+
+        $saved = is_array($me->school->subjects) ? $me->school->subjects : [];
+        // Build [gradeLevel => list] for the view, falling back to platform
+        // defaults so each grade starts with a sensible seed.
+        $subjectsByGrade = [];
+        foreach ($gradeLevels as $g) {
+            $subjectsByGrade[$g] = $me->school->effectiveSubjects($g);
+        }
+
+        return view('settings.subjects', [
+            'gradeLevels'     => $gradeLevels,
+            'subjectsByGrade' => $subjectsByGrade,
+            'savedRaw'        => $saved,
+        ]);
+    }
+
+    public function updateSubjects(Request $request)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) abort(403);
+
+        $data = $request->validate([
+            'subjects'     => 'required|array|min:1',
+            'subjects.*'   => 'required|array|min:1|max:30',
+            'subjects.*.*' => 'required|string|min:1|max:60',
+        ]);
+
+        // Per-grade trim + dedupe (case-insensitive) + drop empties. Empty
+        // grades are dropped so the JSON only carries grades that actually
+        // have a saved list.
+        $clean = [];
+        foreach ($data['subjects'] as $grade => $list) {
+            $cleaned = collect($list)
+                ->map(fn ($s) => trim($s))
+                ->filter(fn ($s) => $s !== '')
+                ->unique(fn ($s) => mb_strtolower($s))
+                ->values()
+                ->all();
+            if (! empty($cleaned)) {
+                $clean[(string) $grade] = $cleaned;
+            }
+        }
+
+        if (empty($clean)) {
+            return back()->with('error', __('set.subjects.error.empty'));
+        }
+
+        School::where('id', $me->school_id)->update(['subjects' => $clean]);
+        return back()->with('toast', __('common.saved'));
+    }
+
+    /** Classes ──────────────────────────────────────────── */
+    public function classes(Request $request)
+    {
+        $me = $request->attributes->get('me');
+        $classes = SchoolClass::where('school_id', $me->school_id)
+            ->orderBy('name')
+            ->get();
+        $counts = DB::table('students')
+            ->whereIn('class_id', $classes->pluck('id'))
+            ->where('is_active', 1)
+            ->selectRaw('class_id, count(*) as c')
+            ->groupBy('class_id')
+            ->pluck('c', 'class_id');
+        $classes->each(fn ($c) => $c->student_count = (int) ($counts[$c->id] ?? 0));
+
+        return view('settings.classes', [
+            'classes'     => $classes,
+            'gradeLevels' => $me->school->effectiveGradeLevels(),
+            'sections'    => $me->school->effectiveSections(),
+            'hasStructure'=> $me->school->hasCustomGradeLevels() && $me->school->hasCustomSections(),
+        ]);
+    }
+
+    public function storeClass(Request $request)
+    {
+        $data = $request->validate([
+            'name'        => 'required|string|min:2|max:30',
+            'grade_level' => 'nullable|string|max:64',
+        ]);
+        SchoolClass::create([
+            'id'        => (string) Str::uuid(),
+            'school_id' => $request->attributes->get('me')->school_id,
+            ...$data,
+        ]);
+        return back()->with('toast', __('common.saved'));
+    }
+
+    public function updateClass(Request $request, string $class)
+    {
+        $data = $request->validate([
+            'name'        => 'required|string|min:2|max:30',
+            'grade_level' => 'nullable|string|max:64',
+        ]);
+        SchoolClass::where('id', $class)
+            ->where('school_id', $request->attributes->get('me')->school_id)
+            ->update($data);
+        return back()->with('toast', __('common.saved'));
+    }
+
+    public function deleteClass(Request $request, string $class)
+    {
+        $row = SchoolClass::where('id', $class)
+            ->where('school_id', $request->attributes->get('me')->school_id)
+            ->firstOrFail();
+        if ($row->students()->where('is_active', true)->exists()) {
+            return back()->with('error', __('set.classes.hasStudents'));
+        }
+        $row->delete();
+        return back()->with('toast', __('common.deleted'));
+    }
+
+    /** Teachers ─────────────────────────────────────────── */
+    public function teachers(Request $request)
+    {
+        $me = $request->attributes->get('me');
+        $teachers = User::where('school_id', $me->school_id)->orderBy('name')->get();
+
+        $assignments = DB::table('teacher_classes')
+            ->join('classes', 'classes.id', '=', 'teacher_classes.class_id')
+            ->whereIn('teacher_classes.teacher_id', $teachers->pluck('id'))
+            ->select('teacher_classes.teacher_id', 'teacher_classes.is_primary', 'teacher_classes.subjects',
+                     'classes.id as class_id', 'classes.name as class_name', 'classes.grade_level')
+            ->get()->groupBy('teacher_id');
+
+        $teachers->each(function ($t) use ($assignments) {
+            $t->classes = $assignments->get($t->id, collect())->map(function ($a) {
+                $subj = is_string($a->subjects) ? json_decode($a->subjects, true) : $a->subjects;
+                return [
+                    'id'        => $a->class_id,
+                    'name'      => $a->class_name,
+                    'gradeLevel'=> $a->grade_level,
+                    'isPrimary' => (bool) $a->is_primary,
+                    'subjects'  => is_array($subj) ? array_values($subj) : [],
+                ];
+            })->values();
+        });
+
+        $invites = Invite::where('school_id', $me->school_id)
+            ->whereNull('accepted_at')
+            ->whereNull('cancelled_at')
+            ->get();
+        $classes = SchoolClass::where('school_id', $me->school_id)->orderBy('name')->get();
+
+        // School-wide subject map keyed by grade level — fed to the assignment
+        // editor so the picker shows the right list per class.
+        $schoolSubjectsByGrade = [];
+        foreach ($classes as $c) {
+            $g = $c->grade_level ?? null;
+            if ($g !== null && ! isset($schoolSubjectsByGrade[$g])) {
+                $schoolSubjectsByGrade[$g] = $me->school->effectiveSubjects($g);
+            }
+        }
+
+        return view('settings.teachers', compact('teachers', 'invites', 'classes', 'schoolSubjectsByGrade'));
+    }
+
+    public function updateTeacherAssignments(Request $request, string $teacher)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) abort(403);
+
+        $target = User::where('id', $teacher)->where('school_id', $me->school_id)->firstOrFail();
+
+        $data = $request->validate([
+            // Assignments[classId] = ['is_primary' => bool, 'subjects' => [array]]
+            'assignments'              => 'nullable|array',
+            'assignments.*.subjects'   => 'nullable|array',
+            'assignments.*.subjects.*' => 'string|max:60',
+            'assignments.*.is_primary' => 'nullable|boolean',
+        ]);
+
+        $valid = SchoolClass::where('school_id', $me->school_id)
+            ->whereIn('id', array_keys($data['assignments'] ?? []))
+            ->pluck('id')->all();
+
+        DB::transaction(function () use ($target, $data, $valid) {
+            // Remove rows for any class no longer in the submitted set.
+            DB::table('teacher_classes')
+                ->where('teacher_id', $target->id)
+                ->whereNotIn('class_id', $valid)
+                ->delete();
+
+            foreach ($valid as $classId) {
+                $row = $data['assignments'][$classId] ?? [];
+                $subjects = collect($row['subjects'] ?? [])
+                    ->map(fn ($s) => trim($s))
+                    ->filter(fn ($s) => $s !== '')
+                    ->unique(fn ($s) => mb_strtolower($s))
+                    ->values()->all();
+
+                DB::table('teacher_classes')->updateOrInsert(
+                    ['teacher_id' => $target->id, 'class_id' => $classId],
+                    [
+                        'is_primary' => ! empty($row['is_primary']),
+                        'subjects'   => empty($subjects) ? null : json_encode($subjects),
+                        'created_at' => now(),
+                    ],
+                );
+            }
+        });
+
+        return back()->with('toast', __('common.saved'));
+    }
+
+    public function inviteTeacher(Request $request)
+    {
+        $data = $request->validate([
+            'name'                       => 'required|string|min:2|max:255',
+            'email'                      => 'required|email|max:320',
+            'role'                       => 'nullable|in:teacher,principal',
+            // New structured shape: assignments[classId][is_primary], assignments[classId][subjects][]
+            'assignments'                => 'nullable|array',
+            'assignments.*.is_primary'   => 'nullable|boolean',
+            'assignments.*.subjects'     => 'nullable|array',
+            'assignments.*.subjects.*'   => 'string|max:60',
+        ]);
+        $me = $request->attributes->get('me');
+
+        if (User::where('school_id', $me->school_id)->where('email', strtolower($data['email']))->exists()) {
+            return back()->with('error', __('tch.inviteEmailTaken'))->withInput();
+        }
+
+        // Build the structured assignments payload — only keep entries for
+        // classes that actually belong to this school. Each row stores its
+        // class_id, the chosen subjects, and the is_primary flag.
+        $validClassIds = SchoolClass::where('school_id', $me->school_id)
+            ->whereIn('id', array_keys($data['assignments'] ?? []))
+            ->pluck('id')->all();
+
+        $structured = [];
+        foreach ($validClassIds as $classId) {
+            $row = $data['assignments'][$classId] ?? [];
+            $subjects = collect($row['subjects'] ?? [])
+                ->map(fn ($s) => trim($s))
+                ->filter(fn ($s) => $s !== '')
+                ->unique(fn ($s) => mb_strtolower($s))
+                ->values()->all();
+            $structured[] = [
+                'class_id'   => $classId,
+                'subjects'   => $subjects,
+                'is_primary' => ! empty($row['is_primary']),
+            ];
+        }
+
+        $token = Str::random(48);
+        Invite::create([
+            'id'              => $token,
+            'school_id'       => $me->school_id,
+            'email'           => strtolower($data['email']),
+            'name'            => $data['name'],
+            'role'            => $data['role'] ?? 'teacher',
+            'invited_by'      => $me->id,
+            'expires_at'      => now()->addDays(14),
+            'assigned_classes'=> json_encode($structured),
+        ]);
+
+        $url = url('/join/'.$token);
+        return back()
+            ->with('toast', __('tch.inviteCreated'))
+            ->with('inviteUrl', $url);
+    }
+
+    /**
+     * Soft-revoke a teacher: stamp deactivated_at, kill all sessions, and
+     * clear class assignments. The user row stays around so attendance and
+     * grade history they recorded keeps a valid foreign key.
+     *
+     * Guards:
+     *   - principal-only (route-level + recheck)
+     *   - target must belong to this school
+     *   - can't revoke yourself (would lock you out)
+     *   - can't revoke the last active principal of the school
+     */
+    public function revokeTeacher(Request $request, string $teacher)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) abort(403);
+
+        $target = User::where('id', $teacher)
+            ->where('school_id', $me->school_id)
+            ->firstOrFail();
+
+        if ($target->id === $me->id) {
+            return back()->with('error', __('tch.revoke.cantSelf'));
+        }
+        if ($target->role === 'principal') {
+            $otherActivePrincipals = User::where('school_id', $me->school_id)
+                ->where('role', 'principal')
+                ->whereNull('deactivated_at')
+                ->where('id', '!=', $target->id)
+                ->count();
+            if ($otherActivePrincipals === 0) {
+                return back()->with('error', __('tch.revoke.lastPrincipal'));
+            }
+        }
+
+        DB::transaction(function () use ($target, $me) {
+            User::where('id', $target->id)->update([
+                'deactivated_at' => now(),
+                'deactivated_by' => $me->id,
+            ]);
+            DB::table('teacher_classes')->where('teacher_id', $target->id)->delete();
+            SessionRow::where('user_id', $target->id)->delete();
+        });
+
+        return back()->with('toast', __('tch.revoke.done', ['name' => $target->name]));
+    }
+
+    public function restoreTeacher(Request $request, string $teacher)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) abort(403);
+
+        $target = User::where('id', $teacher)
+            ->where('school_id', $me->school_id)
+            ->whereNotNull('deactivated_at')
+            ->firstOrFail();
+
+        User::where('id', $target->id)->update([
+            'deactivated_at' => null,
+            'deactivated_by' => null,
+        ]);
+        return back()->with('toast', __('tch.restore.done', ['name' => $target->name]));
+    }
+
+    /**
+     * Promote a teacher to principal, or demote a principal to teacher.
+     * Demotion is blocked for the last active principal so the school is
+     * never left without one.
+     */
+    public function updateTeacherRole(Request $request, string $teacher)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) abort(403);
+
+        $data = $request->validate([
+            'role' => 'required|in:teacher,principal',
+        ]);
+
+        $target = User::where('id', $teacher)
+            ->where('school_id', $me->school_id)
+            ->firstOrFail();
+
+        if ($target->id === $me->id && $data['role'] !== 'principal') {
+            return back()->with('error', __('tch.role.cantDemoteSelf'));
+        }
+        if ($target->role === 'principal' && $data['role'] !== 'principal') {
+            $otherActivePrincipals = User::where('school_id', $me->school_id)
+                ->where('role', 'principal')
+                ->whereNull('deactivated_at')
+                ->where('id', '!=', $target->id)
+                ->count();
+            if ($otherActivePrincipals === 0) {
+                return back()->with('error', __('tch.role.lastPrincipal'));
+            }
+        }
+
+        User::where('id', $target->id)->update(['role' => $data['role']]);
+        return back()->with('toast', __('tch.role.done', ['name' => $target->name]));
+    }
+
+    public function cancelInvite(Request $request, string $token)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) abort(403);
+
+        // Scope to the school so a principal of school A can't revoke
+        // school B's invite even if they guess the token. Soft-cancel via
+        // a `cancelled_at` timestamp + audit fields so we keep the trail.
+        $invite = Invite::where('id', $token)
+            ->where('school_id', $me->school_id)
+            ->whereNull('accepted_at')
+            ->whereNull('cancelled_at')
+            ->first();
+
+        if (! $invite) {
+            return back()->with('error', __('tch.invite.notFound'));
+        }
+
+        $invite->update([
+            'cancelled_at' => now(),
+            'cancelled_by' => $me->id,
+        ]);
+        return back()->with('toast', __('tch.invite.cancelled', ['name' => $invite->name]));
+    }
+}

@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
+
+/**
+ * Super-admin's own account: name + password. Email change is intentionally
+ * NOT exposed here — the super-admin email is also the platform's emergency
+ * recovery anchor. If you need to change it, do it via tinker after careful
+ * review.
+ */
+class AccountController extends Controller
+{
+    public function show(Request $request)
+    {
+        return view('admin.account');
+    }
+
+    public function update(Request $request)
+    {
+        $me = $request->attributes->get('me');
+
+        $data = $request->validate([
+            'name'             => 'required|string|max:255',
+            'current_password' => 'nullable|string',
+            'new_password'     => ['nullable', 'string', Password::defaults()],
+        ]);
+
+        $patch = ['name' => $data['name']];
+
+        if (! empty($data['new_password'])) {
+            if (! $data['current_password'] || ! Hash::check($data['current_password'], $me->password_hash)) {
+                return back()->with('error', __('set.account.wrongPw'));
+            }
+            $patch['password_hash'] = Hash::make($data['new_password']);
+        }
+
+        // Eloquent save() so future encrypted casts (if any get added to
+        // these columns later) apply. Mass builder ->update would skip them.
+        $fresh = User::find($me->id);
+        foreach ($patch as $k => $v) $fresh->{$k} = $v;
+        $fresh->save();
+
+        return back()->with('toast', __('common.saved'));
+    }
+}

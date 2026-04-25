@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="{{ app()->getLocale() }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>{{ __('auth.forgot.title') }} · Temhirt</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@500;600&display=swap" rel="stylesheet">
+  @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
+  @include("layouts.partials.guest-lang-toggle")
+  <div class="min-h-screen flex items-center justify-center p-6">
+    <div class="w-full max-w-sm">
+      <div class="text-center mb-10">
+        <div class="font-serif text-2xl text-[var(--color-ink)]">{{ __('common.appName') }}</div>
+      </div>
+      <x-card padding="lg">
+        <div class="mb-6">
+          <h1 class="font-serif text-2xl text-[var(--color-ink)]">{{ __('auth.forgot.title') }}</h1>
+          <p class="font-sans text-sm text-[var(--color-ink-muted)] mt-1">{{ __('auth.forgot.subtitle') }}</p>
+        </div>
+        <form method="POST" action="{{ url('/forgot-password') }}" class="space-y-4">
+          @csrf
+          <x-input name="email" type="email" :label="__('auth.login.email')" placeholder="you@school.et" required />
+          @if (session('toast'))
+            <div class="text-xs text-[var(--color-success)] bg-[var(--color-success-bg)] border border-[var(--color-success)]/20 rounded-md px-3 py-2">
+              {{ session('toast') }}
+            </div>
+          @endif
+          <x-button type="submit" full>{{ __('btn.send') }}</x-button>
+        </form>
+      </x-card>
+      <p class="font-sans text-sm text-[var(--color-ink-muted)] text-center mt-6">
+        <a href="{{ route('login') }}" class="text-[var(--color-accent)] hover:underline">← {{ __('btn.signIn') }}</a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>

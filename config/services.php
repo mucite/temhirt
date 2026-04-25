@@ -1,0 +1,50 @@
+<?php
+
+return [
+
+    // Pluggable SMS gateway. The active driver is bound in AppServiceProvider.
+    // Change `driver` (and add a matching implementation under
+    // App\Services\Sms\) to swap providers — no controller / view / template
+    // changes are needed because the rest of the app talks to SmsGateway.
+    'sms' => [
+        'driver'        => env('SMS_DRIVER', 'afromessage'),
+        'api_key'       => env('SMS_API_KEY', env('AFRO_SMS_API_KEY')),
+        'sender'        => env('SMS_SENDER', env('AFRO_SMS_SENDER', 'SCHOOL')),
+        'identifier_id' => env('SMS_IDENTIFIER_ID', env('AFRO_SMS_IDENTIFIER_ID')),
+
+        // Cost + capacity book-keeping for the platform-side dashboard.
+        // These come from the AfroMessage tier you're currently on; update
+        // SMS_TIER in .env when you upgrade. Per-SMS rate is in birr,
+        // pre-VAT. Daily cap is the gateway's hard cap on total sends.
+        'tier'          => env('SMS_TIER', 'small'),         // small | medium | enterprise
+        'unit_cost_etb' => (float) env('SMS_UNIT_COST_ETB', 0.1725),
+        'plan_fee_etb'  => (float) env('SMS_PLAN_FEE_ETB', 1999),
+        'daily_cap'     => (int)   env('SMS_DAILY_CAP', 1000),
+        'vat_pct'       => (float) env('SMS_VAT_PCT', 15),
+    ],
+
+    'chapa' => [
+        'secret_key'      => env('CHAPA_SECRET_KEY'),
+        'webhook_secret'  => env('CHAPA_WEBHOOK_SECRET'),
+    ],
+
+    // Platform support contact — shown to schools wherever we tell them to
+    // "contact support" (SMS sender setup, billing issues, etc.). Both
+    // channels because principals are more likely to call than email.
+    'support' => [
+        'email' => env('SUPPORT_EMAIL', 'support@temhirt.com'),
+        'phone' => env('SUPPORT_PHONE', '+251911000000'),
+    ],
+
+    // SEO meta. Google Search Console wants a verification meta tag on
+    // the page; once registered, drop the code into GOOGLE_VERIFICATION
+    // in `.env` and it'll render automatically.
+    'seo' => [
+        'google_verification' => env('GOOGLE_VERIFICATION', ''),
+    ],
+
+    // Stub used by Laravel's mailer config. We don't send email; SMS is the
+    // only channel. Keep here to satisfy framework defaults.
+    'postmark' => ['token' => env('POSTMARK_TOKEN')],
+
+];

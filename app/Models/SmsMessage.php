@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\Concerns\BelongsToSchool;
+
+class SmsMessage extends Model
+{
+    use BelongsToSchool;
+
+    use HasUuids;
+
+    protected $table = 'sms_messages';
+    public $timestamps = false;
+    protected $keyType = 'string';
+    public $incrementing = false;
+
+    protected $fillable = [
+        'id', 'school_id', 'recipient_name', 'recipient_phone', 'body',
+        'type', 'status', 'provider_ref', 'error_message', 'related_id',
+        'sent_by', 'created_at', 'sent_at',
+    ];
+
+    protected $casts = [
+        'created_at' => 'datetime',
+        'sent_at'    => 'datetime',
+    ];
+
+    public function school(): BelongsTo { return $this->belongsTo(School::class); }
+    public function sender(): BelongsTo { return $this->belongsTo(User::class, 'sent_by'); }
+}

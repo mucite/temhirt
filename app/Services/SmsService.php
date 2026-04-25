@@ -1,0 +1,314 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\School;
+use App\Models\SmsMessage;
+use App\Services\Sms\SmsGateway;
+use App\Sms\Templates;
+use App\Support\EthiopianPhone;
+use Carbon\CarbonImmutable;
+use Carbon\Constants\UnitValue;
+use Illuminate\Support\Str;
+
+/**
+ * The public entry point for sending SMS. Always go through here, never
+ * call the SmsGateway implementation directly. This is the only place that:
+ *   - logs the attempt to sms_messages BEFORE the gateway call,
+ *   - applies the quiet-hour and billing gates,
+ *   - updates the row to sent/failed afterwards,
+ *   - selects the right body for the recipient's language.
+ */
+final class SmsService
+{
+    /**
+     * Per-request cache of resolved schools. SmsService is bound as a
+     * singleton, so this map persists across calls within the same HTTP
+     * request — useful when controllers loop and call `send()` repeatedly
+     * (e.g. attendance flagging multiple absent students).
+     *
+     * @var array<string, ?\App\Models\School>
+     */
+    private array $schoolCache = [];
+
+    public function __construct(private readonly SmsGateway $gateway) {}
+
+    private function school(string $schoolId): ?School
+    {
+        return $this->schoolCache[$schoolId] ??= School::find($schoolId);
+    }
+
+    /**
+     * Quiet-hour gate: SMS is paused on Sundays (school closed). Returns a
+     * reason string when sending is disallowed, or null when it's fine.
+     * Anchored to Africa/Addis_Ababa so it ignores the server's tz config.
+     */
+    public static function quietReason(): ?string
+    {
+        $now = CarbonImmutable::now('Africa/Addis_Ababa');
+        if ($now->dayOfWeek === UnitValue::SUNDAY) {
+            return __('sms.quiet.sunday');
+        }
+        return null;
+    }
+
+    /**
+     * Type-specific quiet rule: attendance SMS only goes out before noon.
+     * After 12:00 the school day is more than half over and "absent today"
+     * notifications start to feel like nagging — parents already know by
+     * then. Welcome SMS for new students stays time-of-day-unrestricted.
+     */
+    public static function quietReasonForType(string $type): ?string
+    {
+        if ($r = self::quietReason()) return $r;
+        if ($type === 'absent') {
+            $now = CarbonImmutable::now('Africa/Addis_Ababa');
+            if ($now->hour >= 12) {
+                return __('sms.quiet.afternoon');
+            }
+        }
+        return null;
+    }
+
+    /** Convenience boolean for views/controllers. */
+    public static function isQuietNow(): bool
+    {
+        return self::quietReason() !== null;
+    }
+
+    /**
+     * Send one SMS using a template.
+     *
+     * @return array{id:string, ok:bool, error?:string}
+     */
+    public function send(
+        string $schoolId,
+        string $recipientName,
+        string $recipientPhone,
+        string $templateId,
+        array  $variables,
+        string $language = 'am',
+        ?string $relatedId = null,
+        ?string $sentBy = null,
+    ): array {
+        $phone = EthiopianPhone::normalize($recipientPhone);
+        if (! $phone) {
+            return ['id' => '', 'ok' => false, 'error' => 'Invalid phone number'];
+        }
+
+        $body = Templates::render($templateId, $variables, $language);
+        $smsId = (string) Str::uuid();
+        $type  = Templates::meta($templateId)['type'];
+        $sender = $this->school($schoolId)?->effectiveSmsSender();
+
+        // Quiet-hour gate — Sunday for everything, plus afternoon block on
+        // attendance ('absent') so parents only get those before noon.
+        if ($quiet = self::quietReasonForType($type)) {
+            SmsMessage::create([
+                'id'              => $smsId,
+                'school_id'       => $schoolId,
+                'recipient_name'  => $recipientName,
+                'recipient_phone' => $phone,
+                'body'            => $body,
+                'type'            => $type,
+                'status'          => 'failed',
+                'error_message'   => $quiet,
+                'related_id'      => $relatedId,
+                'sent_by'         => $sentBy,
+            ]);
+            return ['id' => $smsId, 'ok' => false, 'error' => $quiet];
+        }
+
+        // Billing gate — refuse to call gateway if plan inactive.
+        $plan = BillingGate::status($schoolId);
+        if (! $plan['active']) {
+            SmsMessage::create([
+                'id'              => $smsId,
+                'school_id'       => $schoolId,
+                'recipient_name'  => $recipientName,
+                'recipient_phone' => $phone,
+                'body'            => $body,
+                'type'            => $type,
+                'status'          => 'failed',
+                'error_message'   => $plan['reason'],
+                'related_id'      => $relatedId,
+                'sent_by'         => $sentBy,
+            ]);
+            return ['id' => $smsId, 'ok' => false, 'error' => $plan['reason']];
+        }
+
+        SmsMessage::create([
+            'id'              => $smsId,
+            'school_id'       => $schoolId,
+            'recipient_name'  => $recipientName,
+            'recipient_phone' => $phone,
+            'body'            => $body,
+            'type'            => $type,
+            'status'          => 'pending',
+            'related_id'      => $relatedId,
+            'sent_by'         => $sentBy,
+        ]);
+
+        $result = $this->gateway->send($phone, $body, $sender);
+
+        SmsMessage::where('id', $smsId)->update([
+            'status'        => $result['success'] ? 'sent' : 'failed',
+            'provider_ref'  => $result['providerRef'] ?? null,
+            'error_message' => $result['error'] ?? null,
+            'sent_at'       => $result['success'] ? now() : null,
+        ]);
+
+        return ['id' => $smsId, 'ok' => $result['success'], 'error' => $result['error'] ?? null];
+    }
+
+    /**
+     * Send the same announcement to many recipients, each in their own language.
+     *
+     * @param  array<int,array{name:string, phone:string, language?:string}>  $recipients
+     * @return array{total:int, succeeded:int, failed:int}
+     */
+    public function broadcast(
+        string $schoolId,
+        array  $recipients,
+        string $templateId,
+        array  $variables,
+        ?string $relatedId = null,
+        ?string $sentBy = null,
+    ): array {
+        $normalized = collect($recipients)->map(fn ($r) => [
+            'name'     => $r['name'],
+            'phone'    => EthiopianPhone::normalize($r['phone']),
+            'language' => $r['language'] ?? 'am',
+        ])->filter(fn ($r) => $r['phone'] !== null)->values();
+
+        if ($normalized->isEmpty()) {
+            return ['total' => 0, 'succeeded' => 0, 'failed' => 0];
+        }
+
+        $type = Templates::meta($templateId)['type'];
+        $sender = $this->school($schoolId)?->effectiveSmsSender();
+
+        // Quiet-hour gate (Sunday in Africa/Addis_Ababa). Same shape as the
+        // billing gate — bulk-write `failed` rows so the SMS log shows the
+        // attempt and the reason.
+        if ($quiet = self::quietReason()) {
+            $bodyByLang = [];
+            foreach ($normalized as $r) {
+                $lang = $r['language'];
+                $bodyByLang[$lang] ??= Templates::render($templateId, $variables, $lang);
+            }
+            $rows = $normalized->map(fn ($r) => [
+                'id'              => (string) Str::uuid(),
+                'school_id'       => $schoolId,
+                'recipient_name'  => $r['name'],
+                'recipient_phone' => $r['phone'],
+                'body'            => $bodyByLang[$r['language']],
+                'type'            => $type,
+                'status'          => 'failed',
+                'error_message'   => $quiet,
+                'related_id'      => $relatedId,
+                'sent_by'         => $sentBy,
+                'created_at'      => now(),
+            ])->all();
+            SmsMessage::insert($rows);
+            return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
+        }
+
+        // Plan gate — refuse before any gateway calls. Two refusal paths:
+        //   1. Plan is already inactive (trial expired, sub lapsed, cap hit)
+        //   2. Plan is active but this broadcast would push a TRIAL school
+        //      over the SMS cap. Without #2, a school at 250/300 used
+        //      could broadcast to 200 parents and end the day at 450 used,
+        //      blowing the founder's bounded-CAC promise.
+        $plan = BillingGate::status($schoolId);
+        $wouldOvershoot = ($plan['plan'] ?? null) === 'trial'
+            && isset($plan['smsUsed'], $plan['smsCap'])
+            && (($plan['smsUsed'] + $normalized->count()) > $plan['smsCap']);
+        if (! $plan['active'] || $wouldOvershoot) {
+            $reason = $plan['reason']
+                ?? ($wouldOvershoot ? __('sms.gate.broadcastOverCap', [
+                        'remaining' => max(0, ($plan['smsCap'] ?? 0) - ($plan['smsUsed'] ?? 0)),
+                        'needed'    => $normalized->count(),
+                    ]) : 'Send blocked');
+            $rows = $normalized->map(fn ($r) => [
+                'id'              => (string) Str::uuid(),
+                'school_id'       => $schoolId,
+                'recipient_name'  => $r['name'],
+                'recipient_phone' => $r['phone'],
+                'body'            => Templates::render($templateId, $variables, $r['language']),
+                'type'            => $type,
+                'status'          => 'failed',
+                'error_message'   => $reason,
+                'related_id'      => $relatedId,
+                'sent_by'         => $sentBy,
+                'created_at'      => now(),
+            ])->all();
+            SmsMessage::insert($rows);
+            return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
+        }
+
+        $bodyByLang = [];
+        foreach ($normalized as $r) {
+            $lang = $r['language'];
+            $bodyByLang[$lang] ??= Templates::render($templateId, $variables, $lang);
+        }
+
+        // Persist all rows up-front as 'pending' so the SMS log shows the
+        // attempt before we hit the gateway.
+        $rows = $normalized->map(fn ($r) => [
+            'id'              => (string) Str::uuid(),
+            'school_id'       => $schoolId,
+            'recipient_name'  => $r['name'],
+            'recipient_phone' => $r['phone'],
+            'body'            => $bodyByLang[$r['language']],
+            'language'        => $r['language'],
+            'type'            => $type,
+            'status'          => 'pending',
+            'related_id'      => $relatedId,
+            'sent_by'         => $sentBy,
+            'created_at'      => now(),
+        ])->all();
+
+        // The `language` key is for our in-process bookkeeping — strip before insert.
+        SmsMessage::insert(array_map(
+            fn ($row) => collect($row)->except('language')->all(),
+            $rows
+        ));
+
+        // ── Bulk send, grouped by language ───────────────────────────────
+        // AfroMessage's bulk_send accepts one body per call. Since all
+        // recipients in one language share the same body, we can do at most
+        // one bulk call per language (typically just am, sometimes am + en).
+        $byLang = [];
+        foreach ($rows as $row) $byLang[$row['language']][] = $row;
+
+        $succeeded = 0;
+        $failed    = 0;
+
+        foreach ($byLang as $lang => $langRows) {
+            $phones = array_column($langRows, 'recipient_phone');
+            $body   = $bodyByLang[$lang];
+            $campaignName = "temhirt_{$type}_{$lang}_".now()->format('Ymd_His');
+
+            $result = $this->gateway->bulkSendSameBody($phones, $body, $sender, $campaignName);
+
+            $ids = array_column($langRows, 'id');
+            if ($result['success']) {
+                SmsMessage::whereIn('id', $ids)->update([
+                    'status'       => 'sent',  // optimistic — real per-message status arrives via statusCallback
+                    'provider_ref' => $result['campaignId'] ?? null,
+                    'sent_at'      => now(),
+                ]);
+                $succeeded += count($langRows);
+            } else {
+                SmsMessage::whereIn('id', $ids)->update([
+                    'status'        => 'failed',
+                    'error_message' => $result['error'] ?? 'unknown error',
+                ]);
+                $failed += count($langRows);
+            }
+        }
+
+        return ['total' => count($rows), 'succeeded' => $succeeded, 'failed' => $failed];
+    }
+}

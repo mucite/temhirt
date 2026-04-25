@@ -1,0 +1,159 @@
+<x-layouts.app>
+<x-slot:title>{{ __('bill.title') }}</x-slot:title>
+
+<div class="flex items-center gap-2 text-sm text-[var(--color-ink-subtle)] mb-4">
+  <a href="{{ route('settings') }}" class="hover:text-[var(--color-ink)]">{{ __('nav.settings') }}</a>
+  <span>/</span>
+  <span class="text-[var(--color-ink)]">{{ __('set.section.billing') }}</span>
+</div>
+
+<header class="mb-6">
+  <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('bill.title') }}</h1>
+  <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('bill.subtitle') }}</p>
+</header>
+
+@if (session('error'))
+  <x-card class="mb-4 border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)]">
+    <div class="text-sm text-[var(--color-danger)]">{{ session('error') }}</div>
+  </x-card>
+@endif
+
+@if ($justPaid && $justPaid->status === 'paid')
+  <x-card class="mb-4 border-[var(--color-success)]/30 bg-[var(--color-success-bg)]">
+    <div class="text-sm text-[var(--color-success)]">
+      ✓ Payment received — your school is active
+      @if ($justPaid->period_end)
+        until <strong>{{ ec_date($justPaid->period_end, 'long') }}</strong>
+      @endif.
+    </div>
+  </x-card>
+@elseif ($justPaid && $justPaid->status === 'pending')
+  <x-card class="mb-4">
+    <div class="text-sm text-[var(--color-ink-muted)]">Payment is processing — refresh in a minute.</div>
+  </x-card>
+@endif
+
+<x-card padding="lg" class="mb-4">
+  <div>
+    <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('bill.status') }}</div>
+    <div class="flex items-center gap-2 mt-1 flex-wrap">
+      <span class="font-serif text-2xl text-[var(--color-ink)]">
+        {{ $status['plan'] === 'trial' ? __('bill.status.trial') : __('bill.status.schoolPass') }}
+      </span>
+      @if ($status['state'] === 'trial_active')
+        <x-badge variant="success">{{ __('bill.badge.trial', ['days' => $status['daysLeft']]) }}</x-badge>
+      @elseif ($status['state'] === 'trial_expired')
+        <x-badge variant="danger">{{ __('bill.badge.trialEnded') }}</x-badge>
+      @elseif ($status['state'] === 'paid_active')
+        <x-badge variant="accent">{{ __('bill.badge.active') }}</x-badge>
+      @elseif ($status['state'] === 'paid_expired')
+        <x-badge variant="danger">{{ __('bill.badge.expired') }}</x-badge>
+      @endif
+    </div>
+    @if ($status['expiresAt'])
+      <div class="text-sm text-[var(--color-ink-muted)] mt-1">
+        @if ($status['active'])
+          {{ __('bill.renewsOn', ['date' => ec_date($status['expiresAt'], 'long')]) }}
+        @else
+          {{ __('bill.endedOn', ['date' => ec_date($status['expiresAt'], 'long')]) }}
+        @endif
+      </div>
+    @endif
+  </div>
+
+  @if (in_array($status['state'], ['trial_expired', 'paid_expired']))
+    <div class="mt-4 text-sm text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3 py-2">
+      {{ __('bill.paused') }}
+    </div>
+  @endif
+</x-card>
+
+<x-card padding="lg" class="mb-4">
+  <div class="font-serif text-xl text-[var(--color-ink)]">{{ $plan['name'] }}</div>
+  <div class="flex items-baseline gap-2 mt-1">
+    <span class="font-serif text-4xl text-[var(--color-ink)] tabular-nums">{{ number_format($plan['price']) }}</span>
+    <span class="text-sm text-[var(--color-ink-muted)]">ETB · every {{ $plan['cadenceMonths'] }} months</span>
+  </div>
+
+  <ul class="mt-5 space-y-2">
+    <li class="flex items-start gap-2 text-sm"><span class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet1') }}</li>
+    <li class="flex items-start gap-2 text-sm"><span class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet2') }}</li>
+    <li class="flex items-start gap-2 text-sm"><span class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet3') }}</li>
+    <li class="flex items-start gap-2 text-sm"><span class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet4') }}</li>
+  </ul>
+
+  @php
+    $chapaConfigured = (bool) config('services.chapa.secret_key');
+    $kycVerified     = $me->school?->isKycVerified() ?? false;
+    $checkoutOk      = $chapaConfigured && $kycVerified;
+  @endphp
+
+  @php
+    // Pull the latest rejection reason from kyc_notes (last line of the
+    // append-only audit trail) so the principal sees exactly what to fix.
+    $kycStatus    = $me->school->kyc_status ?? 'pending';
+    $rejectReason = null;
+    if ($kycStatus === 'rejected' && $me->school->kyc_notes) {
+      $lines = array_filter(array_map('trim', explode("\n", $me->school->kyc_notes)));
+      $last  = end($lines);
+      // Format is "[YYYY-MM-DD HH:MM] rejected by Name: reason text".
+      if ($last && preg_match('/:\s*(.+)$/', $last, $m)) {
+        $rejectReason = $m[1];
+      }
+    }
+  @endphp
+
+  @if ($kycStatus === 'rejected')
+    <div class="mt-5 text-sm text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3 py-2">
+      <div class="font-medium mb-0.5">{{ __('bill.kycRejected.title') }}</div>
+      <div>{{ __('bill.kycRejected.body', ['reason' => $rejectReason ?? __('bill.kycRejected.noReason')]) }}</div>
+    </div>
+  @elseif (! $kycVerified)
+    <div class="mt-5 text-sm text-[var(--color-warning)] bg-[var(--color-warning-bg)] border border-[var(--color-warning)]/20 rounded-md px-3 py-2">
+      {{ __('bill.kycPending') }}
+    </div>
+  @elseif (! $chapaConfigured)
+    <div class="mt-5 text-sm text-[var(--color-warning)] bg-[var(--color-warning-bg)] border border-[var(--color-warning)]/20 rounded-md px-3 py-2">
+      {{ __('bill.notConfigured') }}
+    </div>
+  @endif
+
+  <form method="POST" action="{{ url('/settings/billing/checkout') }}" class="mt-6">
+    @csrf
+    @php
+      $cta = $status['state'] === 'paid_active'  ? __('bill.cta.extend')
+           : ($status['state'] === 'paid_expired' ? __('bill.cta.renew') : __('bill.cta.subscribe'));
+    @endphp
+    <x-button type="submit" full size="lg"
+              :variant="$status['state'] === 'paid_active' ? 'secondary' : 'primary'"
+              :disabled="! $checkoutOk">
+      {{ $cta }} · {{ number_format($plan['price']) }} ETB
+    </x-button>
+  </form>
+
+  <div class="text-xs text-[var(--color-ink-subtle)] mt-3">
+    {{ __('bill.payVia') }}
+  </div>
+</x-card>
+
+@if ($recentSubs->isNotEmpty())
+  <x-card padding="lg">
+    <div class="font-serif text-lg text-[var(--color-ink)] mb-3">{{ __('bill.history') }}</div>
+    @foreach ($recentSubs as $s)
+      <div class="flex items-center justify-between gap-3 py-3 border-b border-[var(--color-border)]/50 last:border-0 text-sm">
+        <div class="min-w-0 flex-1">
+          <div class="text-[var(--color-ink)] tabular-nums">{{ number_format($s->amount) }} {{ $s->currency }}</div>
+          <div class="text-xs text-[var(--color-ink-subtle)] mt-0.5">
+            {{ ec_date($s->created_at, 'short') ?: '—' }}
+            @if ($s->period_end) · covers through {{ ec_date($s->period_end, 'short') }} @endif
+          </div>
+        </div>
+        @php
+          $vmap = ['paid'=>'success','pending'=>'neutral','failed'=>'danger','cancelled'=>'neutral'];
+        @endphp
+        <x-badge :variant="$vmap[$s->status]">{{ ucfirst($s->status) }}</x-badge>
+      </div>
+    @endforeach
+  </x-card>
+@endif
+</x-layouts.app>

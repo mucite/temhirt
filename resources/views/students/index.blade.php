@@ -1,0 +1,204 @@
+<x-layouts.app>
+<x-slot:title>{{ __('stu.title') }}</x-slot:title>
+
+<header class="mb-6 flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <div class="text-xs text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.students') }}</div>
+    <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('stu.title') }}</h1>
+  </div>
+  @if ($isPrincipal)
+    <div class="flex items-center gap-4">
+      <a href="{{ route('students.import') }}"
+         class="inline-flex items-center gap-1.5 text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-accent)] hover:underline underline-offset-4 transition-colors">
+        <x-icon name="arrow-right" class="w-3.5 h-3.5" />
+        {{ __('stu.import.cta') }}
+      </a>
+      <x-button x-on:click="$dispatch('open-add-student')" :disabled="$classes->isEmpty()">
+        <x-icon name="plus" class="w-4 h-4" /> {{ __('stu.add') }}
+      </x-button>
+    </div>
+  @endif
+</header>
+
+<div x-data="{ search: '', feeFilter: '{{ $initialFilter === 'feeDue' ? 'unpaid' : 'all' }}' }">
+  <div class="flex gap-3 mb-4 items-center flex-wrap">
+    <div class="flex-1 min-w-[220px] relative">
+      <x-icon name="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-ink-subtle)] pointer-events-none" />
+      <input x-model="search" placeholder="{{ __('common.search') }}"
+             class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] pl-9 pr-3 py-2 text-sm
+                    placeholder:text-[var(--color-ink-faint)] hover:border-[var(--color-ink-faint)] focus:border-[var(--color-accent)] focus:outline-none">
+    </div>
+    <div class="flex gap-0.5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] p-1">
+      <button @click="feeFilter = 'all'"     :class="feeFilter === 'all'     ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] font-medium' : 'text-[var(--color-ink-muted)]'" class="text-xs px-3 py-1.5 rounded-[var(--radius-sm)]">{{ __('common.all') }}</button>
+      <button @click="feeFilter = 'paid'"    :class="feeFilter === 'paid'    ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] font-medium' : 'text-[var(--color-ink-muted)]'" class="text-xs px-3 py-1.5 rounded-[var(--radius-sm)]">{{ __('stu.fee.paid') }}</button>
+      <button @click="feeFilter = 'unpaid'"  :class="feeFilter === 'unpaid'  ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] font-medium' : 'text-[var(--color-ink-muted)]'" class="text-xs px-3 py-1.5 rounded-[var(--radius-sm)]">{{ __('stu.fee.unpaid') }}</button>
+    </div>
+  </div>
+
+  @if ($students->isEmpty())
+    <x-card padding="lg">
+      <div class="text-center py-6">
+        <div class="font-serif text-base text-[var(--color-ink)] mb-2">{{ __('stu.empty.title') }}</div>
+        <p class="text-sm text-[var(--color-ink-muted)] mb-4">
+          {{ $classes->isEmpty() ? __('stu.empty.descNoClass') : __('stu.empty.descAdd') }}
+        </p>
+        @if ($classes->isEmpty())
+          <x-button :href="route('settings.classes')">{{ __('stu.empty.createClass') }}</x-button>
+        @endif
+      </div>
+    </x-card>
+  @else
+    <div class="space-y-2">
+      @foreach ($students as $i => $s)
+        <x-card class="flex items-center gap-4"
+                x-show="(!search || `{{ strtolower($s->name) }} {{ strtolower($s->parent_name) }}`.includes(search.toLowerCase())) && (feeFilter === 'all' || feeFilter === '{{ $s->fee_status }}')">
+          <x-avatar :name="$s->name" :size="40" :idx="$i" />
+          <div class="flex-1 min-w-0">
+            <a href="{{ route('students.show', $s->id) }}" class="font-serif text-base text-[var(--color-ink)] hover:underline block truncate">{{ $s->name }}</a>
+            <div class="text-xs text-[var(--color-ink-subtle)] truncate">
+              {{ $s->parent_name }} · {{ $s->parent_phone }}
+            </div>
+          </div>
+          <div class="hidden sm:flex items-center gap-2 shrink-0">
+            <x-badge>{{ $s->class_->name ?? '' }}</x-badge>
+            <x-badge :variant="match($s->fee_status){'paid'=>'success','partial'=>'warning',default=>'danger'}">
+              {{ __("stu.fee.{$s->fee_status}") }}
+            </x-badge>
+          </div>
+
+          {{-- Quick "Message parent" entry — deep-links to the student page,
+               scrolling to the note form. Visible to anyone who can open
+               the student detail page (principal + assigned teachers). --}}
+          <a href="{{ route('students.show', $s->id) }}#note"
+             class="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-md
+                    text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-elevated)]"
+             title="{{ __('stu.note.send') }}"
+             aria-label="{{ __('stu.note.send') }}">
+            <x-icon name="message" class="w-4 h-4" />
+          </a>
+
+          @if ($isPrincipal)
+            <form method="POST" action="{{ route('students.show', $s->id) }}" class="shrink-0">
+              @csrf @method('DELETE')
+              <x-confirm
+                :title="__('confirm.deleteStudent.title')"
+                :message="__('confirm.deleteStudent.message', ['name' => $s->name])"
+                :confirmText="__('btn.remove')"
+                size="sm"
+                icon="trash"
+              >
+                <x-icon name="trash" class="w-4 h-4" />
+              </x-confirm>
+            </form>
+          @endif
+        </x-card>
+      @endforeach
+    </div>
+  @endif
+</div>
+
+{{-- Add student dialog (Alpine modal). Only rendered when principal can add. --}}
+@if ($isPrincipal && $classes->isNotEmpty())
+  @php
+    // If the form just failed validation OR returned a flash error, auto-open
+    // the modal on page load — otherwise the user sees a closed modal and no
+    // feedback, which feels like nothing happened.
+    $autoOpen = $errors->any() || session()->has('error');
+  @endphp
+  <div x-data="{ open: {{ $autoOpen ? 'true' : 'false' }} }" @open-add-student.window="open = true">
+    <div x-show="open" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 backdrop-blur-[2px]"
+         x-transition.opacity style="display:none">
+      <div @click.outside="open = false"
+           class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] shadow-[var(--shadow-lg)] w-full max-w-md p-6 max-h-[90vh] overflow-y-auto"
+           x-transition.scale.origin.center>
+        <h2 class="font-serif text-xl text-[var(--color-ink)] mb-1">{{ __('stu.dialog.addTitle') }}</h2>
+        <p class="text-sm text-[var(--color-ink-muted)] mb-5">{{ __('stu.dialog.addDesc') }}</p>
+
+        @if (session('error'))
+          <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 text-[var(--color-danger)]
+                      rounded-[var(--radius-md)] px-3 py-2 text-sm mb-4">
+            {{ session('error') }}
+          </div>
+        @elseif ($errors->any())
+          <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 text-[var(--color-danger)]
+                      rounded-[var(--radius-md)] px-3 py-2 text-sm mb-4">
+            <ul class="space-y-0.5">
+              @foreach ($errors->all() as $e)<li>· {{ $e }}</li>@endforeach
+            </ul>
+          </div>
+        @endif
+
+        <form method="POST" action="{{ route('students') }}" class="space-y-4">
+          @csrf
+          <x-input
+            name="name"
+            :label="__('stu.field.studentName')"
+            :placeholder="__('stu.field.studentName.placeholder')"
+            :hint="__('stu.field.nameScript.hint')"
+            required
+          />
+          <x-input
+            name="parent_name"
+            :label="__('stu.field.parentName')"
+            :placeholder="__('stu.field.parentName.placeholder')"
+            required
+          />
+          <x-input name="parent_phone" :label="__('stu.field.parentPhone')" :hint="__('stu.field.parentPhone.hint')" placeholder="0911234567"
+                   inputmode="tel" pattern="0\d{9}" maxlength="10" autocomplete="tel-national" required />
+
+          @php
+            $defaultClass = $activeClass ?: $classes->first();
+          @endphp
+          <div class="relative"
+               x-data="{ classId: '{{ $defaultClass?->id }}', className: @js($defaultClass?->name ?? '—'), classOpen: false }"
+               @click.outside="classOpen = false">
+            <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('stu.field.class') }}</label>
+            <input type="hidden" name="class_id" :value="classId">
+            <button type="button" @click="classOpen = !classOpen"
+                    class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
+                           rounded-[var(--radius-md)] px-3 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
+                           focus:border-[var(--color-accent)] focus:outline-none transition-colors">
+              <span class="text-[var(--color-ink)] truncate" x-text="className"></span>
+              <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="classOpen && 'rotate-180'"
+                   fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
+              </svg>
+            </button>
+            <div x-show="classOpen"
+                 x-transition.scale.origin.top
+                 class="absolute z-30 left-0 right-0 mt-1
+                        bg-[var(--color-surface)] border border-[var(--color-border)]
+                        rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1 max-h-[280px] overflow-y-auto"
+                 style="display: none">
+              @foreach ($classes as $c)
+                <button type="button"
+                        @click="classId = '{{ $c->id }}'; className = @js($c->name); classOpen = false"
+                        :class="classId === '{{ $c->id }}' ? 'bg-[var(--color-accent-soft)]' : 'hover:bg-[var(--color-elevated)]'"
+                        class="w-full flex items-start gap-2 py-2 px-2.5 rounded-[var(--radius-sm)] text-left">
+                  <div class="min-w-0 flex-1">
+                    <div class="font-serif text-sm leading-tight truncate"
+                         :class="classId === '{{ $c->id }}' ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-ink)]'">
+                      {{ $c->name }}
+                    </div>
+                    @if ($c->grade_level)
+                      <div class="text-[11px] text-[var(--color-ink-subtle)] mt-0.5">{{ __('common.gradeLabel', ['grade' => $c->grade_level]) }} · {{ __('stu.list.studentsCount', ['count' => $c->student_count ?? 0]) }}</div>
+                    @endif
+                  </div>
+                  <template x-if="classId === '{{ $c->id }}'">
+                    <x-icon name="check" class="w-4 h-4 text-[var(--color-accent)] shrink-0 mt-0.5" />
+                  </template>
+                </button>
+              @endforeach
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <x-button type="button" variant="ghost" @click="open = false">{{ __('btn.cancel') }}</x-button>
+            <x-button type="submit">{{ __('btn.add') }}</x-button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+@endif
+</x-layouts.app>

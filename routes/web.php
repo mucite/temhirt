@@ -1,0 +1,194 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\{
+    DashboardController,
+    AuthController,
+    AttendanceController,
+    GradesController,
+    AnnouncementsController,
+    StudentsController,
+    SmsLogController,
+    SettingsController,
+    BillingController,
+    LandingController,
+    LangController,
+    ClassScopeController,
+    WebhookController,
+};
+use App\Http\Controllers\Admin\AccountController  as AdminAccountController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\SchoolsController  as AdminSchoolsController;
+
+/*
+|--------------------------------------------------------------------------
+| Web routes
+|--------------------------------------------------------------------------
+| Single file because the app is small. Group middleware applies once at
+| the top — every route inherits it.
+|
+| - 'guest'          : pages for un-authed users (login, signup, forgot)
+| - 'auth.school'    : custom guard that injects $me + class scope + UI lang
+| - 'principal'      : restrict to principal/admin roles
+*/
+
+// ── Public marketing surface ────────────────────────────────
+// `/` and `/en` are SEO-distinct URLs — same content, different language.
+// Each is independently crawlable, which lets Google rank them on the
+// queries each language actually serves. /sitemap.xml + /robots.txt
+// hand the public URLs to crawlers; everything authed stays out.
+Route::get('/',            [LandingController::class, 'index'])->name('home');
+Route::get('/en',          [LandingController::class, 'indexEn'])->name('home.en');
+Route::get('/sitemap.xml', [LandingController::class, 'sitemap']);
+
+// Legal — public, indexable. Linked from landing footer + signup form
+// + the data-handling banners. Lawyers should review the lang strings.
+Route::view('/terms',   'legal.terms')->name('legal.terms');
+Route::view('/privacy', 'legal.privacy')->name('legal.privacy');
+Route::view('/dpa',     'legal.dpa')->name('legal.dpa');
+
+// ── Public auth ──────────────────────────────────────────────
+// Rate limits per IP. Numbers calibrated for the cost of each abuse path:
+//   login           : 5/min  → password brute-force protection
+//   signup          : 3/hour → spam school creation
+//   forgot-password : 3/10min → drains SMS budget; tight cap
+//   reset-password  : 5/min  → token-guess attempts
+//   join/{token}    : 5/min  → token-guess + invite spam
+Route::middleware('guest')->group(function () {
+    Route::view('/login',  'auth.login')->name('login');
+    Route::post('/login',  [AuthController::class, 'login'])->middleware('throttle:5,1');
+
+    Route::view('/signup', 'auth.signup')->name('register');
+    Route::post('/signup', [AuthController::class, 'register'])->middleware('throttle:3,60');
+
+    Route::get('/forgot-password',          [AuthController::class, 'showForgot'])->name('password.request');
+    Route::post('/forgot-password',         [AuthController::class, 'sendReset'])->middleware('throttle:3,10');
+    Route::get('/reset-password/{token}',   [AuthController::class, 'showReset'])->name('password.reset');
+    Route::post('/reset-password',          [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
+
+    Route::get('/join/{token}',  [AuthController::class, 'showJoin'])->name('invite.accept');
+    Route::post('/join/{token}', [AuthController::class, 'acceptJoin'])->middleware('throttle:5,1');
+
+    // 2FA challenge — accessible to logged-out users mid-login (the cached
+    // pending-state proves they passed the password step).
+    Route::get('/two-factor',  [\App\Http\Controllers\TwoFactorController::class, 'showChallenge'])->name('two-factor.challenge');
+    Route::post('/two-factor', [\App\Http\Controllers\TwoFactorController::class, 'submitChallenge'])
+        ->middleware('throttle:8,5');
+});
+
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->name('logout')
+    ->middleware('auth.school');
+
+// ── Language toggle (works for both guest + authed) ──────────
+Route::post('/lang', [LangController::class, 'set'])->name('lang.set');
+
+// ── Authenticated app ────────────────────────────────────────
+Route::middleware('auth.school')->group(function () {
+
+    // Phone verification (OTP) — open even when phone is unverified, so
+    // the user can complete it after signup. Tight throttles: max 3 OTPs
+    // per 10 min (SMS cost protection), max 10 verification attempts per
+    // 5 min (anti-brute-force; Cache layer also caps at 5 wrong codes).
+    Route::get('/verify-phone',         [AuthController::class, 'showVerifyPhone'])->name('verify.phone');
+    Route::post('/verify-phone/send',   [AuthController::class, 'sendVerifyPhone'])
+        ->middleware('throttle:3,10')->name('verify.phone.send');
+    Route::post('/verify-phone',        [AuthController::class, 'submitVerifyPhone'])
+        ->middleware('throttle:10,5')->name('verify.phone.submit');
+    Route::post('/verify-phone/skip',   [AuthController::class, 'skipVerifyPhone'])->name('verify.phone.skip');
+
+    Route::get('/dashboard', [DashboardController::class, 'show'])->name('dashboard');
+
+    Route::post('/scope/class', [ClassScopeController::class, 'set'])->name('class.set');
+
+    Route::get('/attendance',  [AttendanceController::class, 'show'])->name('attendance');
+    Route::post('/attendance', [AttendanceController::class, 'save']);
+
+    Route::get('/grades',  [GradesController::class, 'show'])->name('grades');
+    Route::post('/grades', [GradesController::class, 'save']);
+
+    Route::get('/announcements',                    [AnnouncementsController::class, 'index'])->name('announcements');
+    Route::get('/announcements/new',                [AnnouncementsController::class, 'create'])->name('announcements.create');
+    Route::post('/announcements',                   [AnnouncementsController::class, 'store']);
+    // Two-step send: store creates a draft → confirm previews → send fires.
+    Route::get('/announcements/{announcement}/edit',    [AnnouncementsController::class, 'edit'])->name('announcements.edit');
+    Route::patch('/announcements/{announcement}',       [AnnouncementsController::class, 'update'])->name('announcements.update');
+    Route::get('/announcements/{announcement}/confirm', [AnnouncementsController::class, 'confirm'])->name('announcements.confirm');
+    Route::post('/announcements/{announcement}/send',   [AnnouncementsController::class, 'send'])->name('announcements.send');
+    Route::delete('/announcements/{announcement}',      [AnnouncementsController::class, 'discard'])->name('announcements.discard');
+
+    Route::get('/students',           [StudentsController::class, 'index'])->name('students');
+    Route::post('/students',          [StudentsController::class, 'store']);
+
+    // /students/import must be declared BEFORE /students/{student} or Laravel
+    // matches "import" as a {student} param and 404s on student-not-found.
+    Route::get('/students/import',  [StudentsController::class, 'showImport'])->name('students.import');
+    Route::post('/students/import', [StudentsController::class, 'import']);
+    Route::get('/students/import/template', [StudentsController::class, 'importTemplate'])->name('students.import.template');
+
+    Route::get('/students/{student}', [StudentsController::class, 'show'])->name('students.show');
+    Route::patch('/students/{student}', [StudentsController::class, 'update']);
+    Route::delete('/students/{student}', [StudentsController::class, 'destroy']);
+    Route::post('/students/{student}/note', [StudentsController::class, 'sendNote'])
+        ->middleware('throttle:10,60')
+        ->name('students.note');
+
+    Route::get('/sms-log', [SmsLogController::class, 'show'])->name('sms-log');
+
+    Route::get('/settings',  [SettingsController::class, 'index'])->name('settings');
+    Route::get('/settings/account',  [SettingsController::class, 'account'])->name('settings.account');
+    Route::post('/settings/account', [SettingsController::class, 'updateAccount']);
+
+    Route::middleware('principal')->group(function () {
+        Route::get('/settings/school',  [SettingsController::class, 'school'])->name('settings.school');
+        Route::post('/settings/school', [SettingsController::class, 'updateSchool']);
+
+        Route::get('/settings/structure',  [SettingsController::class, 'structure'])->name('settings.structure');
+        Route::post('/settings/structure', [SettingsController::class, 'updateStructure']);
+
+        Route::get('/settings/subjects',  [SettingsController::class, 'subjects'])->name('settings.subjects');
+        Route::post('/settings/subjects', [SettingsController::class, 'updateSubjects']);
+
+        Route::get('/settings/classes',  [SettingsController::class, 'classes'])->name('settings.classes');
+        Route::post('/settings/classes', [SettingsController::class, 'storeClass']);
+        Route::patch('/settings/classes/{class}',  [SettingsController::class, 'updateClass']);
+        Route::delete('/settings/classes/{class}', [SettingsController::class, 'deleteClass']);
+
+        Route::get('/settings/teachers',     [SettingsController::class, 'teachers'])->name('settings.teachers');
+        Route::post('/settings/teachers/invite', [SettingsController::class, 'inviteTeacher']);
+        Route::delete('/settings/teachers/invites/{token}', [SettingsController::class, 'cancelInvite'])->name('settings.teachers.cancelInvite');
+        Route::patch('/settings/teachers/{teacher}/assignments', [SettingsController::class, 'updateTeacherAssignments'])->name('settings.teachers.assignments');
+        Route::patch('/settings/teachers/{teacher}/role',    [SettingsController::class, 'updateTeacherRole'])->name('settings.teachers.role');
+        Route::delete('/settings/teachers/{teacher}',        [SettingsController::class, 'revokeTeacher'])->name('settings.teachers.revoke');
+        Route::post('/settings/teachers/{teacher}/restore',  [SettingsController::class, 'restoreTeacher'])->name('settings.teachers.restore');
+
+        Route::get('/settings/billing',  [BillingController::class, 'show'])->name('settings.billing');
+        Route::post('/settings/billing/checkout', [BillingController::class, 'startCheckout']);
+    });
+});
+
+// ── Platform admin (super-admin only) ────────────────────────
+// Sits BEHIND auth.school (which routes super-admins around tenant scoping)
+// AND super.admin (the role gate). Defense in depth.
+Route::middleware(['auth.school', 'super.admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/',                        [AdminDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/schools',                 [AdminSchoolsController::class, 'index'])->name('schools');
+    Route::get('/schools/new',             [AdminSchoolsController::class, 'create'])->name('schools.create');
+    Route::post('/schools',                [AdminSchoolsController::class, 'store'])->name('schools.store');
+    Route::get('/schools/{school}',        [AdminSchoolsController::class, 'show'])->name('schools.show');
+    Route::post('/schools/{school}/verify',[AdminSchoolsController::class, 'verify'])->name('schools.verify');
+    Route::post('/schools/{school}/reject',[AdminSchoolsController::class, 'reject'])->name('schools.reject');
+
+    // 2FA setup + management for the super-admin themselves.
+    Route::get('/security',                 [\App\Http\Controllers\TwoFactorController::class, 'showSetup'])->name('security');
+    Route::post('/security',                [\App\Http\Controllers\TwoFactorController::class, 'submitSetup'])->name('security.setup');
+    Route::get('/security/recovery',        [\App\Http\Controllers\TwoFactorController::class, 'showRecovery'])->name('security.recovery');
+    Route::post('/security/disable',        [\App\Http\Controllers\TwoFactorController::class, 'disable'])->name('security.disable');
+
+    // Super-admin's own account: name + password (email locked).
+    Route::get('/account',  [AdminAccountController::class, 'show'])->name('account');
+    Route::post('/account', [AdminAccountController::class, 'update'])->name('account.update');
+});
+
+// ── Webhooks (public, no auth) ───────────────────────────────
+Route::post('/api/webhooks/chapa', [WebhookController::class, 'chapa']);

@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\School;
+
+/**
+ * Billing gate — the single function that decides whether a school is
+ * allowed to send SMS / use paid features right now.
+ *
+ * Used by:
+ *   - SmsService (block sends when inactive)
+ *   - Billing page (display state)
+ *
+ * Same shape as the Next.js getPlanStatus().
+ */
+final class BillingGate
+{
+    public const STATE_TRIAL_ACTIVE   = 'trial_active';
+    public const STATE_TRIAL_EXPIRED  = 'trial_expired';
+    public const STATE_PAID_ACTIVE    = 'paid_active';
+    public const STATE_PAID_GRACE     = 'paid_grace';
+    public const STATE_PAID_EXPIRED   = 'paid_expired';
+    public const STATE_MISSING        = 'missing';
+
+    /**
+     * Trial SMS cap. Schools in trial can send at most this many SMS
+     * before they have to verify + subscribe. Sized to be enough to feel
+     * the product (a few attendance days, some grades, one announcement
+     * to a class) but not enough to free-ride at the founder's expense.
+     */
+    public const TRIAL_SMS_CAP = 300;
+
+    /**
+     * Grace period after a paid plan's `current_period_end` during which
+     * the school is still functional but visibly warned. Lets a school
+     * pay tomorrow morning without parents missing today's absence SMS.
+     * After this window, service is blocked until they pay again.
+     */
+    public const GRACE_DAYS = 1;
+
+    /**
+     * "Expiring soon" window — schools whose `current_period_end` falls
+     * inside this many hours from now get the 1-day-left SMS reminder.
+     */
+    public const EXPIRING_SOON_HOURS = 36;
+
+    /**
+     * @return array{
+     *   active:bool, state:string, plan:string,
+     *   expiresAt:?\DateTimeInterface, daysLeft:int, reason:?string
+     * }
+     */
+    public static function status(string $schoolId): array
+    {
+        $school = School::find($schoolId);
+        if (! $school) {
+            return [
+                'active'    => false,
+                'state'     => self::STATE_MISSING,
+                'plan'      => 'trial',
+                'expiresAt' => null,
+                'daysLeft'  => 0,
+                'reason'    => 'School not found',
+            ];
+        }
+
+        $now = now();
+
+        if ($school->plan === 'trial') {
+            $ends    = $school->trial_ends_at;
+            $expired = $ends !== null && $ends->lessThanOrEqualTo($now);
+
+            // Trial SMS cap — count successful sends so far in trial; if
+            // we're over, treat the trial as inactive even when the date
+            // window is still open. This bounds the founder's exposure
+            // per signup at TRIAL_SMS_CAP × per-SMS rate.
+            $smsUsed = \App\Models\SmsMessage::where('school_id', $schoolId)
+                ->whereIn('status', ['sent', 'delivered'])
+                ->count();
+            $smsExhausted = $smsUsed >= self::TRIAL_SMS_CAP;
+
+            $blocked = $expired || $smsExhausted;
+            return [
+                'active'    => ! $blocked,
+                'state'     => $blocked ? self::STATE_TRIAL_EXPIRED : self::STATE_TRIAL_ACTIVE,
+                'plan'      => 'trial',
+                'expiresAt' => $ends,
+                'daysLeft'  => $ends ? max(0, (int) ceil($now->diffInSeconds($ends, false) / 86400)) : 0,
+                'smsUsed'   => $smsUsed,
+                'smsCap'    => self::TRIAL_SMS_CAP,
+                'reason'    => $smsExhausted
+                    ? 'Trial SMS limit reached. Activate a plan to keep sending.'
+                    : ($expired ? 'Trial has ended. Activate a plan to keep sending SMS.' : null),
+            ];
+        }
+
+        // Paid plan — three sub-states:
+        //   - period_end in future            → paid_active (full access)
+        //   - period_end past, within grace   → paid_grace (active but warned)
+        //   - period_end past + grace expired → paid_expired (blocked)
+        // A re-payment via Chapa pushes period_end forward; the next
+        // call here returns paid_active again with no extra plumbing.
+        $ends = $school->current_period_end;
+        if ($ends === null) {
+            return [
+                'active'    => false,
+                'state'     => self::STATE_PAID_EXPIRED,
+                'plan'      => $school->plan,
+                'expiresAt' => null,
+                'daysLeft'  => 0,
+                'inGracePeriod' => false,
+                'reason'    => 'Subscription has ended. Renew to keep sending SMS.',
+            ];
+        }
+
+        if ($ends->isFuture()) {
+            return [
+                'active'    => true,
+                'state'     => self::STATE_PAID_ACTIVE,
+                'plan'      => $school->plan,
+                'expiresAt' => $ends,
+                'daysLeft'  => max(0, (int) ceil($now->diffInSeconds($ends, false) / 86400)),
+                'inGracePeriod' => false,
+                'reason'    => null,
+            ];
+        }
+
+        // Past expiry — within grace?
+        $graceEnd = $ends->copy()->addDays(self::GRACE_DAYS);
+        if ($graceEnd->isFuture()) {
+            return [
+                'active'    => true,   // service continues, but warned
+                'state'     => self::STATE_PAID_GRACE,
+                'plan'      => $school->plan,
+                'expiresAt' => $ends,
+                'graceEndsAt' => $graceEnd,
+                'daysLeft'  => 0,
+                'inGracePeriod' => true,
+                'reason'    => 'Grace period — pay today to avoid service interruption.',
+            ];
+        }
+
+        // Past grace → blocked.
+        return [
+            'active'    => false,
+            'state'     => self::STATE_PAID_EXPIRED,
+            'plan'      => $school->plan,
+            'expiresAt' => $ends,
+            'daysLeft'  => 0,
+            'inGracePeriod' => false,
+            'reason'    => 'Subscription has ended. Renew to keep sending SMS.',
+        ];
+    }
+}

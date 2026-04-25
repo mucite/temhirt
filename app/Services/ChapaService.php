@@ -1,0 +1,307 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\School;
+use App\Models\Subscription;
+use App\Support\EthiopianPhone;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+/**
+ * Chapa client + checkout flow. Real API only — drop your test or live
+ * key into CHAPA_SECRET_KEY and the full flow runs against Chapa.
+ *
+ *   - initialize($schoolId, $userId, $plan, $appBaseUrl) → checkout URL
+ *   - activate($txRef, $providerRef)                      → mark paid + extend period
+ *   - fail($txRef, $reason)                                → mark failed
+ *   - verifyWebhookSignature($rawBody, $header)            → bool
+ *   - verifyTransaction($txRef)                            → re-check with Chapa
+ */
+final class ChapaService
+{
+    private const API_BASE = 'https://api.chapa.co/v1';
+
+    /** @var array<string, array{name:string, price:int, cadenceMonths:int}> */
+    public const PLANS = [
+        'school' => ['name' => 'School Pass', 'price' => 9000, 'cadenceMonths' => 3],
+    ];
+
+    public const BILLING_PERIOD_DAYS = 90;
+
+    /**
+     * @return array{ok:bool, checkoutUrl?:string, txRef:string, error?:string}
+     */
+    public function initialize(string $schoolId, string $userId, string $plan, string $appBaseUrl): array
+    {
+        $def = self::PLANS[$plan] ?? null;
+        if (! $def) {
+            return ['ok' => false, 'txRef' => '', 'error' => 'Unknown plan'];
+        }
+
+        $apiKey = (string) config('services.chapa.secret_key', '');
+        if ($apiKey === '') {
+            Log::error('[CHAPA] CHAPA_SECRET_KEY is not set — cannot initialize checkout.');
+            return [
+                'ok'    => false,
+                'txRef' => '',
+                'error' => 'Billing is not configured. Ask the platform admin to set CHAPA_SECRET_KEY.',
+            ];
+        }
+
+        $school = School::find($schoolId);
+        $user   = \App\Models\User::find($userId);
+        if (! $school || ! $user) {
+            return ['ok' => false, 'txRef' => '', 'error' => 'School or user not found'];
+        }
+
+        $txRef = 'tmh_' . Str::lower(Str::random(8)) . '_' . substr(md5(uniqid()), 0, 12);
+
+        // Pre-create the pending row so the webhook always finds it.
+        Subscription::create([
+            'id'           => $txRef,
+            'school_id'    => $schoolId,
+            'plan'         => $plan,
+            'amount'       => $def['price'],
+            'currency'     => 'ETB',
+            'status'       => 'pending',
+            'initiated_by' => $userId,
+        ]);
+
+        // Build the payload to Chapa's /transaction/initialize. The fields
+        // Chapa requires are well documented; the key gotchas are:
+        //   - amount must be a string
+        //   - phone_number prefers E.164 (+251…)
+        //   - customization.title is capped at 16 chars by Chapa
+        //   - customization.description has a soft cap; we trim to 50
+        //   - tx_ref must be unique per-transaction (we generate above)
+        $names = self::splitName($user->name);
+        $phone = EthiopianPhone::toE164($user->phone ?? $school->phone ?? '');
+
+        // Chapa's `customization.description` is restricted to
+        // [A-Za-z0-9 _.-] — fancy punctuation like em-dashes/hyphens or
+        // Amharic script trips its validator. Strip everything else, then
+        // collapse the spaces left behind.
+        $rawDesc = "{$def['name']} {$school->name}";
+        $cleanDesc = preg_replace('/[^A-Za-z0-9 _.\-]+/u', ' ', $rawDesc) ?? '';
+        $cleanDesc = preg_replace('/\s+/', ' ', $cleanDesc) ?? '';
+        $cleanDesc = trim($cleanDesc);
+        if ($cleanDesc === '') $cleanDesc = 'School Pass';
+
+        // Chapa accepts requests with only first_name/last_name/phone_number;
+        // email is optional. We deliberately omit it because schools often
+        // sign up with internal email domains that Chapa's email validator
+        // rejects ("validation.email"). Phone is the durable identity here.
+        $payload = [
+            'amount'       => (string) $def['price'],
+            'currency'     => 'ETB',
+            'tx_ref'       => $txRef,
+            'callback_url' => $appBaseUrl.'/api/webhooks/chapa',
+            'return_url'   => $appBaseUrl.'/settings/billing?tx_ref='.urlencode($txRef),
+            'first_name'   => $names['first'],
+            'last_name'    => $names['last'],
+            'customization'=> [
+                'title'       => mb_substr('Temhirt', 0, 16),
+                'description' => mb_substr($cleanDesc, 0, 50),
+            ],
+        ];
+        if ($phone) {
+            $payload['phone_number'] = $phone;
+        }
+
+        try {
+            Log::info('[CHAPA] init', ['tx_ref' => $txRef, 'phone' => $payload['phone_number'] ?? null]);
+            $res  = Http::withToken($apiKey)
+                ->acceptJson()
+                ->timeout(15)
+                ->retry(2, 200, throw: false)
+                ->post(self::API_BASE.'/transaction/initialize', $payload);
+            $data = $res->json() ?? [];
+
+            if ($res->successful() && ($data['status'] ?? null) === 'success'
+                && ! empty($data['data']['checkout_url'])) {
+                return [
+                    'ok'          => true,
+                    'checkoutUrl' => $data['data']['checkout_url'],
+                    'txRef'       => $txRef,
+                ];
+            }
+
+            // Surface the validation error from Chapa when present so the
+            // school admin can act on it. Chapa returns three shapes:
+            //   1. message: "Some error string"
+            //   2. message: {"email": ["validation.email"], ...}
+            //   3. data: {"email": ["..."], ...}  (older shape)
+            $err = self::extractError($data);
+            Log::warning('[CHAPA] init failed', ['tx_ref' => $txRef, 'http' => $res->status(), 'body' => $data]);
+            $this->fail($txRef, $err);
+            return ['ok' => false, 'txRef' => $txRef, 'error' => $err];
+        } catch (\Throwable $e) {
+            Log::error('[CHAPA] init exception', ['tx_ref' => $txRef, 'msg' => $e->getMessage()]);
+            $this->fail($txRef, $e->getMessage());
+            return ['ok' => false, 'txRef' => $txRef, 'error' => $e->getMessage()];
+        }
+    }
+
+    /** Idempotent. Activate the school's plan + extend the period. */
+    public function activate(string $txRef, ?string $providerRef = null): array
+    {
+        $sub = Subscription::find($txRef);
+        if (! $sub) return ['ok' => false, 'error' => 'Subscription not found'];
+        if ($sub->status === 'paid') {
+            return ['ok' => true, 'alreadyApplied' => true, 'schoolId' => $sub->school_id];
+        }
+
+        $school = School::find($sub->school_id);
+        if (! $school) return ['ok' => false, 'error' => 'School not found'];
+
+        $now      = now();
+        $existing = $school->current_period_end?->getTimestamp() ?? 0;
+        $base     = $existing > $now->getTimestamp() ? $existing : $now->getTimestamp();
+        $periodEnd = \Carbon\Carbon::createFromTimestamp($base)->addDays(self::BILLING_PERIOD_DAYS);
+
+        $sub->update([
+            'status'       => 'paid',
+            'provider_ref' => $providerRef ?? $sub->provider_ref,
+            'period_end'   => $periodEnd,
+            'paid_at'      => $now,
+        ]);
+        $school->update([
+            'plan'               => $sub->plan,
+            'current_period_end' => $periodEnd,
+        ]);
+
+        return ['ok' => true, 'alreadyApplied' => false, 'schoolId' => $sub->school_id, 'periodEnd' => $periodEnd];
+    }
+
+    public function fail(string $txRef, string $reason): void
+    {
+        Subscription::where('id', $txRef)->update([
+            'status'       => 'failed',
+            'provider_ref' => substr($reason, 0, 200),
+        ]);
+    }
+
+    public function verifyWebhookSignature(string $rawBody, ?string $header): bool
+    {
+        $secret = (string) config('services.chapa.webhook_secret', '');
+        if ($secret === '') {
+            Log::error('[CHAPA] CHAPA_WEBHOOK_SECRET is not set — rejecting webhook.');
+            return false;
+        }
+        if (! $header) return false;
+
+        $expected = hash_hmac('sha256', $rawBody, $secret);
+        return hash_equals($expected, $header);
+    }
+
+    /**
+     * Pull a human-friendly error message out of a Chapa response body.
+     * Chapa returns errors in a few shapes — flatten them all and translate
+     * the common validation codes into plain English so the principal isn't
+     * staring at "validation.email" on the billing screen.
+     */
+    private static function extractError(array $data): string
+    {
+        $candidates = [];
+        $msg = $data['message'] ?? null;
+        if (is_string($msg) && $msg !== '') $candidates[] = ['', $msg];
+        if (is_array($msg)) {
+            foreach ($msg as $field => $errs) {
+                foreach ((array) $errs as $e) $candidates[] = [(string) $field, (string) $e];
+            }
+        }
+        if (! empty($data['data']) && is_array($data['data'])) {
+            foreach ($data['data'] as $field => $errs) {
+                foreach ((array) $errs as $e) $candidates[] = [(string) $field, (string) $e];
+            }
+        }
+
+        if (empty($candidates)) return 'Chapa rejected the request.';
+
+        [$field, $code] = $candidates[0];
+        return self::friendlyError($field, $code);
+    }
+
+    private static function friendlyError(string $field, string $code): string
+    {
+        $code = strtolower(trim($code));
+
+        // Most-seen Chapa validation strings, mapped to actionable copy.
+        $map = [
+            'validation.email'        => "Chapa wouldn't accept the principal's email address. Update Settings → Account with a real email (e.g. gmail.com) and try again.",
+            'validation.required'     => "Chapa is missing a required field ({$field}). Fill in the school's profile and try again.",
+            'validation.numeric'      => "Chapa expected a number for {$field}.",
+            'validation.regex'        => "{$field} is in the wrong format for Chapa.",
+            'validation.phone'        => "Chapa rejected the phone number. Use international format like +251911000111.",
+            'validation.unique'       => "Chapa says this transaction reference was already used. Refresh the page and try again.",
+            'invalid api key'         => 'Your Chapa secret key is invalid. Double-check CHAPA_SECRET_KEY in .env.',
+            'unauthenticated.'        => 'Chapa rejected the API key. Double-check CHAPA_SECRET_KEY in .env.',
+        ];
+
+        if (isset($map[$code])) return $map[$code];
+
+        // Otherwise just return what Chapa said with the field name attached
+        // so support has something to grep — better than swallowing it.
+        return $field !== '' ? "{$field}: {$code}" : $code;
+    }
+
+    /**
+     * Split a display name into Chapa's first/last shape. We don't need to
+     * be locale-perfect — Chapa just wants two non-empty strings — so:
+     *   - "Liya Tadesse"      → first="Liya",   last="Tadesse"
+     *   - "Liya"              → first="Liya",   last="Liya"   (Chapa rejects empty)
+     *   - "Liya Tadesse Bekele" → first="Liya", last="Tadesse Bekele"
+     *
+     * @return array{first:string, last:string}
+     */
+    private static function splitName(string $name): array
+    {
+        $parts = preg_split('/\s+/', trim($name)) ?: [];
+        $parts = array_values(array_filter($parts, fn ($p) => $p !== ''));
+        if (count($parts) === 0) return ['first' => 'School', 'last' => 'Admin'];
+        if (count($parts) === 1) return ['first' => $parts[0], 'last' => $parts[0]];
+        return ['first' => $parts[0], 'last' => implode(' ', array_slice($parts, 1))];
+    }
+
+    /** @return array{ok:bool, status:string, amount?:float, reference?:string, error?:string} */
+    public function verifyTransaction(string $txRef): array
+    {
+        $apiKey = (string) config('services.chapa.secret_key', '');
+        if ($apiKey === '') {
+            return ['ok' => false, 'status' => 'unconfigured', 'error' => 'CHAPA_SECRET_KEY is not set'];
+        }
+        try {
+            $res  = Http::withToken($apiKey)
+                ->acceptJson()
+                ->timeout(15)
+                ->retry(2, 200, throw: false)
+                ->get(self::API_BASE.'/transaction/verify/'.urlencode($txRef));
+            $data = $res->json() ?? [];
+
+            if (! $res->successful()) {
+                return ['ok' => false, 'status' => 'failed',
+                    'error' => $data['message'] ?? "HTTP {$res->status()}"];
+            }
+            $inner = $data['data'] ?? [];
+            $innerStatus = strtolower((string) ($inner['status'] ?? ''));
+
+            if (($data['status'] ?? null) === 'success' && $innerStatus === 'success') {
+                return [
+                    'ok'        => true,
+                    'status'    => 'success',
+                    'amount'    => (float) ($inner['amount'] ?? 0),
+                    'reference' => $inner['reference'] ?? $inner['tx_ref'] ?? null,
+                ];
+            }
+            if (in_array($innerStatus, ['pending', 'processing'], true)) {
+                return ['ok' => true, 'status' => 'pending'];
+            }
+            return ['ok' => false, 'status' => 'failed',
+                'error' => $data['message'] ?? "status={$innerStatus}"];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'status' => 'unknown', 'error' => $e->getMessage()];
+        }
+    }
+}

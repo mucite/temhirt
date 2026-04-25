@@ -1,0 +1,354 @@
+<?php
+
+namespace App\Sms;
+
+use InvalidArgumentException;
+
+/**
+ * SMS templates — bilingual registry.
+ *
+ * Pure data + pure functions, no Laravel dependencies. The schema mirrors
+ * the Next.js `templates.ts` 1:1 so tests and translator JSON stay portable.
+ *
+ * Language codes:
+ *   - 'am' — full Amharic (Fidel script). UCS-2 encoded, ≈70 chars/segment.
+ *   - 'en' — short bilingual form ("ሰላም!" greeting + English body).
+ *
+ * Don't translate at the call site. Always go through render($id, $vars, $lang).
+ */
+final class Templates
+{
+    /**
+     * @return array{
+     *   id: string,
+     *   type: string,
+     *   subject: string,
+     *   description: string,
+     *   variables: string[],
+     *   body: callable
+     * }
+     */
+    private static function registry(): array
+    {
+        // ── Absence ─────────────────────────────────────────
+        $absentAlert = [
+            'id'   => 'absent_alert',
+            'type' => 'absent',
+            'subject' => 'Same-day absence alert',
+            'description' => 'Sent within 30 min of child not arriving',
+            'variables' => ['childName', 'schoolName', 'schoolPhone'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "ሰላም! {$v['childName']} ዛሬ በትምህርት ቤት የለም። እባክዎ {$v['schoolPhone']} ይደውሉ። — {$v['schoolName']}"
+                : "ሰላም! {$v['childName']} did not arrive at school today. Please call: {$v['schoolPhone']} — {$v['schoolName']}",
+        ];
+
+        $absentFollowup = [
+            'id'   => 'absent_followup',
+            'type' => 'absent',
+            'subject' => 'Multi-day absence follow-up',
+            'description' => 'After 2+ consecutive days absent',
+            'variables' => ['childName', 'days', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "{$v['childName']} {$v['days']} ቀን ከትምህርት ቀርተዋል። እባክዎ በአስቸኳይ ቢሮውን ያግኙ። — {$v['schoolName']}"
+                : "{$v['childName']} has missed {$v['days']} days of school. Please contact the office urgently. — {$v['schoolName']}",
+        ];
+
+        // ── Grades ─────────────────────────────────────────
+        // `termSuffix` is " (Term 1)" / " (የጊዜ ክፍለ 1)" when the teacher
+        // entered a term name, empty otherwise. It tells parents which
+        // term/period a grade was for so they don't conflate quizzes with
+        // end-of-term results.
+        $gradeResult = [
+            'id'   => 'grade_result',
+            'type' => 'grade',
+            'subject' => 'Standard grade result',
+            'description' => 'Test score (with class average when sample is meaningful)',
+            'variables' => ['childName', 'score', 'maxScore', 'subject', 'classAvgSuffix', 'termSuffix', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "የ{$v['childName']} የ{$v['subject']}{$v['termSuffix']} ውጤት {$v['score']}/{$v['maxScore']} ነው።{$v['classAvgSuffix']} — {$v['schoolName']}"
+                : "{$v['childName']} scored {$v['score']}/{$v['maxScore']} on {$v['subject']}{$v['termSuffix']}.{$v['classAvgSuffix']} — {$v['schoolName']}",
+        ];
+
+        $gradeLow = [
+            'id'   => 'grade_low',
+            'type' => 'grade',
+            'subject' => 'Low score — please contact school',
+            'description' => 'When child scores below 50%',
+            'variables' => ['childName', 'score', 'maxScore', 'subject', 'termSuffix', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "የ{$v['childName']} የ{$v['subject']}{$v['termSuffix']} ውጤት {$v['score']}/{$v['maxScore']} ነው። እባክዎ መምህሩን ለመነጋገር ያግኙ። — {$v['schoolName']}"
+                : "{$v['childName']} scored {$v['score']}/{$v['maxScore']} on {$v['subject']}{$v['termSuffix']}. Please meet teacher to discuss support. — {$v['schoolName']}",
+        ];
+
+        $gradeExcellent = [
+            'id'   => 'grade_excellent',
+            'type' => 'grade',
+            'subject' => 'Excellent score — celebrate!',
+            'description' => 'When child scores 90%+',
+            'variables' => ['childName', 'score', 'maxScore', 'subject', 'termSuffix', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "እንኳን ደስ አለዎት! የ{$v['childName']} የ{$v['subject']}{$v['termSuffix']} ውጤት {$v['score']}/{$v['maxScore']} ነው። — {$v['schoolName']}"
+                : "Excellent! {$v['childName']} scored {$v['score']}/{$v['maxScore']} on {$v['subject']}{$v['termSuffix']}. Well done! — {$v['schoolName']}",
+        ];
+
+        $gradeSummary = [
+            'id'   => 'grade_summary',
+            'type' => 'grade',
+            'subject' => 'Multi-subject grade summary',
+            'description' => 'One SMS containing every grade just recorded for a student',
+            'variables' => ['childName', 'entries', 'averagePct', 'termSuffix', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "የ{$v['childName']}{$v['termSuffix']} ውጤቶች: {$v['entries']}። አማካኝ {$v['averagePct']}%። — {$v['schoolName']}"
+                : "{$v['childName']}{$v['termSuffix']} grades: {$v['entries']}. Average {$v['averagePct']}%. — {$v['schoolName']}",
+        ];
+
+        // ── Fees ───────────────────────────────────────────
+        $feeReminder = [
+            'id'   => 'fee_reminder',
+            'type' => 'fee',
+            'subject' => 'Fee due reminder',
+            'description' => 'First reminder when fee is unpaid',
+            'variables' => ['childName', 'amount', 'schoolPhone', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "ሰላም! የ{$v['childName']} {$v['amount']} ብር የትምህርት ክፍያ ይጠበቃል። {$v['schoolPhone']} — {$v['schoolName']}"
+                : "ሰላም! School fee of {$v['amount']} ETB is due for {$v['childName']}. Please pay at school or call: {$v['schoolPhone']} — {$v['schoolName']}",
+        ];
+
+        $feeOverdue = [
+            'id'   => 'fee_overdue',
+            'type' => 'fee',
+            'subject' => 'Fee overdue',
+            'description' => 'Second reminder — overdue 14+ days',
+            'variables' => ['childName', 'amount', 'days', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "የ{$v['childName']} የ{$v['amount']} ብር ክፍያ {$v['days']} ቀን ዘግይቷል። እባክዎ በአስቸኳይ ይክፈሉ። — {$v['schoolName']}"
+                : "School fee for {$v['childName']} is {$v['days']} days overdue ({$v['amount']} ETB). Please contact the school urgently. — {$v['schoolName']}",
+        ];
+
+        // ── Announcements ──────────────────────────────────
+        $announceEvent = [
+            'id'   => 'announce_event',
+            'type' => 'announce',
+            'subject' => 'Event announcement',
+            'description' => 'Parent-teacher meetings, school events',
+            'variables' => ['title', 'date', 'time', 'schoolName'],
+            'body' => function (array $v, string $lang) {
+                $date = ec_date($v['date'], 'long', $lang);
+                return $lang === 'am'
+                    ? "{$v['title']} {$date} በ{$v['time']} ይካሄዳል። ሁሉም ወላጆች እንዲገኙ ተጋብዘዋል። — {$v['schoolName']}"
+                    : "{$v['title']} on {$date} at {$v['time']}. All parents please attend. — {$v['schoolName']}";
+            },
+        ];
+
+        $announceHoliday = [
+            'id'   => 'announce_holiday',
+            'type' => 'announce',
+            'subject' => 'Holiday notice',
+            'description' => 'School closure announcement',
+            'variables' => ['reason', 'date', 'schoolName'],
+            'body' => function (array $v, string $lang) {
+                $date = ec_date($v['date'], 'long', $lang);
+                return $lang === 'am'
+                    ? "ትምህርት ቤት በ{$date} ለ{$v['reason']} ዝግ ይሆናል። ቀጣዩ የስራ ቀን ትምህርት ይቀጥላል። — {$v['schoolName']}"
+                    : "School will be closed on {$date} for {$v['reason']}. Classes resume the next working day. — {$v['schoolName']}";
+            },
+        ];
+
+        $announceExam = [
+            'id'   => 'announce_exam',
+            'type' => 'announce',
+            'subject' => 'Exam schedule',
+            'description' => 'Upcoming exam notification',
+            'variables' => ['subject', 'date', 'schoolName'],
+            'body' => function (array $v, string $lang) {
+                $date = ec_date($v['date'], 'long', $lang);
+                return $lang === 'am'
+                    ? "የ{$v['subject']} ፈተና በ{$date} ይሰጣል። ልጅዎ ለፈተናው እንዲዘጋጅ ያረጋግጡ። — {$v['schoolName']}"
+                    : "{$v['subject']} exam on {$date}. Please ensure your child is prepared. — {$v['schoolName']}";
+            },
+        ];
+
+        $announceGeneral = [
+            'id'   => 'announce_general',
+            'type' => 'announce',
+            'subject' => 'General announcement',
+            'description' => 'Free-form school-wide message',
+            'variables' => ['title', 'body', 'schoolName'],
+            // Free-form: sent verbatim regardless of language.
+            'body' => fn (array $v) => "{$v['title']}: {$v['body']} — {$v['schoolName']}",
+        ];
+
+        // ── Welcome / password reset ───────────────────────
+        $welcome = [
+            'id'   => 'welcome_new_student',
+            'type' => 'welcome',
+            'subject' => 'Welcome new student',
+            'description' => 'Sent when a student is added to the platform',
+            'variables' => ['childName', 'schoolName', 'schoolPhone'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "ሰላም! {$v['childName']} በ{$v['schoolName']} ተመዝግበዋል። መረጃዎችን በSMS ይደርስዎታል። ጥያቄ ካለዎት ይደውሉልን: {$v['schoolPhone']}"
+                : "Hello! {$v['childName']} is now registered at {$v['schoolName']}. You'll receive updates via SMS. Call us at: {$v['schoolPhone']}",
+        ];
+
+        $passwordReset = [
+            'id'   => 'password_reset',
+            'type' => 'custom',
+            'subject' => 'Password reset code',
+            'description' => 'Sent to a teacher who requested a password reset',
+            'variables' => ['name', 'code', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "ሰላም {$v['name']}፣ የTemhirt የይለፍ ቃል መቀየሪያ ኮድዎ: {$v['code']}። በ30 ደቂቃ ውስጥ ጊዜው ያበቃል። — {$v['schoolName']}"
+                : "Hi {$v['name']}, your Temhirt password reset code is {$v['code']}. It expires in 30 minutes. — {$v['schoolName']}",
+        ];
+
+        // ── KYC outcome notifications (super-admin → principal) ──
+        // Sent automatically when a platform admin marks a school
+        // verified/rejected, so the principal knows what to do next
+        // without us having to phone them.
+        $verifiedNotice = [
+            'id'   => 'school_verified_notice',
+            'type' => 'custom',
+            'subject' => 'School verified — checkout unlocked',
+            'description' => 'Sent to the principal when KYC review approves the school',
+            'variables' => ['name', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "ሰላም {$v['name']}! የ{$v['schoolName']} ማረጋገጫ ተጠናቋል። ምዝገባ መፈጸም ይችላሉ — Temhirt → ቅንብሮች → ክፍያ።"
+                : "Hello {$v['name']}! {$v['schoolName']} is now verified. Subscription is unlocked — Temhirt → Settings → Billing.",
+        ];
+
+        // ── Subscription lifecycle reminders (cron-driven) ─────
+        $subExpiringSoon = [
+            'id'   => 'sub_expiring_soon',
+            'type' => 'custom',
+            'subject' => 'Subscription expiring tomorrow',
+            'description' => 'Sent to principal ~24h before paid period ends',
+            'variables' => ['name', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "ሰላም {$v['name']}! የ{$v['schoolName']} ምዝገባ ነገ ያበቃል። ለማደስ Temhirt → ቅንብሮች → ክፍያ።"
+                : "Hello {$v['name']}! {$v['schoolName']}'s subscription ends tomorrow. Renew at Temhirt → Settings → Billing.",
+        ];
+
+        $subInGrace = [
+            'id'   => 'sub_in_grace',
+            'type' => 'custom',
+            'subject' => 'Subscription expired — grace day',
+            'description' => 'Sent the day after expiry, during the 1-day grace',
+            'variables' => ['name', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "ሰላም {$v['name']}, የ{$v['schoolName']} ምዝገባ አበቃ። ዛሬ ብቻ የማድላት ጊዜ — ካልተከፈለ ነገ አገልግሎት ይቆማል።"
+                : "Hello {$v['name']}, {$v['schoolName']}'s subscription has ended. Today is your grace day — service pauses tomorrow if not renewed.",
+        ];
+
+        $trialEndingSoon = [
+            'id'   => 'trial_ending_soon',
+            'type' => 'custom',
+            'subject' => 'Trial ending tomorrow',
+            'description' => 'Sent to principal ~24h before 14-day trial ends',
+            'variables' => ['name', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "ሰላም {$v['name']}! የ{$v['schoolName']} ሙከራ ነገ ያበቃል። ለመቀጠል Temhirt → ቅንብሮች → ክፍያ።"
+                : "Hello {$v['name']}! {$v['schoolName']}'s trial ends tomorrow. Subscribe at Temhirt → Settings → Billing.",
+        ];
+
+        $rejectedNotice = [
+            'id'   => 'school_rejected_notice',
+            'type' => 'custom',
+            'subject' => 'School verification failed',
+            'description' => 'Sent to the principal when KYC review rejects the school',
+            'variables' => ['name', 'schoolName', 'reason'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "ሰላም {$v['name']}, የ{$v['schoolName']} ማረጋገጫ አልተሳካም: {$v['reason']}። መረጃ ለማደስ ድጋፍን ያግኙ።"
+                : "Hello {$v['name']}, {$v['schoolName']} verification didn't pass: {$v['reason']}. Contact support to update your details.",
+        ];
+
+        // ── Phone verification OTP (signup binding) ────────
+        // Sent once at signup so we can confirm the principal's phone
+        // actually receives SMS — this is the fact we care about for KYC,
+        // not whether the email "looks real."
+        $phoneOtp = [
+            'id'   => 'phone_otp',
+            'type' => 'custom',
+            'subject' => 'Phone verification code',
+            'description' => 'Sent at signup to confirm the principal\'s phone',
+            'variables' => ['code', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "የTemhirt ማረጋገጫ ኮድዎ: {$v['code']}። በ10 ደቂቃ ውስጥ ያበቃል። — {$v['schoolName']}"
+                : "Your Temhirt verification code: {$v['code']}. Expires in 10 minutes. — {$v['schoolName']}",
+        ];
+
+        // ── Teacher → parent note (free-text, per-student) ─────
+        // Sent by an active teacher of the child's class. Body is verbatim
+        // teacher input. We prefix the child name + "Teacher Says" framing
+        // and suffix the school + signing teacher name so the parent always
+        // has context (which child, who wrote it, which school).
+        $teacherNote = [
+            'id'   => 'teacher_note_to_parent',
+            'type' => 'note',
+            'subject' => 'Teacher note about a student',
+            'description' => 'Free-text note from a teacher about a single student',
+            'variables' => ['childName', 'message', 'teacherName', 'schoolName'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "የ{$v['childName']} መምህር {$v['teacherName']} ይላሉ: {$v['message']} — {$v['schoolName']}"
+                : "About {$v['childName']} — from teacher {$v['teacherName']}: {$v['message']} — {$v['schoolName']}",
+        ];
+
+        return [
+            'absent_alert'         => $absentAlert,
+            'absent_followup'      => $absentFollowup,
+            'grade_result'         => $gradeResult,
+            'grade_low'            => $gradeLow,
+            'grade_excellent'      => $gradeExcellent,
+            'grade_summary'        => $gradeSummary,
+            'fee_reminder'         => $feeReminder,
+            'fee_overdue'          => $feeOverdue,
+            'announce_event'       => $announceEvent,
+            'announce_holiday'     => $announceHoliday,
+            'announce_exam'        => $announceExam,
+            'announce_general'     => $announceGeneral,
+            'welcome_new_student'  => $welcome,
+            'password_reset'       => $passwordReset,
+            'teacher_note_to_parent' => $teacherNote,
+            'phone_otp'              => $phoneOtp,
+            'school_verified_notice' => $verifiedNotice,
+            'school_rejected_notice' => $rejectedNotice,
+            'sub_expiring_soon'      => $subExpiringSoon,
+            'sub_in_grace'           => $subInGrace,
+            'trial_ending_soon'      => $trialEndingSoon,
+        ];
+    }
+
+    /**
+     * Render a template body for the given language ('am' | 'en').
+     */
+    public static function render(string $id, array $vars, string $lang = 'am'): string
+    {
+        $t = self::registry()[$id] ?? null;
+        if (! $t) {
+            throw new InvalidArgumentException("Unknown SMS template: {$id}");
+        }
+        return ($t['body'])($vars, $lang);
+    }
+
+    /**
+     * Look up a template's metadata (without rendering).
+     */
+    public static function meta(string $id): array
+    {
+        $t = self::registry()[$id] ?? null;
+        if (! $t) {
+            throw new InvalidArgumentException("Unknown SMS template: {$id}");
+        }
+        return [
+            'id'          => $t['id'],
+            'type'        => $t['type'],
+            'subject'     => $t['subject'],
+            'description' => $t['description'],
+            'variables'   => $t['variables'],
+        ];
+    }
+
+    public static function all(): array
+    {
+        return array_keys(self::registry());
+    }
+}

@@ -1,0 +1,18 @@
+# Crawl the public surface (landing, login, signup). Everything behind
+# auth is wasted crawl budget — login redirects to dashboard which 302s
+# back to login for crawlers, so we tell them not to bother.
+
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /signup
+Disallow: /dashboard
+Disallow: /attendance
+Disallow: /grades
+Disallow: /announcements
+Disallow: /students
+Disallow: /sms-log
+Disallow: /settings
+Disallow: /api/
+
+Sitemap: /sitemap.xml

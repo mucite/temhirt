@@ -1,0 +1,29 @@
+/.idea
+/.vscode
+/.fleet
+/.zed
+/.phpunit.cache
+/node_modules
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/vendor
+.env
+.env.backup
+.env.production
+.env.prod
+# Anything `.env.*` is host-only and never committed. The committed
+# template lives at `.env.prod.example` (no `.env` prefix exception).
+.phpactor.json
+.phpunit.result.cache
+Homestead.json
+Homestead.yaml
+auth.json
+npm-debug.log
+yarn-error.log
+/.fleet
+/.idea
+/.nova
+/.vscode
+/.zed

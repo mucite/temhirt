@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Middleware\AuthSchool;
+use App\Models\Session as SessionRow;
+use Illuminate\Http\Request;
+
+/**
+ * Public-facing landing page. Handles two responsibilities:
+ *
+ *   1. If the visitor has a valid `tmh_session` cookie, bounce them
+ *      straight to /dashboard (the auth.school middleware handles the
+ *      details once they're inside).
+ *   2. Otherwise, render the marketing page — fully crawlable HTML,
+ *      structured data, hreflang signals, and a clear path to signup.
+ *
+ * Bilingual: same URL serves Amharic and English content; UI locale is
+ * picked by the visitor's `tmh_ui_lang` cookie (set via the language
+ * toggle on auth pages) and falls back to Amharic.
+ */
+class LandingController extends Controller
+{
+    /**
+     * Default landing — Amharic-first since that's the primary market.
+     * `/en` (separate URL) serves English so search engines can index
+     * each language version independently.
+     */
+    public function index(Request $request)
+    {
+        if ($redirect = $this->redirectAuthed($request)) return $redirect;
+
+        // Pin locale by URL on the landing — overrides cookie, so a
+        // first-time visitor from Google sees the Amharic version even
+        // before the cookie is set.
+        app()->setLocale('am');
+
+        return $this->renderLanding('am');
+    }
+
+    public function indexEn(Request $request)
+    {
+        if ($redirect = $this->redirectAuthed($request)) return $redirect;
+
+        app()->setLocale('en');
+
+        return $this->renderLanding('en');
+    }
+
+    private function redirectAuthed(Request $request)
+    {
+        $sessionId = $request->cookie(AuthSchool::SESSION_COOKIE);
+        if ($sessionId) {
+            $session = SessionRow::find($sessionId);
+            if ($session && ! $session->expires_at?->isPast()) {
+                return redirect('/dashboard');
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Render with caching headers that tell crawlers + CDNs the page is
+     * safe to cache for short periods, varies by URL only (NOT by cookie),
+     * and was last modified at deploy time.
+     */
+    private function renderLanding(string $locale)
+    {
+        $response = response()->view('landing.index', ['localeForUrl' => $locale]);
+        return $response
+            ->header('Cache-Control', 'public, max-age=300, s-maxage=600, must-revalidate')
+            ->header('Last-Modified', gmdate('D, d M Y H:i:s', filemtime(resource_path('views/landing/index.blade.php'))).' GMT');
+    }
+
+    /**
+     * /sitemap.xml — public surface only. Each URL declares its language
+     * alternates so Google/Bing crawl them as a localized cluster, not
+     * accidental duplicates.
+     */
+    public function sitemap()
+    {
+        $base = url('/');
+        $today = now()->toDateString();
+
+        // Bilingual alternates the page renders identically in both —
+        // the landing has its own /en URL.
+        $bilingualAlternates = [
+            'am'        => "{$base}/",
+            'en'        => "{$base}/en",
+            'x-default' => "{$base}/",
+        ];
+
+        // (loc, alternates_map, priority, changefreq)
+        $urls = [
+            ["{$base}/",       $bilingualAlternates, '1.0', 'weekly'],
+            ["{$base}/en",     $bilingualAlternates, '1.0', 'weekly'],
+            ["{$base}/login",  null,                 '0.5', 'monthly'],
+            ["{$base}/signup", null,                 '0.9', 'monthly'],
+        ];
+
+        $xml  = '<?xml version="1.0" encoding="UTF-8"?>'."\n";
+        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'."\n";
+        foreach ($urls as [$loc, $alts, $priority, $freq]) {
+            $xml .= "  <url>\n";
+            $xml .= "    <loc>{$loc}</loc>\n";
+            $xml .= "    <lastmod>{$today}</lastmod>\n";
+            $xml .= "    <changefreq>{$freq}</changefreq>\n";
+            $xml .= "    <priority>{$priority}</priority>\n";
+            if ($alts) {
+                foreach ($alts as $lang => $href) {
+                    $xml .= '    <xhtml:link rel="alternate" hreflang="'.$lang.'" href="'.$href.'"/>'."\n";
+                }
+            }
+            $xml .= "  </url>\n";
+        }
+        $xml .= '</urlset>';
+
+        return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+    }
+}

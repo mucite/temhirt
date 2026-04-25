@@ -1,0 +1,125 @@
+<x-layouts.app>
+<x-slot:title>{{ __('log.title') }}</x-slot:title>
+
+<header class="mb-6">
+  <div class="text-xs text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.smsLog') }}</div>
+  <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('log.title') }}</h1>
+  <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('log.subtitle') }}</p>
+</header>
+
+<x-card padding="lg" class="mb-4">
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
+    <div>
+      <div class="font-serif text-3xl font-medium tabular-nums text-[var(--color-ink)]">{{ array_sum($counts) }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.total') }}</div>
+    </div>
+    <div>
+      <div class="font-serif text-3xl font-medium tabular-nums text-[var(--color-success)]">{{ $counts['sent'] + $counts['delivered'] }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.sent') }}</div>
+    </div>
+    <div>
+      <div class="font-serif text-3xl font-medium tabular-nums text-[var(--color-warning)]">{{ $counts['pending'] }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.pending') }}</div>
+    </div>
+    <div>
+      <div class="font-serif text-3xl font-medium tabular-nums text-[var(--color-danger)]">{{ $counts['failed'] }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.failed') }}</div>
+    </div>
+  </div>
+</x-card>
+
+<div class="flex gap-1.5 mb-4 flex-wrap">
+  @php
+    $chip = function (?string $status, ?string $type, string $label) use ($statusFilter, $typeFilter) {
+      $href = '/sms-log' . ($status ? '?status='.$status : ($type ? '?type='.$type : ''));
+      $active = ($status === $statusFilter && $type === $typeFilter);
+      return ['href' => $href, 'label' => $label, 'active' => $active];
+    };
+    $chips = [
+      $chip(null, null, __('log.filter.all')),
+      $chip('sent', null, __('log.filter.sent')),
+      $chip('failed', null, __('log.filter.failed')),
+      $chip('pending', null, __('log.filter.pending')),
+      ['sep' => true],
+      $chip(null, 'absent', __('log.filter.absence')),
+      $chip(null, 'grade', __('log.filter.grade')),
+      $chip(null, 'announce', __('log.filter.announce')),
+      $chip(null, 'note', __('log.filter.note')),
+      $chip(null, 'welcome', __('log.filter.welcome')),
+    ];
+  @endphp
+  @foreach ($chips as $c)
+    @if (isset($c['sep']))
+      <span class="px-1 text-[var(--color-ink-faint)]">|</span>
+    @else
+      <a href="{{ $c['href'] }}"
+         class="text-xs px-3 py-1.5 rounded-full border transition-colors
+                {{ $c['active']
+                  ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border-[var(--color-accent)]'
+                  : 'bg-[var(--color-surface)] text-[var(--color-ink-muted)] border-[var(--color-border)] hover:border-[var(--color-ink-faint)]' }}">
+        {{ $c['label'] }}
+      </a>
+    @endif
+  @endforeach
+</div>
+
+@if ($messages->total() > 0)
+  <div class="text-xs text-[var(--color-ink-subtle)] mb-3">
+    {{ __('log.showingRange', [
+      'from'  => $messages->firstItem(),
+      'to'    => $messages->lastItem(),
+      'total' => $messages->total(),
+    ]) }}
+  </div>
+@endif
+
+@if ($messages->isEmpty())
+  <x-card padding="lg">
+    <div class="text-center py-6">
+      <div class="font-serif text-base text-[var(--color-ink)] mb-2">{{ __('log.empty.title') }}</div>
+      <p class="text-sm text-[var(--color-ink-muted)]">{{ __('log.empty.desc') }}</p>
+    </div>
+  </x-card>
+@else
+  <div class="space-y-2">
+    @foreach ($messages as $m)
+      <x-card>
+        <div class="flex items-start justify-between gap-3 flex-wrap">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 flex-wrap mb-1">
+              <span class="font-serif text-base text-[var(--color-ink)]">{{ $m->recipient_name }}</span>
+              <span class="font-mono text-xs text-[var(--color-ink-subtle)]">{{ $m->recipient_phone }}</span>
+              <x-badge>{{ __("ann.type.{$m->type}") }}</x-badge>
+              <x-badge :variant="in_array($m->status, ['sent','delivered']) ? 'success' : ($m->status === 'failed' ? 'danger' : 'warning')">
+                {{ $m->status }}
+              </x-badge>
+            </div>
+            <div class="font-mono text-sm text-[var(--color-ink-muted)] bg-[var(--color-elevated)] rounded-md p-2.5 mt-2">{{ $m->body }}</div>
+            @if ($m->error_message)
+              <div class="text-xs text-[var(--color-danger)] mt-1.5">{{ $m->error_message }}</div>
+            @endif
+          </div>
+          <div class="text-xs text-[var(--color-ink-subtle)] shrink-0 text-right">
+            <div>{{ ec_date($m->created_at, 'date_time') }}</div>
+            @if ($me->isPrincipal())
+              <div class="mt-0.5 text-[11px]">
+                @if ($m->sender)
+                  {{ __('log.sentBy', ['name' => $m->sender->name]) }}
+                @else
+                  <span class="italic">{{ __('log.sentBySystem') }}</span>
+                @endif
+              </div>
+            @endif
+          </div>
+        </div>
+      </x-card>
+    @endforeach
+  </div>
+
+  @if ($messages->hasPages())
+    <div class="mt-6">
+      {{ $messages->links() }}
+    </div>
+  @endif
+@endif
+</x-layouts.app>

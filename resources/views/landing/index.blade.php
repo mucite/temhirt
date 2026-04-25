@@ -1,0 +1,586 @@
+@php
+  // SEO + content. Bilingual via the URL — `/` for Amharic and `/en`
+  // for English. Each gets indexed independently by search engines.
+  $locale       = app()->getLocale();
+  $isAm         = $locale === 'am';
+  $title        = __('landing.meta.title');
+  $description  = __('landing.meta.description');
+  $base         = url('/');
+  $urlAm        = $base.'/';
+  $urlEn        = $base.'/en';
+  $url          = $isAm ? $urlAm : $urlEn;
+  $altUrl       = $isAm ? $urlEn : $urlAm;
+  $imageUrl     = asset('og-image.png');
+  $supportEmail = config('services.support.email');
+  $supportPhone = config('services.support.phone');
+  $verification = config('services.seo.google_verification', '');
+@endphp
+<!doctype html>
+<html lang="{{ $locale }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F7F9FC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)">
+
+  {{-- Apply dark mode before paint to avoid flash --}}
+  <script>
+    (function() {
+      var t = localStorage.getItem('tmh-theme') || 'system';
+      var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) document.documentElement.classList.add('dark');
+    })();
+  </script>
+
+  {{-- Core SEO ─────────────────────────────────────────── --}}
+  <title>{{ $title }}</title>
+  <meta name="description" content="{{ $description }}">
+  <meta name="keywords" content="{{ __('landing.meta.keywords') }}">
+  <meta name="author" content="Temhirt">
+  <meta name="application-name" content="Temhirt">
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+  <link rel="canonical" href="{{ $url }}">
+  {{-- Hreflang now points to the actual distinct URLs — Google can crawl
+       and rank each language version on its own merits. --}}
+  <link rel="alternate" hreflang="am" href="{{ $urlAm }}">
+  <link rel="alternate" hreflang="en" href="{{ $urlEn }}">
+  <link rel="alternate" hreflang="x-default" href="{{ $urlAm }}">
+  @if ($verification)
+    <meta name="google-site-verification" content="{{ $verification }}">
+  @endif
+
+  {{-- Open Graph + Twitter ─────────────────────────────── --}}
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="{{ $url }}">
+  <meta property="og:site_name" content="Temhirt">
+  <meta property="og:title" content="{{ $title }}">
+  <meta property="og:description" content="{{ $description }}">
+  <meta property="og:image" content="{{ $imageUrl }}">
+  <meta property="og:locale" content="{{ $isAm ? 'am_ET' : 'en_US' }}">
+  <meta property="og:locale:alternate" content="{{ $isAm ? 'en_US' : 'am_ET' }}">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="{{ $title }}">
+  <meta name="twitter:description" content="{{ $description }}">
+  <meta name="twitter:image" content="{{ $imageUrl }}">
+
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  {{-- Preload the hero serif weight specifically — biggest contentful
+       paint on this page is the H1 in Lora 600. Preloading shaves
+       50-150ms off LCP on slower networks. --}}
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@400;500;600;700&display=swap">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+  @php
+    // Schema.org JSON-LD blobs — built inside a @php block because Blade's
+    // @-directive scanner (Laravel 11+ has @context for context vars)
+    // would otherwise hijack the `@context` schema key during compilation.
+    $jsonOpts = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+
+    $schemas = [
+      // SoftwareApplication — the "what is this product" record. Tells
+      // Google this is an EducationalApplication priced in ETB for Ethiopia.
+      [
+        '@context' => 'https://schema.org', '@type' => 'SoftwareApplication',
+        'name' => 'Temhirt', 'description' => $description, 'url' => $url,
+        'inLanguage' => ['am', 'en'],
+        'applicationCategory' => 'EducationalApplication', 'operatingSystem' => 'Web',
+        'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'ETB',
+                     'description' => __('landing.meta.trialOffer')],
+        'audience' => ['@type' => 'EducationalAudience', 'educationalRole' => 'school administrator',
+                       'geographicArea' => ['@type' => 'Country', 'name' => 'Ethiopia']],
+      ],
+      // Organization — powers the right-side knowledge panel on brand searches.
+      [
+        '@context' => 'https://schema.org', '@type' => 'Organization',
+        'name' => 'Temhirt', 'url' => $url, 'logo' => $imageUrl,
+        'email' => $supportEmail, 'telephone' => $supportPhone, 'areaServed' => ['ET'],
+      ],
+      // FAQPage — high-leverage; Google often promotes FAQ rich results
+      // directly in SERPs, doubling CTR for question-shaped queries.
+      [
+        '@context' => 'https://schema.org', '@type' => 'FAQPage',
+        'mainEntity' => collect([1, 2, 3, 4, 5])->map(fn ($n) => [
+          '@type' => 'Question',
+          'name'  => __("landing.faq.q{$n}"),
+          'acceptedAnswer' => ['@type' => 'Answer', 'text' => __("landing.faq.a{$n}")],
+        ])->all(),
+      ],
+      // WebSite — site identity + URL pattern for sitelinks search box.
+      [
+        '@context' => 'https://schema.org', '@type' => 'WebSite',
+        'name' => 'Temhirt', 'alternateName' => ['ትምህርት'],
+        'url' => $base.'/', 'inLanguage' => ['am', 'en'],
+        'publisher' => ['@type' => 'Organization', 'name' => 'Temhirt', 'url' => $base.'/'],
+      ],
+      // HowTo — Google sometimes promotes this as a step-by-step rich result.
+      [
+        '@context' => 'https://schema.org', '@type' => 'HowTo',
+        'name' => __('landing.how.title'), 'description' => __('landing.how.subtitle'),
+        'totalTime' => 'PT15M',
+        'step' => collect([1, 2, 3])->map(fn ($n) => [
+          '@type' => 'HowToStep', 'position' => $n,
+          'name' => __("landing.how.step{$n}.title"),
+          'text' => __("landing.how.step{$n}.desc"),
+          'url'  => $url.'#how',
+        ])->all(),
+      ],
+      // BreadcrumbList — single-step trail; helps how the URL renders in SERPs.
+      [
+        '@context' => 'https://schema.org', '@type' => 'BreadcrumbList',
+        'itemListElement' => [
+          ['@type' => 'ListItem', 'position' => 1, 'name' => 'Temhirt', 'item' => $url],
+        ],
+      ],
+    ];
+  @endphp
+
+  @foreach ($schemas as $schema)
+    <script type="application/ld+json">{!! json_encode($schema, $jsonOpts) !!}</script>
+  @endforeach
+
+  <style>
+    /* Subtle dot pattern — purely decorative, low-opacity grid that gives
+       the hero a faint editorial-paper feel without being noisy. */
+    .dot-grid {
+      background-image: radial-gradient(circle, var(--color-border) 1px, transparent 1px);
+      background-size: 22px 22px;
+      background-position: 0 0;
+    }
+    /* Editorial big-type for the hero. We ramp Lora to almost-poster sizes. */
+    .editorial-h1 { font-family: 'Lora', Georgia, serif; line-height: 1.04; letter-spacing: -0.015em; }
+    /* SMS bubble — a faux iMessage-style speech for the product preview. */
+    .sms-bubble {
+      position: relative;
+      border-radius: 18px;
+      padding: 0.75rem 1rem;
+      max-width: 19rem;
+      box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
+    }
+    .sms-bubble.from-school {
+      background: var(--color-accent-soft);
+      color: var(--color-accent-text);
+      border-bottom-left-radius: 6px;
+    }
+    .sms-bubble.from-school::before {
+      content: '';
+      position: absolute;
+      bottom: 0; left: -6px;
+      width: 16px; height: 16px;
+      background: var(--color-accent-soft);
+      border-bottom-right-radius: 14px;
+      mask: radial-gradient(circle at 100% 0, transparent 16px, black 16px);
+      -webkit-mask: radial-gradient(circle at 100% 0, transparent 16px, black 16px);
+    }
+    /* Vertical timeline rail for the steps section. */
+    .step-rail {
+      position: relative;
+    }
+    .step-rail::before {
+      content: '';
+      position: absolute;
+      left: 1.125rem;
+      top: 0.5rem;
+      bottom: 0.5rem;
+      width: 2px;
+      background: linear-gradient(to bottom, var(--color-accent), var(--color-border));
+      border-radius: 1px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
+
+  {{-- ── Top bar ─────────────────────────────────────────── --}}
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-[var(--color-bg)]/85 border-b border-[var(--color-border)]/60">
+    <div class="max-w-6xl mx-auto px-6 py-3.5 flex items-center justify-between">
+      <a href="{{ url('/') }}" class="flex items-center gap-2.5 group">
+        <div class="w-8 h-8 rounded-[var(--radius-sm)] flex items-center justify-center
+                    font-serif text-lg text-white transition-transform group-hover:scale-105"
+             style="background: var(--color-accent)">
+          <span style="color: var(--color-brand-gold)">ት</span>
+        </div>
+        <span class="font-serif text-lg text-[var(--color-ink)]">Temhirt</span>
+      </a>
+      <nav class="flex items-center gap-1.5 sm:gap-3">
+        <a href="#features"  class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-2 py-1">{{ __('landing.nav.features') }}</a>
+        <a href="#pricing"   class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-2 py-1">{{ __('landing.nav.pricing') }}</a>
+        <a href="#faq"       class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-2 py-1">{{ __('landing.nav.faq') }}</a>
+
+        {{-- URL-based language switch — distinct URL per language so each
+             gets its own SEO weight. The cookie still drives the authed
+             app (set on click via /lang) so the toggle is also a hint
+             for which dashboard locale to show after login. --}}
+        <a href="{{ $altUrl }}"
+           hreflang="{{ $isAm ? 'en' : 'am' }}"
+           rel="alternate"
+           class="text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] px-2 py-1 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)] hidden sm:inline">
+          {{ $isAm ? 'EN' : 'አማ' }}
+        </a>
+
+        <a href="{{ route('login') }}"
+           class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] px-3 py-1.5 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)]">
+          {{ __('btn.signIn') }}
+        </a>
+        <a href="{{ route('register') }}"
+           class="text-sm font-medium px-3.5 py-1.5 rounded-[var(--radius-sm)]
+                  bg-[var(--color-ink)] text-[var(--color-bg)] hover:opacity-90 transition-opacity">
+          {{ __('landing.nav.start') }}
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  {{-- ── Hero — bilingual editorial headline + product preview ── --}}
+  <section class="relative overflow-hidden">
+    <div aria-hidden="true" class="dot-grid absolute inset-0 opacity-30 pointer-events-none"></div>
+
+    <div class="relative max-w-6xl mx-auto px-6 pt-16 pb-20 sm:pt-24 sm:pb-28 grid lg:grid-cols-12 gap-12 items-center">
+
+      {{-- Headline column --}}
+      <div class="lg:col-span-7">
+        <div class="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider
+                    text-[var(--color-ink-subtle)] mb-6">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--color-success)]"></span>
+          {{ __('landing.hero.eyebrow') }}
+        </div>
+
+        <h1 class="editorial-h1 text-[2.75rem] sm:text-6xl lg:text-7xl text-[var(--color-ink)] mb-7">
+          {{ __('landing.hero.headline.line1') }}
+          <span class="text-[var(--color-accent)] block">{{ __('landing.hero.headline.line2') }}</span>
+        </h1>
+
+        <p class="text-lg text-[var(--color-ink-muted)] max-w-xl leading-relaxed mb-8">
+          {{ __('landing.hero.subhead') }}
+        </p>
+
+        <div class="flex items-center gap-4 flex-wrap">
+          <a href="{{ route('register') }}"
+             class="group inline-flex items-center gap-2 px-5 py-3 text-sm font-medium
+                    bg-[var(--color-ink)] text-[var(--color-bg)] rounded-[var(--radius-md)]
+                    hover:opacity-90 transition-opacity">
+            {{ __('landing.hero.cta') }}
+            <span class="transition-transform group-hover:translate-x-0.5">→</span>
+          </a>
+          <a href="#how" class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] underline-offset-4 hover:underline">
+            {{ __('landing.hero.secondaryCta') }}
+          </a>
+        </div>
+
+        <p class="text-xs text-[var(--color-ink-subtle)] mt-5 flex items-center gap-2">
+          <span class="text-[var(--color-success)]">✓</span> {{ __('landing.hero.trial') }}
+        </p>
+      </div>
+
+      {{-- Product-preview column: a faux phone with a real SMS thread --}}
+      <div class="lg:col-span-5">
+        <div class="relative mx-auto max-w-sm">
+          <div class="absolute -inset-4 bg-gradient-to-br from-[var(--color-accent-soft)] to-transparent rounded-[3rem] blur-2xl opacity-60" aria-hidden="true"></div>
+          <div class="relative bg-[var(--color-surface)] border border-[var(--color-border)]
+                      rounded-[2rem] shadow-[var(--shadow-lg)] p-5 sm:p-6">
+            <div class="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+              <span>{{ __('landing.preview.from', ['name' => 'BOLE PRIMARY']) }}</span>
+              <span class="tabular-nums">{{ __('landing.preview.time') }}</span>
+            </div>
+
+            <div class="space-y-3">
+              <div class="sms-bubble from-school text-sm leading-relaxed">
+                {{ __('landing.preview.sms1') }}
+              </div>
+              <div class="sms-bubble from-school text-sm leading-relaxed">
+                {{ __('landing.preview.sms2') }}
+              </div>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-[var(--color-border)] flex items-center justify-between text-[11px] text-[var(--color-ink-subtle)]">
+              <span>{{ __('landing.preview.sent') }}</span>
+              <span class="flex items-center gap-1.5"><span class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--color-success)]"></span> {{ __('landing.preview.delivered') }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {{-- ── Trust strip — quiet, single line ─────────────────── --}}
+  <section class="border-y border-[var(--color-border)] bg-[var(--color-elevated)]/50">
+    <div class="max-w-5xl mx-auto px-6 py-7 flex items-center justify-around gap-6 flex-wrap text-center">
+      @foreach ([
+        ['stat' => __('landing.trust.amharic.stat'),  'desc' => __('landing.trust.amharic.desc')],
+        ['stat' => __('landing.trust.noapp.stat'),    'desc' => __('landing.trust.noapp.desc')],
+        ['stat' => __('landing.trust.pay.stat'),      'desc' => __('landing.trust.pay.desc')],
+        ['stat' => __('landing.trust.ethio.stat'),    'desc' => __('landing.trust.ethio.desc')],
+      ] as $t)
+        <div class="min-w-[120px]">
+          <div class="font-serif text-base text-[var(--color-ink)]">{{ $t['stat'] }}</div>
+          <div class="text-[11px] text-[var(--color-ink-muted)] mt-0.5 leading-tight">{{ $t['desc'] }}</div>
+        </div>
+      @endforeach
+    </div>
+  </section>
+
+  {{-- ── Features — three deep-dives, alternating layout ──── --}}
+  <section id="features" class="max-w-6xl mx-auto px-6 py-24">
+    <div class="max-w-2xl mb-16">
+      <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+        {{ __('landing.features.eyebrow') }}
+      </div>
+      <h2 class="font-serif text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.features.title') }}</h2>
+      <p class="text-[var(--color-ink-muted)] text-lg mt-4 leading-relaxed">{{ __('landing.features.subtitle') }}</p>
+    </div>
+
+    {{-- Block 1: Attendance --}}
+    <div class="grid lg:grid-cols-12 gap-10 items-center mb-24">
+      <div class="lg:col-span-5">
+        <div class="inline-flex w-11 h-11 rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] text-[var(--color-accent)] items-center justify-center mb-4">
+          <x-icon name="check" class="w-5 h-5" />
+        </div>
+        <h3 class="font-serif text-2xl text-[var(--color-ink)] mb-3">{{ __('landing.feat.attendance.title') }}</h3>
+        <p class="text-[var(--color-ink-muted)] leading-relaxed">{{ __('landing.feat.attendance.desc') }}</p>
+      </div>
+      <div class="lg:col-span-7">
+        <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] p-5 shadow-sm">
+          <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+            {{ __('landing.demo.attendance.heading') }}
+          </div>
+          @foreach ([
+            ['name' => 'አበል በቀለ', 'present' => true],
+            ['name' => 'ሩት አለሙ', 'present' => false],
+            ['name' => 'ዳንኤል ከበደ', 'present' => true],
+            ['name' => 'ሃና በቀለ', 'present' => true],
+          ] as $s)
+            <div class="flex items-center justify-between py-2 border-b border-[var(--color-border)]/50 last:border-0">
+              <div class="font-serif text-sm text-[var(--color-ink)]">{{ $s['name'] }}</div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-medium {{ $s['present'] ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]' }}">
+                  {{ $s['present'] ? __('att.filter.present') : __('att.filter.absent') }}
+                </span>
+                <div class="relative inline-flex h-5 w-9 items-center rounded-full {{ $s['present'] ? 'bg-[var(--color-success)]' : 'bg-[var(--color-border)]' }}">
+                  <span class="inline-block h-3 w-3 rounded-full bg-white transition-transform {{ $s['present'] ? 'translate-x-5' : 'translate-x-1' }}"></span>
+                </div>
+              </div>
+            </div>
+          @endforeach
+          <div class="mt-3 pt-3 border-t border-[var(--color-border)] text-[11px] text-[var(--color-ink-muted)] flex items-center gap-1.5">
+            <span class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--color-success)]"></span>
+            {{ __('landing.demo.attendance.note') }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {{-- Block 2: Grades — flipped layout --}}
+    <div class="grid lg:grid-cols-12 gap-10 items-center mb-24">
+      <div class="lg:col-span-7 lg:order-2">
+        <div class="inline-flex w-11 h-11 rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] text-[var(--color-accent)] items-center justify-center mb-4">
+          <x-icon name="award" class="w-5 h-5" />
+        </div>
+        <h3 class="font-serif text-2xl text-[var(--color-ink)] mb-3">{{ __('landing.feat.grades.title') }}</h3>
+        <p class="text-[var(--color-ink-muted)] leading-relaxed">{{ __('landing.feat.grades.desc') }}</p>
+      </div>
+      <div class="lg:col-span-5 lg:order-1">
+        <div class="space-y-3">
+          <div class="sms-bubble from-school text-sm leading-relaxed mx-auto">
+            {{ __('landing.demo.gradesSms') }}
+          </div>
+          <div class="text-[11px] text-center text-[var(--color-ink-subtle)]">
+            {{ __('landing.demo.gradesNote') }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {{-- Block 3: Announcements --}}
+    <div class="grid lg:grid-cols-12 gap-10 items-center">
+      <div class="lg:col-span-5">
+        <div class="inline-flex w-11 h-11 rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] text-[var(--color-accent)] items-center justify-center mb-4">
+          <x-icon name="megaphone" class="w-5 h-5" />
+        </div>
+        <h3 class="font-serif text-2xl text-[var(--color-ink)] mb-3">{{ __('landing.feat.announce.title') }}</h3>
+        <p class="text-[var(--color-ink-muted)] leading-relaxed">{{ __('landing.feat.announce.desc') }}</p>
+      </div>
+      <div class="lg:col-span-7">
+        <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] p-5 shadow-sm">
+          <div class="grid grid-cols-2 gap-3 mb-4">
+            <div class="bg-[var(--color-elevated)] rounded-[var(--radius-md)] p-3">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('landing.demo.announce.date') }}</div>
+              <div class="font-serif text-base text-[var(--color-ink)]">{{ __('landing.demo.announce.dateValue') }}</div>
+            </div>
+            <div class="bg-[var(--color-elevated)] rounded-[var(--radius-md)] p-3">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('landing.demo.announce.audience') }}</div>
+              <div class="font-serif text-base text-[var(--color-ink)]">{{ __('landing.demo.announce.audienceValue') }}</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="border border-[var(--color-border)] rounded-[var(--radius-sm)] p-2.5">
+              <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">አማርኛ</div>
+              <div class="text-[var(--color-ink)] leading-relaxed">{{ __('landing.demo.announce.am') }}</div>
+            </div>
+            <div class="border border-[var(--color-border)] rounded-[var(--radius-sm)] p-2.5">
+              <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">English</div>
+              <div class="text-[var(--color-ink)] leading-relaxed">{{ __('landing.demo.announce.en') }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {{-- ── Quiet feature row — three secondary capabilities ──── --}}
+  <section class="border-y border-[var(--color-border)] bg-[var(--color-elevated)]/30">
+    <div class="max-w-5xl mx-auto px-6 py-14 grid sm:grid-cols-3 gap-8">
+      @foreach (['fees', 'lang', 'roster'] as $key)
+        <div>
+          <div class="font-serif text-lg text-[var(--color-ink)] mb-2">{{ __("landing.feat.{$key}.title") }}</div>
+          <p class="text-sm text-[var(--color-ink-muted)] leading-relaxed">{{ __("landing.feat.{$key}.desc") }}</p>
+        </div>
+      @endforeach
+    </div>
+  </section>
+
+  {{-- ── How it works — vertical timeline ──────────────────── --}}
+  <section id="how" class="max-w-3xl mx-auto px-6 py-24">
+    <div class="text-center mb-12">
+      <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+        {{ __('landing.how.eyebrow') }}
+      </div>
+      <h2 class="font-serif text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.how.title') }}</h2>
+      <p class="text-[var(--color-ink-muted)] mt-3">{{ __('landing.how.subtitle') }}</p>
+    </div>
+
+    <ol class="step-rail space-y-8">
+      @foreach ([1, 2, 3] as $n)
+        <li class="flex gap-6 items-start">
+          <div class="relative z-10 flex-shrink-0 w-9 h-9 rounded-full bg-[var(--color-bg)]
+                      border-2 border-[var(--color-accent)] text-[var(--color-accent)]
+                      flex items-center justify-center font-serif font-medium tabular-nums">
+            {{ $n }}
+          </div>
+          <div class="flex-1 pt-1">
+            <h3 class="font-serif text-xl text-[var(--color-ink)] mb-1.5">{{ __("landing.how.step{$n}.title") }}</h3>
+            <p class="text-[var(--color-ink-muted)] leading-relaxed">{{ __("landing.how.step{$n}.desc") }}</p>
+          </div>
+        </li>
+      @endforeach
+    </ol>
+  </section>
+
+  {{-- ── Pricing — single confident card ───────────────────── --}}
+  <section id="pricing" class="bg-[var(--color-elevated)]/30 border-y border-[var(--color-border)]">
+    <div class="max-w-3xl mx-auto px-6 py-24 text-center">
+      <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+        {{ __('landing.pricing.eyebrow') }}
+      </div>
+      <h2 class="font-serif text-4xl text-[var(--color-ink)] leading-tight mb-4">{{ __('landing.pricing.title') }}</h2>
+      <p class="text-[var(--color-ink-muted)] mb-10 max-w-xl mx-auto">{{ __('landing.pricing.subtitle') }}</p>
+
+      <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] p-8 max-w-md mx-auto text-left shadow-sm">
+        <div class="flex items-baseline justify-between mb-1">
+          <div class="font-mono text-xs uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('landing.pricing.label') }}</div>
+          <div class="text-[10px] uppercase tracking-wider text-[var(--color-success)] bg-[var(--color-success-bg)] px-2 py-0.5 rounded-full">
+            {{ __('landing.pricing.badge') }}
+          </div>
+        </div>
+        <div class="font-serif mt-2 mb-6 flex items-baseline gap-2">
+          <span class="text-5xl text-[var(--color-ink)] tabular-nums">{{ __('landing.pricing.amount') }}</span>
+          <span class="text-base text-[var(--color-ink-muted)]">{{ __('landing.pricing.unit') }}</span>
+        </div>
+
+        <div class="border-t border-[var(--color-border)] pt-5 space-y-2.5">
+          @foreach (['bullet1', 'bullet2', 'bullet3', 'bullet4'] as $b)
+            <div class="flex items-start gap-2.5 text-sm text-[var(--color-ink)]">
+              <span class="text-[var(--color-success)] flex-shrink-0 mt-0.5">✓</span>
+              <span>{{ __("landing.pricing.{$b}") }}</span>
+            </div>
+          @endforeach
+        </div>
+
+        <a href="{{ route('register') }}"
+           class="mt-7 block text-center px-4 py-3 text-sm font-medium
+                  bg-[var(--color-ink)] text-[var(--color-bg)] rounded-[var(--radius-md)]
+                  hover:opacity-90 transition-opacity">
+          {{ __('landing.pricing.cta') }}
+        </a>
+        <p class="text-[11px] text-center text-[var(--color-ink-subtle)] mt-3">{{ __('landing.pricing.fineprint') }}</p>
+      </div>
+    </div>
+  </section>
+
+  {{-- ── FAQ ────────────────────────────────────────────────── --}}
+  <section id="faq" class="max-w-3xl mx-auto px-6 py-24">
+    <div class="text-center mb-12">
+      <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+        {{ __('landing.faq.eyebrow') }}
+      </div>
+      <h2 class="font-serif text-4xl text-[var(--color-ink)]">{{ __('landing.faq.title') }}</h2>
+    </div>
+
+    <div class="space-y-3">
+      @foreach ([1, 2, 3, 4, 5] as $n)
+        <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] open:bg-[var(--color-elevated)]/50 transition-colors">
+          <summary class="cursor-pointer list-none px-5 py-4 flex items-center justify-between gap-4">
+            <span class="font-serif text-base text-[var(--color-ink)]">{{ __("landing.faq.q{$n}") }}</span>
+            <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
+          </summary>
+          <div class="px-5 pb-5 -mt-1 text-sm text-[var(--color-ink-muted)] leading-relaxed">
+            {{ __("landing.faq.a{$n}") }}
+          </div>
+        </details>
+      @endforeach
+    </div>
+
+    <div class="text-center mt-10 text-sm text-[var(--color-ink-muted)]">
+      {{ __('landing.faq.more') }}
+      @if ($supportEmail)
+        <a href="mailto:{{ $supportEmail }}" class="text-[var(--color-accent)] hover:underline">{{ $supportEmail }}</a>
+      @endif
+    </div>
+  </section>
+
+  {{-- ── Final CTA — full-bleed, quiet ──────────────────────── --}}
+  <section class="relative overflow-hidden bg-[var(--color-ink)] text-[var(--color-bg)]">
+    <div aria-hidden="true" class="dot-grid absolute inset-0 opacity-10 pointer-events-none"></div>
+    <div class="relative max-w-3xl mx-auto px-6 py-20 text-center">
+      <h2 class="font-serif text-4xl sm:text-5xl leading-tight mb-4">{{ __('landing.finalCta.title') }}</h2>
+      <p class="text-base opacity-75 mb-8 max-w-xl mx-auto">{{ __('landing.finalCta.subtitle') }}</p>
+      <a href="{{ route('register') }}"
+         class="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium
+                bg-[var(--color-bg)] text-[var(--color-ink)] rounded-[var(--radius-md)] hover:opacity-90 transition-opacity">
+        {{ __('landing.hero.cta') }} →
+      </a>
+    </div>
+  </section>
+
+  {{-- ── Footer ─────────────────────────────────────────────── --}}
+  <footer class="border-t border-[var(--color-border)]">
+    <div class="max-w-6xl mx-auto px-6 py-10 grid sm:grid-cols-2 gap-6 items-center">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 rounded-[var(--radius-sm)] flex items-center justify-center
+                    font-serif text-base text-white" style="background: var(--color-accent)">
+          <span style="color: var(--color-brand-gold)">ት</span>
+        </div>
+        <div>
+          <div class="font-serif text-sm text-[var(--color-ink)]">Temhirt</div>
+          <div class="text-[11px] text-[var(--color-ink-muted)]">{{ __('landing.footer.tagline') }}</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-5 sm:justify-end text-xs text-[var(--color-ink-muted)] flex-wrap">
+        <a href="/terms" class="hover:text-[var(--color-ink)]">{{ __('legal.terms.title') }}</a>
+        <a href="/privacy" class="hover:text-[var(--color-ink)]">{{ __('legal.privacy.title') }}</a>
+        <a href="/dpa" class="hover:text-[var(--color-ink)]">{{ __('legal.dpa.title') }}</a>
+        @if ($supportEmail)
+          <a href="mailto:{{ $supportEmail }}" class="hover:text-[var(--color-ink)]">{{ $supportEmail }}</a>
+        @endif
+        @if ($supportPhone)
+          <a href="tel:{{ preg_replace('/[^\d+]/', '', $supportPhone) }}" class="hover:text-[var(--color-ink)] tabular-nums">{{ $supportPhone }}</a>
+        @endif
+        <span>© {{ now()->year }}</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,447 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Announcement;
+use App\Models\School;
+use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Jobs\BroadcastAnnouncementSms;
+use App\Services\SmsService;
+use App\Sms\Templates;
+use App\Support\EthiopianDate;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+class AnnouncementsController extends Controller
+{
+    public function index(Request $request)
+    {
+        $me = $request->attributes->get('me');
+        $active = $request->attributes->get('activeClass');
+
+        // Sent-only — drafts are mid-flow and shouldn't appear in history.
+        $q = Announcement::where('school_id', $me->school_id)
+            ->where('status', 'sent');
+        if ($active) {
+            $q->where(fn ($qq) => $qq->where('class_id', $active->id)->orWhereNull('class_id'));
+        }
+        $items = $q->orderByDesc('sent_at')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('announcements.index', ['items' => $items]);
+    }
+
+    public function create(Request $request)
+    {
+        return $this->renderComposeForm($request, null);
+    }
+
+    /**
+     * Edit an existing draft. Loads the same compose form as create() but
+     * pre-fills every field from the draft — type, title, body, audience,
+     * date, and time — so the user can fix a typo and re-submit without
+     * retyping the whole announcement.
+     */
+    public function edit(Request $request, string $announcement)
+    {
+        $me = $request->attributes->get('me');
+        $draft = $this->loadOwnedDraft($announcement, $me);
+        return $this->renderComposeForm($request, $draft);
+    }
+
+    /**
+     * Shared rendering for create + edit. Pulls the class list, EC date
+     * picker data, and (when editing) the draft's saved values + the
+     * date/time from the session stash.
+     */
+    private function renderComposeForm(Request $request, ?Announcement $draft)
+    {
+        $me = $request->attributes->get('me');
+        $isPrincipal = $me->isPrincipal();
+
+        // Teachers can only compose announcements for classes they're the
+        // PRIMARY (homeroom) teacher of. Subject teachers send per-student
+        // notes via the student detail page instead.
+        $classList = $isPrincipal
+            ? SchoolClass::where('school_id', $me->school_id)->orderBy('name')->get()
+            : $me->classes()->wherePivot('is_primary', true)->orderBy('classes.name')->get();
+
+        $totalStudents = $isPrincipal
+            ? Student::where('school_id', $me->school_id)->where('is_active', true)->count()
+            : Student::whereIn('class_id', $classList->pluck('id'))->where('is_active', true)->count();
+
+        if ($classList->isNotEmpty()) {
+            $counts = Student::whereIn('class_id', $classList->pluck('id'))
+                ->where('is_active', true)
+                ->selectRaw('class_id, count(*) as c')
+                ->groupBy('class_id')
+                ->pluck('c', 'class_id');
+            $classList->each(fn ($c) => $c->student_count = (int) ($counts[$c->id] ?? 0));
+        }
+
+        [$ecY, $ecM, $ecD] = EthiopianDate::nowEc();
+        $ecMonths = EthiopianDate::monthNames(app()->getLocale());
+
+        // Edit-mode initial values. When draft is null we pass nulls and
+        // the Blade falls back to its existing defaults (today, 9:00 AM).
+        $editingExtra = $draft ? session('ann.draft.'.$draft->id, []) : [];
+        $editingEc    = null;
+        if ($draft && ! empty($editingExtra['date'])) {
+            try {
+                [$y, $m, $d] = explode('-', $editingExtra['date']);
+                [$ey, $em, $ed] = EthiopianDate::fromGregorian((int) $y, (int) $m, (int) $d);
+                $editingEc = ['y' => $ey, 'm' => $em, 'd' => $ed];
+            } catch (\Throwable $e) {
+                // Bad date in session — fall through to today's defaults.
+            }
+        }
+
+        return view('announcements.create', [
+            'classes'                 => $classList,
+            'totalStudents'           => $totalStudents,
+            'canBroadcastSchoolWide'  => $isPrincipal,
+            'schoolName'              => $me->school->name,
+            'ecToday'                 => ['y' => $ecY, 'm' => $ecM, 'd' => $ecD],
+            'ecYears'                 => range($ecY, $ecY + 5),
+            'ecMonths'                => $ecMonths,
+            'editing'                 => $draft,
+            'editingExtra'            => $editingExtra,
+            'editingEc'               => $editingEc,
+        ]);
+    }
+
+    /**
+     * Step 1 of two-step send: validate the form, persist as a DRAFT row
+     * (no SMS dispatched yet), redirect to the confirm/preview screen.
+     * The principal then sees the actual SMS body the parent will receive
+     * and either confirms or edits before any phone buzzes.
+     */
+    public function store(Request $request)
+    {
+        // Date arrives as three EC components — convert to Gregorian ISO
+        // before validation so the rest of the pipeline (DB, SMS render)
+        // keeps treating dates as plain Y-m-d.
+        if ($request->filled(['ec_year', 'ec_month', 'ec_day'])) {
+            try {
+                $request->merge([
+                    'date' => EthiopianDate::toGregorianIso(
+                        (int) $request->input('ec_year'),
+                        (int) $request->input('ec_month'),
+                        (int) $request->input('ec_day'),
+                    ),
+                ]);
+            } catch (\Throwable $e) {
+                return back()->with('error', __('ann.compose.dateInvalid'))->withInput();
+            }
+        }
+
+        $data = $request->validate([
+            'type'     => 'required|in:event,holiday,exam,general',
+            'title'    => 'required|string|min:3|max:255',
+            'body'     => 'required|string|min:5|max:500',
+            'class_id' => 'nullable|string',
+            'date'     => 'required_if:type,event,exam,holiday|nullable|date_format:Y-m-d',
+            'time'     => 'required_if:type,event|nullable|date_format:H:i',
+        ]);
+
+        $me = $request->attributes->get('me');
+        $isPrincipal = $me->isPrincipal();
+
+        if (! empty($data['class_id'])) {
+            $classOk = SchoolClass::where('id', $data['class_id'])
+                ->where('school_id', $me->school_id)->exists();
+            if (! $classOk) abort(403);
+        }
+        if (! $isPrincipal) {
+            if (empty($data['class_id'])) {
+                return back()->with('error', __('ann.compose.teacherNote'));
+            }
+            $isPrimaryHere = $me->classes()
+                ->where('classes.id', $data['class_id'])
+                ->wherePivot('is_primary', true)
+                ->exists();
+            if (! $isPrimaryHere) abort(403);
+        }
+
+        $id = (string) Str::uuid();
+        Announcement::create([
+            'id'         => $id,
+            'school_id'  => $me->school_id,
+            'class_id'   => $data['class_id'] ?? null,
+            'title'      => $data['title'],
+            'body'       => $data['body'],
+            'type'       => $data['type'],
+            'status'     => 'draft',
+            'sent_count' => 0,
+            'created_by' => $me->id,
+        ]);
+
+        // Date/time are template inputs but don't live on the announcement
+        // row — stash them on the session so confirm() can render the
+        // preview accurately. Cleared once the announcement sends.
+        session(['ann.draft.'.$id => [
+            'date' => $data['date'] ?? null,
+            'time' => $data['time'] ?? null,
+        ]]);
+
+        return redirect()->route('announcements.confirm', $id);
+    }
+
+    /**
+     * Save edits to an existing draft and bounce back to the preview.
+     * Mirrors store() — same validation, same EC→Gregorian date conversion,
+     * same teacher-vs-principal scope check — but updates an existing row
+     * instead of creating one. Re-stashes the date/time on the session so
+     * confirm() can rebuild the preview accurately.
+     */
+    public function update(Request $request, string $announcement)
+    {
+        $me = $request->attributes->get('me');
+        $draft = $this->loadOwnedDraft($announcement, $me);
+
+        if ($request->filled(['ec_year', 'ec_month', 'ec_day'])) {
+            try {
+                $request->merge([
+                    'date' => EthiopianDate::toGregorianIso(
+                        (int) $request->input('ec_year'),
+                        (int) $request->input('ec_month'),
+                        (int) $request->input('ec_day'),
+                    ),
+                ]);
+            } catch (\Throwable $e) {
+                return back()->with('error', __('ann.compose.dateInvalid'))->withInput();
+            }
+        }
+
+        $data = $request->validate([
+            'type'     => 'required|in:event,holiday,exam,general',
+            'title'    => 'required|string|min:3|max:255',
+            'body'     => 'required|string|min:5|max:500',
+            'class_id' => 'nullable|string',
+            'date'     => 'required_if:type,event,exam,holiday|nullable|date_format:Y-m-d',
+            'time'     => 'required_if:type,event|nullable|date_format:H:i',
+        ]);
+
+        if (! empty($data['class_id'])) {
+            $classOk = SchoolClass::where('id', $data['class_id'])
+                ->where('school_id', $me->school_id)->exists();
+            if (! $classOk) abort(403);
+        }
+        if (! $me->isPrincipal()) {
+            if (empty($data['class_id'])) {
+                return back()->with('error', __('ann.compose.teacherNote'));
+            }
+            $isPrimaryHere = $me->classes()
+                ->where('classes.id', $data['class_id'])
+                ->wherePivot('is_primary', true)
+                ->exists();
+            if (! $isPrimaryHere) abort(403);
+        }
+
+        $draft->update([
+            'class_id' => $data['class_id'] ?? null,
+            'title'    => $data['title'],
+            'body'     => $data['body'],
+            'type'     => $data['type'],
+        ]);
+
+        session(['ann.draft.'.$draft->id => [
+            'date' => $data['date'] ?? null,
+            'time' => $data['time'] ?? null,
+        ]]);
+
+        return redirect()->route('announcements.confirm', $draft->id);
+    }
+
+    /**
+     * Step 2: render the SMS body the parent will actually see, and the
+     * recipient count, with Send and Discard buttons. This is the typo
+     * checkpoint — once the principal hits "Send", the broadcast fires.
+     */
+    public function confirm(Request $request, string $announcement)
+    {
+        $me = $request->attributes->get('me');
+        $draft = $this->loadOwnedDraft($announcement, $me);
+
+        $school = School::find($me->school_id);
+        $recipients = $this->buildRecipients($draft, $me->school_id);
+
+        // Pull the date/time the form supplied (stashed in session by store).
+        // If the session expired, fall back to nulls — preview will still
+        // render, just without date/time interpolation in date-typed templates.
+        $extra = session('ann.draft.'.$draft->id, []);
+
+        [$templateId, $vars] = $this->compileTemplate($draft, $school, $extra);
+
+        // Render in BOTH languages so the principal sees both.
+        $previews = [
+            'am' => Templates::render($templateId, $vars, 'am'),
+            'en' => Templates::render($templateId, $vars, 'en'),
+        ];
+
+        // Recipient breakdown by language so the principal knows how many
+        // parents get which body.
+        $byLang = $recipients->groupBy(fn ($r) => $r->parent_language ?? 'am')
+            ->map->count();
+
+        // Resolve target class name for the header.
+        $className = null;
+        if ($draft->class_id) {
+            $className = SchoolClass::where('id', $draft->class_id)->value('name');
+        }
+
+        return view('announcements.confirm', [
+            'draft'         => $draft,
+            'previews'      => $previews,
+            'recipientCount'=> $recipients->count(),
+            'byLang'        => $byLang,
+            'className'     => $className,
+            'extra'         => $extra,
+        ]);
+    }
+
+    /**
+     * Step 2.5 (terminal): user confirmed — fire the broadcast for real.
+     * Re-runs the dedupe guard at this moment so a draft sitting open for
+     * 14 minutes can't be sent moments after a near-identical broadcast
+     * just landed. Marks the row 'sent' and queues the job.
+     */
+    public function send(Request $request, string $announcement)
+    {
+        $me = $request->attributes->get('me');
+        $draft = $this->loadOwnedDraft($announcement, $me);
+
+        $school = School::find($me->school_id);
+        $recipients = $this->buildRecipients($draft, $me->school_id);
+        $extra = session('ann.draft.'.$draft->id, []);
+
+        // Dedupe at SEND time, not draft time — so a creator who paused
+        // mid-review for 10 min still hits the 15-min freshness window
+        // against any other sent announcement.
+        $hash = self::dedupeHash($me->school_id, $draft->class_id, $draft->type, $draft->title, $draft->body);
+        $dupe = Announcement::where('school_id', $me->school_id)
+            ->where('status', 'sent')
+            ->where('type', $draft->type)
+            ->where(fn ($q) => $draft->class_id
+                ? $q->where('class_id', $draft->class_id)
+                : $q->whereNull('class_id'))
+            ->where('sent_at', '>=', now()->subMinutes(15))
+            ->get(['id', 'title', 'body', 'sent_at'])
+            ->first(fn ($a) =>
+                self::dedupeHash($me->school_id, $draft->class_id, $draft->type, $a->title, $a->body) === $hash
+            );
+        if ($dupe) {
+            $mins = max(1, (int) round(now()->diffInSeconds($dupe->sent_at, true) / 60));
+            return back()->with('error', __('ann.compose.duplicate', ['minutes' => $mins]));
+        }
+
+        [$templateId, $vars] = $this->compileTemplate($draft, $school, $extra);
+
+        // Mark sent + dispatch. Order matters: we update the row first so
+        // any retry of the job sees a 'sent' announcement (idempotency
+        // hint), and only then dispatch.
+        $draft->update([
+            'status'     => 'sent',
+            'sent_count' => $recipients->count(),
+            'sent_at'    => now(),
+        ]);
+
+        BroadcastAnnouncementSms::dispatch(
+            $me->school_id,
+            $recipients->map(fn ($s) => [
+                'name'     => $s->parent_name,
+                'phone'    => $s->parent_phone,
+                'language' => $s->parent_language,
+            ])->all(),
+            $templateId,
+            $vars,
+            $draft->id,
+            $me->id,
+        );
+
+        session()->forget('ann.draft.'.$draft->id);
+
+        return redirect()->route('announcements')->with('toast',
+            __('ann.compose.toastQueued', ['count' => $recipients->count()])
+        );
+    }
+
+    /**
+     * Cancel an unsent draft. Removes the row entirely so it doesn't
+     * pollute the audit trail (drafts that never sent aren't history).
+     */
+    public function discard(Request $request, string $announcement)
+    {
+        $me = $request->attributes->get('me');
+        $draft = $this->loadOwnedDraft($announcement, $me);
+        $draft->delete();
+        session()->forget('ann.draft.'.$draft->id);
+        return redirect()->route('announcements.create')
+            ->with('toast', __('ann.compose.draftDiscarded'));
+    }
+
+    /**
+     * Load a draft, verifying the actor can act on it.
+     * Allowed: the creator, or any principal of the same school.
+     */
+    private function loadOwnedDraft(string $id, \App\Models\User $me): Announcement
+    {
+        $draft = Announcement::where('id', $id)
+            ->where('school_id', $me->school_id)
+            ->where('status', 'draft')
+            ->firstOrFail();
+
+        if ($draft->created_by !== $me->id && ! $me->isPrincipal()) abort(403);
+        return $draft;
+    }
+
+    /**
+     * Recipient resolver — same query for confirm() preview and send()
+     * dispatch so what you see is what gets messaged.
+     */
+    private function buildRecipients(Announcement $a, string $schoolId): \Illuminate\Database\Eloquent\Collection
+    {
+        $q = Student::where('school_id', $schoolId)->where('is_active', true);
+        if ($a->class_id) $q->where('class_id', $a->class_id);
+        return $q->get();
+    }
+
+    /**
+     * Template + variables — single source of truth used by both confirm
+     * (for preview) and send (for dispatch). Drift between the two would
+     * mean "what you previewed isn't what got sent" — exactly the kind of
+     * surprise this whole flow is supposed to prevent.
+     *
+     * @return array{0:string, 1:array<string,mixed>}
+     */
+    private function compileTemplate(Announcement $a, School $school, array $extra): array
+    {
+        $templateId = match ($a->type) {
+            'holiday' => 'announce_holiday',
+            'exam'    => 'announce_exam',
+            'event'   => 'announce_event',
+            default   => 'announce_general',
+        };
+
+        $vars = match ($templateId) {
+            'announce_general' => ['title' => $a->title, 'body' => $a->body, 'schoolName' => $school->name],
+            'announce_holiday' => ['reason' => $a->title, 'date' => $extra['date'] ?? null, 'schoolName' => $school->name],
+            'announce_exam'    => ['subject' => $a->title, 'date' => $extra['date'] ?? null, 'schoolName' => $school->name],
+            default            => ['title' => $a->title, 'date' => $extra['date'] ?? null, 'time' => $extra['time'] ?? null, 'schoolName' => $school->name],
+        };
+        return [$templateId, $vars];
+    }
+
+    /**
+     * Stable hash for the duplicate-broadcast guard. We collapse whitespace
+     * and lower-case so trivial edits ("Exam tomorrow!" vs " exam tomorrow ")
+     * still hash the same and get caught.
+     */
+    private static function dedupeHash(string $schoolId, ?string $classId, string $type, string $title, string $body): string
+    {
+        $norm = fn (string $s) => mb_strtolower(trim(preg_replace('/\s+/u', ' ', $s) ?? ''));
+        return md5(implode('|', [$schoolId, $classId ?? '', $type, $norm($title), $norm($body)]));
+    }
+}

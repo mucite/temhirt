@@ -1,0 +1,109 @@
+{{-- Authenticated app shell: sidebar + main. Matches the Next.js AppShell 1:1.
+     Mobile: sidebar slides in from the left when the hamburger is tapped.
+     Desktop (md+): sidebar is sticky on the left, main scrolls on the right.
+     Alpine handles only the mobile drawer + the user/class/theme menus.
+--}}
+<!doctype html>
+<html lang="{{ app()->getLocale() }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#F7F9FC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)">
+  <title>{{ $title ?? __('common.appName') }} · Temhirt</title>
+
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+
+  {{-- Apply dark class before paint to avoid theme flash --}}
+  <script>
+    (function() {
+      var t = localStorage.getItem('tmh-theme') || 'system';
+      var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) document.documentElement.classList.add('dark');
+    })();
+  </script>
+
+  @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
+  <div
+    x-data="{ mobileOpen: false }"
+    class="min-h-screen flex"
+  >
+
+    {{-- ── Desktop sidebar ── --}}
+    <aside class="hidden md:flex sticky top-0 left-0 w-64 h-screen shrink-0
+                  bg-[var(--color-surface)] border-r border-[var(--color-border)] flex-col">
+      @include('layouts.partials.sidebar')
+    </aside>
+
+    {{-- ── Mobile sidebar (slide-in) ── --}}
+    <aside
+      x-show="mobileOpen"
+      x-transition:enter="transition ease-out duration-300"
+      x-transition:enter-start="-translate-x-full"
+      x-transition:enter-end="translate-x-0"
+      x-transition:leave="transition ease-in duration-200"
+      x-transition:leave-start="translate-x-0"
+      x-transition:leave-end="-translate-x-full"
+      class="md:hidden fixed top-0 left-0 z-40 w-64 h-screen
+             bg-[var(--color-surface)] border-r border-[var(--color-border)] flex flex-col"
+      @click.outside="mobileOpen = false"
+      style="display: none"
+    >
+      @include('layouts.partials.sidebar')
+    </aside>
+
+    {{-- backdrop --}}
+    <div
+      x-show="mobileOpen"
+      x-transition.opacity
+      class="md:hidden fixed inset-0 bg-black/20 backdrop-blur-[1px] z-30"
+      @click="mobileOpen = false"
+      style="display: none"
+    ></div>
+
+    {{-- ── Main ── --}}
+    <main class="flex-1 min-w-0">
+      <div class="md:hidden flex items-center gap-3 px-4 py-3
+                  bg-[var(--color-surface)] border-b border-[var(--color-border)] sticky top-0 z-20">
+        <button
+          @click="mobileOpen = true"
+          aria-label="{{ __('shell.openMenu') }}"
+          class="w-9 h-9 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)]
+                 flex items-center justify-center transition-colors"
+        >
+          {{-- hamburger icon --}}
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+        <div class="font-serif text-base">{{ __('common.appName') }}</div>
+      </div>
+
+      <div class="p-6 md:p-10 max-w-5xl mx-auto animate-[fade-in_0.2s_ease-out]">
+        {{ $slot }}
+      </div>
+    </main>
+  </div>
+
+  {{-- Toast region (server-set flash messages) --}}
+  @if (session('toast'))
+    <div
+      x-data="{ shown: true }"
+      x-show="shown"
+      x-init="setTimeout(() => shown = false, 4000)"
+      class="fixed top-4 left-1/2 -translate-x-1/2 z-50
+             bg-[var(--color-surface)] border border-[var(--color-border)]
+             rounded-[var(--radius-md)] px-4 py-2 text-sm text-[var(--color-ink)]
+             shadow-[var(--shadow-md)]"
+      style="display: none"
+    >
+      {{ session('toast') }}
+    </div>
+  @endif
+</body>
+</html>

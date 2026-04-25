@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Announcement;
+use App\Models\Attendance;
+use App\Models\Student;
+use App\Models\SmsMessage;
+use App\Models\SchoolClass;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+/**
+ * Dashboard controller — thin. All it does is read the current user's
+ * scope (auth + class are injected by `AuthSchoolMiddleware`), gather
+ * a small bag of metrics, and render. Heavy logic (if any grew) would
+ * move to App\Actions\*.
+ */
+class DashboardController extends Controller
+{
+    public function show(Request $request): View
+    {
+        /** @var \App\Models\User $me */
+        $me = $request->attributes->get('me');
+        /** @var ?SchoolClass $activeClass */
+        $activeClass = $request->attributes->get('activeClass');
+
+        if (! $activeClass) {
+            return view('dashboard', [
+                'me'           => $me,
+                'activeClass'  => null,
+                'metrics'      => null,
+                'announcements'=> collect(),
+            ]);
+        }
+
+        $today        = now()->toDateString();
+        $sevenDaysAgo = now()->subDays(7)->toDateString();
+        $startOfMonth = now()->startOfMonth();
+        $startOfDay   = now()->startOfDay();
+
+        // ── Students: total + fee-unpaid in one row ───────────────
+        // Two count() calls collapsed into one CASE-aggregate query.
+        $studentRow = Student::where('class_id', $activeClass->id)
+            ->where('is_active', true)
+            ->selectRaw("
+                count(*)                                                    as total,
+                sum(case when fee_status = 'unpaid' then 1 else 0 end)      as unpaid
+            ")
+            ->first();
+
+        // ── Attendance: present, absent, AND 7-day rate, all at once ──
+        // Pulls per-day rows for class within last 7 days; aggregates today's
+        // present/absent and the 7-day average percent in PHP — one query
+        // instead of three.
+        $attRows = Attendance::where('class_id', $activeClass->id)
+            ->where('date', '>=', $sevenDaysAgo)
+            ->selectRaw("date, status, count(*) as c")
+            ->groupBy('date', 'status')
+            ->get();
+
+        $presentToday = 0; $absentToday = 0;
+        $totalAtt = 0; $presentAtt = 0;
+        foreach ($attRows as $r) {
+            $totalAtt   += (int) $r->c;
+            if ($r->status === 'present') $presentAtt += (int) $r->c;
+            if ($r->date === $today) {
+                if ($r->status === 'present') $presentToday = (int) $r->c;
+                if ($r->status === 'absent')  $absentToday  = (int) $r->c;
+            }
+        }
+        $attendanceRate7d = $totalAtt > 0 ? (int) round(($presentAtt / $totalAtt) * 100) : 0;
+
+        $metrics = [
+            'totalStudents'      => (int) ($studentRow->total ?? 0),
+            'presentToday'       => $presentToday,
+            'absentToday'        => $absentToday,
+            'feeUnpaid'          => (int) ($studentRow->unpaid ?? 0),
+            'attendanceRate7d'   => $attendanceRate7d,
+
+            'smsSentToday'       => SmsMessage::where('school_id', $me->school_id)
+                                        ->where('created_at', '>=', $startOfDay)
+                                        ->whereIn('status', ['sent', 'delivered'])
+                                        ->count(),
+
+            'announcementsMonth' => Announcement::where('school_id', $me->school_id)
+                                        ->where('created_at', '>=', $startOfMonth)
+                                        ->count(),
+        ];
+
+        $announcements = Announcement::where('school_id', $me->school_id)
+            ->where(function ($q) use ($activeClass) {
+                $q->where('class_id', $activeClass->id)->orWhereNull('class_id');
+            })
+            ->orderByDesc('created_at')
+            ->limit(3)
+            ->get();
+
+        // Platform-side SMS readout (principals only). Counts ACROSS the
+        // platform (every school) — this is the founder's view of what the
+        // AfroMessage bill is going to look like, plus headroom against
+        // the current tier's daily cap. Hidden for teachers.
+        $smsUsage = $me->isPrincipal() ? $this->smsUsageReadout() : null;
+
+        // Billing-lifecycle banner. Visible to everyone (parents getting
+        // SMS depends on it), surfaced as info/warning/danger based on
+        // current state. Computed once here so the view stays clean.
+        $billing = $me->isPrincipal()
+            ? \App\Services\BillingGate::status($me->school_id)
+            : null;
+
+        return view('dashboard', compact('me', 'activeClass', 'metrics', 'announcements', 'smsUsage', 'billing'));
+    }
+
+    /**
+     * Tiny helper: today + month-to-date sent counts across ALL schools,
+     * priced at the AfroMessage tier configured in services.sms. Returns
+     * null fields when there's nothing to report so the view can hide the
+     * card cleanly on a fresh install.
+     *
+     * Counts only outbound SMS that actually left the gateway (status in
+     * sent/delivered) — pending and failed don't bill.
+     */
+    private function smsUsageReadout(): array
+    {
+        $startOfDay   = now()->startOfDay();
+        $startOfMonth = now()->startOfMonth();
+
+        // We DO NOT want this readout to be tenant-scoped — it's the
+        // platform-wide bill view. Run outside TenantContext.
+        return \App\Support\TenantContext::runWithout(function () use ($startOfDay, $startOfMonth) {
+            $today = SmsMessage::where('created_at', '>=', $startOfDay)
+                ->whereIn('status', ['sent', 'delivered'])->count();
+            $mtd   = SmsMessage::where('created_at', '>=', $startOfMonth)
+                ->whereIn('status', ['sent', 'delivered'])->count();
+
+            $unit  = (float) config('services.sms.unit_cost_etb', 0.1725);
+            $vat   = 1 + ((float) config('services.sms.vat_pct', 15) / 100);
+            $cap   = (int) config('services.sms.daily_cap', 1000);
+            $tier  = (string) config('services.sms.tier', 'small');
+            $plan  = (float) config('services.sms.plan_fee_etb', 1999);
+
+            // Days elapsed in the month (use 1 minimum so day-1 doesn't divide-by-zero).
+            $daysIn = max(1, (int) now()->day);
+            $projectedMonth = (int) round(($mtd / $daysIn) * (int) now()->daysInMonth);
+
+            return [
+                'tier'              => $tier,
+                'today'             => $today,
+                'mtd'               => $mtd,
+                'projectedMonth'    => $projectedMonth,
+                'cap'               => $cap,
+                'capPct'            => $cap > 0 ? min(100, (int) round(($today / $cap) * 100)) : 0,
+                'todayCostEtb'      => round($today * $unit * $vat, 2),
+                'mtdCostEtb'        => round($mtd * $unit * $vat, 2),
+                'projMonthCostEtb'  => round($projectedMonth * $unit * $vat, 2),
+                'planFeeEtb'        => round($plan * $vat, 2),
+            ];
+        });
+    }
+}

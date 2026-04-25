@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="{{ app()->getLocale() }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Join {{ $schoolName }} · Temhirt</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@500;600&display=swap" rel="stylesheet">
+  @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
+  @include("layouts.partials.guest-lang-toggle")
+  <div class="min-h-screen flex items-center justify-center p-6">
+    <div class="w-full max-w-sm">
+      <div class="text-center mb-8">
+        <div class="font-serif text-2xl text-[var(--color-ink)]">{{ __('common.appName') }}</div>
+      </div>
+      <x-card padding="lg">
+        <h1 class="font-serif text-2xl text-[var(--color-ink)]">Join {{ $schoolName }}</h1>
+        <p class="text-sm text-[var(--color-ink-muted)] mt-2">Hi {{ $name }}, set a password to activate your teacher account.</p>
+
+        <form method="POST" action="{{ url('/join/'.$token) }}" class="space-y-4 mt-5">
+          @csrf
+          <x-input name="email" :label="__('auth.login.email')" :value="$email" disabled />
+          <x-input name="password" type="password" :label="__('auth.reset.newPassword')" required :hint="__('auth.signup.passwordHint')" />
+          @if (session('error'))
+            <div class="text-xs text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3 py-2">{{ session('error') }}</div>
+          @endif
+          <x-button type="submit" full>{{ __('auth.join.activate') }}</x-button>
+        </form>
+      </x-card>
+    </div>
+  </div>
+</body>
+</html>
