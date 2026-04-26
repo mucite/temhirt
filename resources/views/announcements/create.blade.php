@@ -63,9 +63,9 @@
         title: @js($initTitle),
         body: @js($initBody),
         classId: '{{ $initClass }}',
-        // The shared <x-ec-date-picker> owns date/time state internally.
-        // We just expose two booleans here so it can be conditionally
-        // shown and the time picker can flip on for events specifically.
+        // The shared ec-date-picker component owns date/time state
+        // internally. We just expose two booleans here so it can be
+        // conditionally shown and the time picker can flip on for events.
         get needsDate() { return this.type === 'event' || this.type === 'exam' || this.type === 'holiday'; },
         get needsTime() { return this.type === 'event'; },
       }">
@@ -101,7 +101,7 @@
       <x-input name="title" :label="__('ann.compose.fieldTitle')" x-model="title" required />
       <x-textarea name="body" :label="__('ann.compose.fieldBody')" x-model="body" :maxlength="500" required />
 
-      {{-- EC date + time picker — shared <x-ec-date-picker> component.
+      {{-- EC date + time picker — shared ec-date-picker component.
            Future-only mode hides past months/days. The component handles
            year/month/day plus optional hour/minute (when type='event').
            Server converts to Gregorian via Andegna before storage. --}}
