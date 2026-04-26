@@ -41,6 +41,15 @@ Route::get('/',            [LandingController::class, 'index'])->name('home');
 Route::get('/en',          [LandingController::class, 'indexEn'])->name('home.en');
 Route::get('/sitemap.xml', [LandingController::class, 'sitemap']);
 
+// IndexNow host-ownership probe. Bing/Yandex/etc. fetch /{key}.txt and
+// only honour our URL submissions if the body matches the key. We only
+// register the route when a key is configured — without that there's
+// nothing to verify and an empty file would let anyone claim the host.
+if ($indexNowKey = config('services.seo.indexnow_key')) {
+    Route::get("/{$indexNowKey}.txt",
+        fn () => response($indexNowKey, 200, ['Content-Type' => 'text/plain']));
+}
+
 // Legal — public, indexable. Linked from landing footer + signup form
 // + the data-handling banners. Lawyers should review the lang strings.
 Route::view('/terms',   'legal.terms')->name('legal.terms');

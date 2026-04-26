@@ -41,6 +41,14 @@ return [
     // in `.env` and it'll render automatically.
     'seo' => [
         'google_verification' => env('GOOGLE_VERIFICATION', ''),
+
+        // IndexNow — Bing/Yandex/etc. instant-indexing protocol. The key
+        // doubles as the filename served at /{key}.txt; crawlers fetch
+        // that to confirm we own the host before honouring URL pings.
+        // Generate once with `php -r "echo bin2hex(random_bytes(16));"`,
+        // stash in INDEXNOW_KEY, then run `php artisan seo:indexnow`
+        // after content updates.
+        'indexnow_key' => env('INDEXNOW_KEY', ''),
     ],
 
     // Stub used by Laravel's mailer config. We don't send email; SMS is the

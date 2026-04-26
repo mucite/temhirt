@@ -73,35 +73,30 @@ class LandingController extends Controller
     }
 
     /**
-     * /sitemap.xml — public surface only. Each URL declares its language
-     * alternates so Google/Bing crawl them as a localized cluster, not
-     * accidental duplicates.
+     * Canonical list of publicly indexable URLs. Single source of truth
+     * for the sitemap AND the IndexNow ping (`seo:indexnow` Artisan).
+     * Format: [loc, hreflang_alternates|null, priority, changefreq].
+     *
+     * Excluded by design:
+     *   - /login, /forgot-password, /reset-password — auth-flow only,
+     *     no rankable content; including them dilutes the sitemap's
+     *     signal of which pages actually matter.
+     *   - /verify-phone, /two-factor, /join/* — authed or token-gated.
+     *
+     * Legal pages stay in. They won't rank, but Google treats sites
+     * with discoverable legal pages as more trustworthy and the SEO
+     * Toolkit flags them as orphaned otherwise.
      */
-    public function sitemap()
+    public static function publicUrls(): array
     {
         $base = url('/');
-        $today = now()->toDateString();
-
-        // Bilingual alternates the page renders identically in both —
-        // the landing has its own /en URL.
         $bilingualAlternates = [
             'am'        => "{$base}/",
             'en'        => "{$base}/en",
             'x-default' => "{$base}/",
         ];
 
-        // (loc, alternates_map, priority, changefreq)
-        //
-        // Excluded by design:
-        //   - /login, /forgot-password, /reset-password — auth-flow only,
-        //     no rankable content; including them dilutes the sitemap's
-        //     signal of which pages actually matter.
-        //   - /verify-phone, /two-factor, /join/* — authed or token-gated.
-        //
-        // Legal pages stay in. They won't rank, but Google treats sites
-        // with discoverable legal pages as more trustworthy and the SEO
-        // Toolkit flags them as orphaned otherwise.
-        $urls = [
+        return [
             ["{$base}/",        $bilingualAlternates, '1.0', 'weekly'],
             ["{$base}/en",      $bilingualAlternates, '1.0', 'weekly'],
             ["{$base}/signup",  null,                 '0.7', 'monthly'],
@@ -109,6 +104,17 @@ class LandingController extends Controller
             ["{$base}/privacy", null,                 '0.3', 'yearly'],
             ["{$base}/dpa",     null,                 '0.3', 'yearly'],
         ];
+    }
+
+    /**
+     * /sitemap.xml — public surface only. Each URL declares its language
+     * alternates so Google/Bing crawl them as a localized cluster, not
+     * accidental duplicates.
+     */
+    public function sitemap()
+    {
+        $today = now()->toDateString();
+        $urls  = self::publicUrls();
 
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>'."\n";
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'."\n";

@@ -274,3 +274,70 @@ Artisan::command('school:reject {id} {--note=}', function (string $id) {
     ]);
     $this->warn("Rejected: {$s->name} — {$note}");
 })->purpose('Mark a school as KYC-rejected (do not allow paid checkout)');
+
+/*
+|--------------------------------------------------------------------------
+| SEO — IndexNow ping
+|--------------------------------------------------------------------------
+| Push our public URL list to Bing/Yandex/Naver/Seznam via the IndexNow
+| protocol. They poll the verification file at /{key}.txt to confirm
+| host ownership, then crawl the submitted URLs within minutes.
+|
+| Usage:
+|   php artisan seo:indexnow                       # all public URLs
+|   php artisan seo:indexnow https://temhirt.com/en
+|   php artisan seo:indexnow --dry                 # show payload, no POST
+|
+| Run after deploying landing-content updates. Daily auto-pings are
+| pointless because the public URL list rarely changes.
+*/
+Artisan::command('seo:indexnow {urls?*} {--dry}', function () {
+    $key = config('services.seo.indexnow_key');
+    if (! $key) {
+        $this->error('INDEXNOW_KEY is not set in .env — see .env.example.');
+        return 1;
+    }
+
+    $base = config('app.url');
+    $host = parse_url($base, PHP_URL_HOST);
+    if (! $host) {
+        $this->error("Couldn't derive host from APP_URL ({$base}).");
+        return 1;
+    }
+
+    // Default to the canonical public URL list if none supplied.
+    $urls = $this->argument('urls');
+    if (empty($urls)) {
+        $urls = array_map(
+            fn ($row) => $row[0],
+            \App\Http\Controllers\LandingController::publicUrls(),
+        );
+    }
+
+    $payload = [
+        'host'        => $host,
+        'key'         => $key,
+        'keyLocation' => rtrim($base, '/')."/{$key}.txt",
+        'urlList'     => array_values($urls),
+    ];
+
+    if ($this->option('dry')) {
+        $this->line(json_encode($payload, JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));
+        $this->info('Dry run — nothing posted.');
+        return 0;
+    }
+
+    $resp = \Illuminate\Support\Facades\Http::timeout(10)
+        ->withHeaders(['Content-Type' => 'application/json; charset=utf-8'])
+        ->post('https://api.indexnow.org/indexnow', $payload);
+
+    // IndexNow returns 200 (accepted) or 202 (received, processing).
+    // Anything else is a problem worth surfacing.
+    if (in_array($resp->status(), [200, 202], true)) {
+        $this->info("IndexNow {$resp->status()} — submitted ".count($urls)." URL(s) to {$host}.");
+        return 0;
+    }
+
+    $this->error("IndexNow {$resp->status()}: ".$resp->body());
+    return 1;
+})->purpose('Ping IndexNow (Bing/Yandex/etc.) with the public URL list');
