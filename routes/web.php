@@ -178,6 +178,8 @@ Route::middleware('auth.school')->group(function () {
 
         Route::get('/settings/billing',  [BillingController::class, 'show'])->name('settings.billing');
         Route::post('/settings/billing/checkout', [BillingController::class, 'startCheckout']);
+        Route::post('/settings/billing/cancel-pending', [BillingController::class, 'cancelPending'])
+            ->name('settings.billing.cancel-pending');
     });
 });
 

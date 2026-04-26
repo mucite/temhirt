@@ -16,14 +16,16 @@ class Subscription extends Model
 
     protected $fillable = [
         'id', 'school_id', 'plan', 'amount', 'currency', 'status',
-        'provider_ref', 'period_end', 'initiated_by', 'created_at', 'paid_at',
+        'provider_ref', 'checkout_url', 'checkout_expires_at',
+        'period_end', 'initiated_by', 'created_at', 'paid_at',
     ];
 
     protected $casts = [
-        'amount'     => 'float',
-        'period_end' => 'datetime',
-        'created_at' => 'datetime',
-        'paid_at'    => 'datetime',
+        'amount'              => 'float',
+        'period_end'          => 'datetime',
+        'created_at'          => 'datetime',
+        'paid_at'             => 'datetime',
+        'checkout_expires_at' => 'datetime',
     ];
 
     public function school(): BelongsTo { return $this->belongsTo(School::class); }

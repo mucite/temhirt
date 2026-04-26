@@ -31,10 +31,30 @@ final class ChapaService
     public const BILLING_PERIOD_DAYS = 90;
 
     /**
+     * How long we treat a Chapa checkout URL as resumable. Chapa's hosted
+     * checkout link is valid for roughly an hour after initialize; we keep
+     * a small safety margin so we never hand a teacher a link that 404s.
+     */
+    public const CHECKOUT_TTL_MINUTES = 50;
+
+    /**
+     * @param string      $webhookBase Used for Chapa's server-to-server
+     *                                 callback. Must be the canonical
+     *                                 publicly-reachable URL (APP_URL).
+     * @param string|null $returnBase  Where the browser lands after
+     *                                 payment. Defaults to $webhookBase
+     *                                 if not supplied. Pass the live
+     *                                 request host so the user returns
+     *                                 to the same origin they came from
+     *                                 (cookies stay attached) — otherwise
+     *                                 they'll hit /login on a host where
+     *                                 their session cookie was never set.
+     *
      * @return array{ok:bool, checkoutUrl?:string, txRef:string, error?:string}
      */
-    public function initialize(string $schoolId, string $userId, string $plan, string $appBaseUrl): array
+    public function initialize(string $schoolId, string $userId, string $plan, string $webhookBase, ?string $returnBase = null): array
     {
+        $returnBase = $returnBase ?? $webhookBase;
         $def = self::PLANS[$plan] ?? null;
         if (! $def) {
             return ['ok' => false, 'txRef' => '', 'error' => 'Unknown plan'];
@@ -97,8 +117,8 @@ final class ChapaService
             'amount'       => (string) $def['price'],
             'currency'     => 'ETB',
             'tx_ref'       => $txRef,
-            'callback_url' => $appBaseUrl.'/api/webhooks/chapa',
-            'return_url'   => $appBaseUrl.'/settings/billing?tx_ref='.urlencode($txRef),
+            'callback_url' => $webhookBase.'/api/webhooks/chapa',
+            'return_url'   => $returnBase.'/settings/billing?tx_ref='.urlencode($txRef),
             'first_name'   => $names['first'],
             'last_name'    => $names['last'],
             'customization'=> [
@@ -121,9 +141,17 @@ final class ChapaService
 
             if ($res->successful() && ($data['status'] ?? null) === 'success'
                 && ! empty($data['data']['checkout_url'])) {
+                $checkoutUrl = $data['data']['checkout_url'];
+                // Persist the URL + its expiry so a distracted teacher can
+                // resume the same Chapa session instead of starting a new
+                // 9,000 ETB pending row from scratch.
+                Subscription::where('id', $txRef)->update([
+                    'checkout_url'        => $checkoutUrl,
+                    'checkout_expires_at' => now()->addMinutes(self::CHECKOUT_TTL_MINUTES),
+                ]);
                 return [
                     'ok'          => true,
-                    'checkoutUrl' => $data['data']['checkout_url'],
+                    'checkoutUrl' => $checkoutUrl,
                     'txRef'       => $txRef,
                 ];
             }
@@ -181,6 +209,75 @@ final class ChapaService
             'status'       => 'failed',
             'provider_ref' => substr($reason, 0, 200),
         ]);
+    }
+
+    /**
+     * Find a still-resumable pending checkout for this school, if any.
+     *
+     * "Resumable" means all of:
+     *   - status = pending
+     *   - plan matches
+     *   - checkout_url is present
+     *   - checkout_expires_at is in the future
+     *   - amount equals the plan's CURRENT price
+     *
+     * The amount check is the important one: if an admin bumps the plan
+     * price after a principal already opened a Chapa session, that old
+     * session would otherwise let them pay the old price. Treating a
+     * price-mismatched row as non-resumable forces a fresh Chapa checkout
+     * at the new price (and the cron / supersedePendings call will
+     * cancel the stale one).
+     */
+    public function findResumablePending(string $schoolId, string $plan): ?Subscription
+    {
+        $def = self::PLANS[$plan] ?? null;
+        if (! $def) return null;
+
+        return Subscription::where('school_id', $schoolId)
+            ->where('plan', $plan)
+            ->where('status', 'pending')
+            ->where('amount', $def['price'])
+            ->whereNotNull('checkout_url')
+            ->where('checkout_expires_at', '>', now())
+            ->orderByDesc('created_at')
+            ->first();
+    }
+
+    /**
+     * Mark every pending row for this school other than $keepTxRef as
+     * cancelled. Called when the user starts a fresh checkout so the
+     * billing history doesn't accumulate dead pending rows. Idempotent.
+     */
+    public function supersedePendings(string $schoolId, ?string $keepTxRef = null): int
+    {
+        $q = Subscription::where('school_id', $schoolId)->where('status', 'pending');
+        if ($keepTxRef) $q->where('id', '!=', $keepTxRef);
+        return $q->update([
+            'status'       => 'cancelled',
+            'provider_ref' => 'superseded by new checkout',
+        ]);
+    }
+
+    /**
+     * Cancel every pending row across all schools whose stored checkout
+     * URL has expired (or that were created without one and are older
+     * than the TTL — pre-migration rows). Returns the count cancelled.
+     */
+    public function cancelStalePendings(): int
+    {
+        $cutoff = now()->subMinutes(self::CHECKOUT_TTL_MINUTES);
+        return Subscription::where('status', 'pending')
+            ->where(function ($q) use ($cutoff) {
+                $q->where('checkout_expires_at', '<=', now())
+                  ->orWhere(function ($q2) use ($cutoff) {
+                      $q2->whereNull('checkout_expires_at')
+                         ->where('created_at', '<=', $cutoff);
+                  });
+            })
+            ->update([
+                'status'       => 'cancelled',
+                'provider_ref' => 'checkout link expired',
+            ]);
     }
 
     public function verifyWebhookSignature(string $rawBody, ?string $header): bool

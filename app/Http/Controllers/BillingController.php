@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\AuthSchool;
+use App\Models\Session as SessionRow;
 use App\Models\Subscription;
 use App\Services\BillingGate;
 use App\Services\ChapaService;
@@ -37,12 +39,19 @@ class BillingController extends Controller
             ? $recentSubs->firstWhere('id', $request->query('tx_ref'))
             : null;
 
+        // Surface a resumable pending checkout to the page so the principal
+        // sees a "Continue payment" CTA instead of starting over. Hidden
+        // when we just came back from a successful Chapa redirect — the
+        // verify call above will have already flipped the row to paid.
+        $resumable = $chapa->findResumablePending($me->school_id, 'school');
+
         $plan = ChapaService::PLANS['school'];
 
         return view('settings.billing', [
             'status'     => $status,
             'recentSubs' => $recentSubs,
             'justPaid'   => $justPaid,
+            'resumable'  => $resumable,
             'plan'       => $plan,
         ]);
     }
@@ -58,13 +67,58 @@ class BillingController extends Controller
             return back()->with('error', __('bill.kycPending'));
         }
 
-        $appBase = config('app.url') ?: $request->getSchemeAndHttpHost();
-        $r = $chapa->initialize($me->school_id, $me->id, 'school', $appBase);
+        // If the principal already has a live pending checkout, do not
+        // silently start a second one — that would leave a 9,000 ETB row
+        // half-open while a fresh Chapa session ran in parallel. Bounce
+        // back to the billing page; the "Continue payment / Cancel this
+        // attempt" banner forces them to make an explicit choice.
+        if ($chapa->findResumablePending($me->school_id, 'school')) {
+            return redirect()->route('settings.billing')
+                ->with('error', __('bill.pendingExists'));
+        }
+
+        // Supersede any older expired pendings so the history shows
+        // exactly one open attempt at a time, then start a fresh Chapa
+        // session.
+        $chapa->supersedePendings($me->school_id);
+
+        // Two different bases on purpose:
+        //   - webhookBase: where Chapa's *servers* POST the result. Must
+        //     be the canonical, public, stable URL — APP_URL.
+        //   - returnBase: where the *browser* lands after payment. Must
+        //     be the exact same origin the principal is browsing right
+        //     now, otherwise the tmh_session cookie won't be sent on
+        //     return and they'd hit /login instead of /settings/billing.
+        $webhookBase = config('app.url') ?: $request->getSchemeAndHttpHost();
+        $returnBase  = $request->getSchemeAndHttpHost();
+        $r = $chapa->initialize($me->school_id, $me->id, 'school', $webhookBase, $returnBase);
 
         if (! $r['ok']) {
             return back()->with('error', $r['error'] ?? 'Checkout failed');
         }
+
+        // Grant a 90-min grace on the current session so the idle-kill in
+        // AuthSchool doesn't fire while the principal is on the Chapa
+        // hosted page typing OTPs. Naturally expires; nothing to clean up.
+        if ($sessionId = $request->cookie(AuthSchool::SESSION_COOKIE)) {
+            SessionRow::where('id', $sessionId)->update([
+                'chapa_checkout_until' => now()->addMinutes(90),
+            ]);
+        }
+
         return redirect()->away($r['checkoutUrl']);
     }
 
+    /**
+     * Explicit "I'm abandoning this attempt" — cancels every pending row
+     * for this school so the principal can start a fresh Chapa session.
+     * Wired to the "Cancel this attempt" link on the billing page.
+     */
+    public function cancelPending(Request $request, ChapaService $chapa)
+    {
+        $me = $request->attributes->get('me');
+        $chapa->supersedePendings($me->school_id);
+        return redirect()->route('settings.billing')
+            ->with('toast', __('bill.pendingCancelled'));
+    }
 }

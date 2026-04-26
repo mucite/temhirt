@@ -118,18 +118,45 @@
     </div>
   @endif
 
-  <form method="POST" action="{{ url('/settings/billing/checkout') }}" class="mt-6">
-    @csrf
-    @php
-      $cta = $status['state'] === 'paid_active'  ? __('bill.cta.extend')
-           : ($status['state'] === 'paid_expired' ? __('bill.cta.renew') : __('bill.cta.subscribe'));
-    @endphp
-    <x-button type="submit" full size="lg"
-              :variant="$status['state'] === 'paid_active' ? 'secondary' : 'primary'"
-              :disabled="! $checkoutOk">
-      {{ $cta }} · {{ number_format($plan['price']) }} ETB
-    </x-button>
-  </form>
+  @if (! empty($resumable) && (! $justPaid || $justPaid->status !== 'paid'))
+    {{-- Resume-or-cancel: a payment is mid-flight. We do NOT show "Subscribe"
+         while a Chapa session is still open — that would silently start a
+         second 9,000 ETB charge. The principal must finish or explicitly
+         cancel this attempt before opening a new one. --}}
+    <div class="mt-6 rounded-[var(--radius-md)] border border-[var(--color-accent)]/30
+                bg-[var(--color-accent)]/5 p-4">
+      <div class="text-sm text-[var(--color-ink)]">
+        {{ __('bill.resume.body', ['amount' => number_format($resumable->amount)]) }}
+      </div>
+      <a href="{{ $resumable->checkout_url }}"
+         class="mt-4 w-full inline-flex items-center justify-center gap-2
+                px-4 py-2.5 rounded-[var(--radius-sm)] text-sm font-medium
+                bg-[var(--color-accent)] text-white hover:opacity-90 transition-opacity">
+        {{ __('bill.resume.continue') }} →
+      </a>
+      <form method="POST" action="{{ route('settings.billing.cancel-pending') }}" class="mt-2">
+        @csrf
+        <button type="submit"
+                class="w-full text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-danger)]
+                       py-1.5 underline-offset-2 hover:underline transition-colors">
+          {{ __('bill.resume.cancel') }}
+        </button>
+      </form>
+    </div>
+  @else
+    <form method="POST" action="{{ url('/settings/billing/checkout') }}" class="mt-6">
+      @csrf
+      @php
+        $cta = $status['state'] === 'paid_active'  ? __('bill.cta.extend')
+             : ($status['state'] === 'paid_expired' ? __('bill.cta.renew') : __('bill.cta.subscribe'));
+      @endphp
+      <x-button type="submit" full size="lg"
+                :variant="$status['state'] === 'paid_active' ? 'secondary' : 'primary'"
+                :disabled="! $checkoutOk">
+        {{ $cta }} · {{ number_format($plan['price']) }} ETB
+      </x-button>
+    </form>
+  @endif
 
   <div class="text-xs text-[var(--color-ink-subtle)] mt-3">
     {{ __('bill.payVia') }}
