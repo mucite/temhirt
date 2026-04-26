@@ -918,7 +918,7 @@
   "errors.503.headline": "በቅርብ እንመለሳለን",
   "errors.503.body": "በፍጥነት ጥገና እያደረግን ነው። ሳይት በጥቂት ደቂቃዎች ውስጥ ይመለሳል።",
 
-  "landing.meta.title": "ትምህርት — ለትምህርት ቤቶች የSMS መልዕክት መድረክ",
+  "landing.meta.title": "ትምህርት — ለኢትዮጵያ ትምህርት ቤቶች የወላጅ-ት/ቤት SMS መድረክ",
   "landing.meta.description": "ለሁሉም ወላጆች በSMS ይድረሱ። መገኘት፣ ውጤቶች፣ የፈተና ቀኖች፣ በዓላት — በአማርኛ፣ ምንም መተግበሪያ ሳያስፈልግ። ለኢትዮጵያ ትምህርት ቤቶች የተሰራ።",
   "landing.meta.keywords": "የትምህርት ቤት SMS ኢትዮጵያ, ለወላጅ መልዕክት, የአማርኛ የትምህርት ቤት መልዕክት, የመገኘት SMS, የውጤት SMS, የትምህርት ቤት አስተዳደር, አዲስ አበባ ትምህርት ቤት, ቴምህርት",
   "landing.meta.trialOffer": "14 ቀን ነጻ ሙከራ",
@@ -928,11 +928,11 @@
   "landing.nav.faq": "ጥያቄዎች",
   "landing.nav.start": "ነጻ ይጀምሩ",
 
-  "landing.hero.eyebrow": "ለኢትዮጵያ ትምህርት ቤቶች የተሰራ",
+  "landing.hero.eyebrow": "የወላጅ-ት/ቤት SMS · ኢትዮጵያ",
   "landing.hero.headline": "ለሁሉም ወላጆች በቋንቋቸው፣ በSMS ይድረሱ።",
   "landing.hero.headline.line1": "ለሁሉም ወላጆች ይድረሱ።",
-  "landing.hero.headline.line2": "በቋንቋቸው። በSMS።",
-  "landing.hero.subhead": "መገኘት ይያዙ፣ ውጤቶችን ይመዝግቡ፣ የፈተና ቀኖችንና በዓላትን ይላኩ — እያንዳንዱ ወላጅ በሚመርጠው ቋንቋ SMS ይቀበላል። መተግበሪያ መጫን አያስፈልግም። በማንኛውም ስልክ ይሰራል።",
+  "landing.hero.headline.line2": "ለኢትዮጵያ ትምህርት ቤቶች።",
+  "landing.hero.subhead": "ትምህርት ለኢትዮጵያ ትምህርት ቤቶች የተዘጋጀ የወላጅ-ት/ቤት SMS መድረክ ነው። መገኘት ይያዙ፣ ውጤቶችን ይመዝግቡ፣ የፈተና ቀኖችንና በዓላትን ይላኩ — እያንዳንዱ ወላጅ በሚመርጠው ቋንቋ SMS ይቀበላል። መተግበሪያ መጫን አያስፈልግም። በማንኛውም ስልክ ይሰራል።",
   "landing.hero.cta": "14 ቀን ነጻ ይጀምሩ",
   "landing.hero.secondaryCta": "እንዴት እንደሚሰራ ይመልከቱ",
   "landing.hero.trial": "አስቀድሞ ክፍያ የለም። በየ3 ወሩ አንድ ጊዜ ብቻ ይክፈሉ — በቴሌብር፣ ሲቢኢ ወይም ሞባይል ገንዘብ።",

@@ -99,7 +99,7 @@ class LandingController extends Controller
         return [
             ["{$base}/",        $bilingualAlternates, '1.0', 'weekly'],
             ["{$base}/en",      $bilingualAlternates, '1.0', 'weekly'],
-            ["{$base}/signup",  null,                 '0.7', 'monthly'],
+            ["{$base}/school-sms-ethiopia", null,         '0.7', 'monthly'],
             ["{$base}/terms",   null,                 '0.3', 'yearly'],
             ["{$base}/privacy", null,                 '0.3', 'yearly'],
             ["{$base}/dpa",     null,                 '0.3', 'yearly'],

@@ -67,8 +67,13 @@ Route::middleware('guest')->group(function () {
     Route::view('/login',  'auth.login')->name('login');
     Route::post('/login',  [AuthController::class, 'login'])->middleware('throttle:5,1');
 
-    Route::view('/signup', 'auth.signup')->name('register');
-    Route::post('/signup', [AuthController::class, 'register'])->middleware('throttle:3,60');
+    // Slug carries the high-intent keywords ("school SMS", "Ethiopia") for
+    // Bing/Google ranking. The legacy /signup path 301s here so existing
+    // ads, QR codes, and bookmarks keep working with full link equity
+    // passed through.
+    Route::view('/school-sms-ethiopia', 'auth.signup')->name('register');
+    Route::post('/school-sms-ethiopia', [AuthController::class, 'register'])->middleware('throttle:3,60');
+    Route::redirect('/signup', '/school-sms-ethiopia', 301);
 
     Route::get('/forgot-password',          [AuthController::class, 'showForgot'])->name('password.request');
     Route::post('/forgot-password',         [AuthController::class, 'sendReset'])->middleware('throttle:3,10');

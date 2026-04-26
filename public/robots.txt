@@ -5,7 +5,7 @@
 User-agent: *
 Allow: /
 Allow: /login
-Allow: /signup
+Allow: /school-sms-ethiopia
 Disallow: /dashboard
 Disallow: /attendance
 Disallow: /grades
