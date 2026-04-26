@@ -28,8 +28,8 @@
         <div class="font-serif text-base text-[var(--color-ink)] mb-1">{{ __('auth.tfa.setup.step2.title') }}</div>
         <p class="text-sm text-[var(--color-ink-muted)] mb-3">{{ __('auth.tfa.setup.step2.desc') }}</p>
         <div class="flex flex-col sm:flex-row gap-4 items-start">
-          <div class="bg-white p-3 rounded-md border border-[var(--color-border)] shrink-0 [&_svg]:w-40 [&_svg]:h-40 [&_svg]:block">
-            {!! $qrSvg !!}
+          <div class="bg-white p-3 rounded-md border border-[var(--color-border)] shrink-0">
+            <img src="{{ $qrSrc }}" alt="QR" class="w-40 h-40 block">
           </div>
           <div class="flex-1 min-w-0">
             <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('auth.tfa.setup.manualKey') }}</div>
@@ -58,4 +58,15 @@
     </li>
   </ol>
 </x-card>
+
+{{-- Explicit escape hatch — avoids trapping the user if their phone
+     is unreachable mid-setup. Logout returns them to /login cleanly. --}}
+<div class="mt-4 text-right">
+  <form method="POST" action="{{ route('logout') }}" class="inline">
+    @csrf
+    <button type="submit" class="text-xs text-[var(--color-ink-subtle)] hover:text-[var(--color-ink)] hover:underline">
+      {{ __('auth.tfa.setup.signOut') }}
+    </button>
+  </form>
+</div>
 </x-layouts.app>

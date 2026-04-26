@@ -79,15 +79,20 @@ class TwoFactorController extends Controller
         session(['tfa.setup.secret' => $secret]);
 
         $issuer = config('app.name', 'Temhirt');
-        // Library returns RAW SVG XML (not a data URI). Pass it through
-        // unescaped to the Blade — the view uses {!! !!} to render the
-        // SVG inline. Putting it in an `<img src>` would just show a
-        // broken-image icon.
-        $qrSvg = $g2fa->getQRCodeInline($issuer, $me->email, $secret);
+        // pragmarx/google2fa-qrcode returns one of two shapes depending on
+        // which QR backend the host has installed: raw SVG XML (BaconQR's
+        // SvgImageBackEnd) on machines with no imagick/gd, OR a base64
+        // PNG data URI (Bacon's ImagickBackEnd / GdBackEnd) when those
+        // are available. Normalize to a data URI either way so the view
+        // can always use a plain <img src>.
+        $qr = $g2fa->getQRCodeInline($issuer, $me->email, $secret);
+        if (str_starts_with($qr, '<?xml') || str_starts_with($qr, '<svg')) {
+            $qr = 'data:image/svg+xml;base64,'.base64_encode($qr);
+        }
 
         return view('auth.two-factor-setup', [
             'secret' => $secret,
-            'qrSvg'  => $qrSvg,
+            'qrSrc'  => $qr,
         ]);
     }
 

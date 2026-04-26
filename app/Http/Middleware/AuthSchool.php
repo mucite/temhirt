@@ -172,12 +172,17 @@ class AuthSchool
         }
 
         // Force TOTP enrollment for super-admins. Until they finish setup,
-        // every other admin page bounces here. The setup page (and its
-        // POST + recovery-codes page) are the only ones reachable.
+        // every other admin page bounces here. The setup page itself, the
+        // recovery-codes confirmation, AND escape hatches (logout, lang
+        // toggle) stay reachable so the user is never trapped.
         if (! $me->hasTotpEnabled()) {
-            $tfaPaths = ['admin/security', 'admin/security/recovery'];
-            $isTfaPath = in_array($path, $tfaPaths, true);
-            if (! $isTfaPath) {
+            $allowedDuringEnrollment = [
+                'admin/security',
+                'admin/security/recovery',
+                'logout',
+                'lang',
+            ];
+            if (! in_array($path, $allowedDuringEnrollment, true)) {
                 return redirect('/admin/security');
             }
         }

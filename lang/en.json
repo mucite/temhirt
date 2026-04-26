@@ -686,6 +686,7 @@
   "auth.tfa.setup.step3.title": "Confirm with the current 6-digit code",
   "auth.tfa.setup.step3.desc": "Read the current code from the app and type it below.",
   "auth.tfa.setup.confirm": "Turn on 2FA",
+  "auth.tfa.setup.signOut": "Sign out and finish 2FA later",
   "auth.tfa.recovery.eyebrow": "Save these now",
   "auth.tfa.recovery.title": "Your recovery codes",
   "auth.tfa.recovery.subtitle": "Print these or save them somewhere safe (a password manager). If you lose your phone, each code lets you sign in once.",
