@@ -35,7 +35,6 @@
   {{-- Core SEO ─────────────────────────────────────────── --}}
   <title>{{ $title }}</title>
   <meta name="description" content="{{ $description }}">
-  <meta name="keywords" content="{{ __('landing.meta.keywords') }}">
   <meta name="author" content="Temhirt">
   <meta name="application-name" content="Temhirt">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">

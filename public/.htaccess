@@ -19,3 +19,32 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Gzip / Brotli compression for text-based assets. Plesk's SEO Toolkit
+# flags uncompressed JS bundles; this brings the Vite output down ~70%
+# on the wire. Brotli first (better ratio), gzip fallback for older
+# browsers. Both modules are present on Plesk's Apache by default.
+<IfModule mod_brotli.c>
+    AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/xml
+    AddOutputFilterByType BROTLI_COMPRESS application/javascript application/x-javascript
+    AddOutputFilterByType BROTLI_COMPRESS application/json application/xml application/rss+xml
+    AddOutputFilterByType BROTLI_COMPRESS image/svg+xml application/wasm
+    AddOutputFilterByType BROTLI_COMPRESS font/woff font/woff2 application/font-woff application/font-woff2
+</IfModule>
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml
+    AddOutputFilterByType DEFLATE application/javascript application/x-javascript
+    AddOutputFilterByType DEFLATE application/json application/xml application/rss+xml
+    AddOutputFilterByType DEFLATE image/svg+xml application/wasm
+    AddOutputFilterByType DEFLATE font/woff font/woff2 application/font-woff application/font-woff2
+</IfModule>
+
+# Long-cache content-hashed Vite assets. Files under /build/assets/*
+# include a content hash (app-DuHt1Ulm.js), so a year of immutable
+# caching is safe — any change produces a new filename. Anything
+# outside /build/ uses default freshness rules so updates aren't stuck.
+<IfModule mod_headers.c>
+    <FilesMatch "^.*-[A-Za-z0-9_-]{8,}\.(js|css|woff2|woff)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>
