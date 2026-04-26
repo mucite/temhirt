@@ -50,6 +50,27 @@ if ($indexNowKey = config('services.seo.indexnow_key')) {
         fn () => response($indexNowKey, 200, ['Content-Type' => 'text/plain']));
 }
 
+// External cron pinger. When CRON_TICK_TOKEN is set, an off-host service
+// (cron-job.org, EasyCron, GitHub Actions) hits this URL every minute
+// and runs schedule:run on our behalf. Used on hosts without working
+// system cron — Plesk shared with SSH forbidden, etc.
+//   - Constant-time token compare so timing attacks can't probe the secret.
+//   - throttle:120,1 keeps a leaked token from being weaponized into a
+//     DoS via repeated schedule:run invocations.
+//   - Disabled when no token is set so the route doesn't exist at all
+//     (fewer attack surfaces; nothing to brute-force).
+if (config('services.cron.tick_token') !== '') {
+    Route::get('/internal/cron-tick', function (\Illuminate\Http\Request $request) {
+        $expected = (string) config('services.cron.tick_token');
+        $given    = (string) $request->query('token', '');
+        if (! hash_equals($expected, $given)) {
+            return response()->json(['ok' => false], 403);
+        }
+        \Illuminate\Support\Facades\Artisan::call('schedule:run');
+        return response()->json(['ok' => true, 'at' => now()->toIso8601String()]);
+    })->middleware('throttle:120,1');
+}
+
 // Legal — public, indexable. Linked from landing footer + signup form
 // + the data-handling banners. Lawyers should review the lang strings.
 Route::view('/terms',   'legal.terms')->name('legal.terms');
