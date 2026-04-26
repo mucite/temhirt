@@ -64,18 +64,21 @@ class DemoSeeder extends Seeder
             ['is_primary' => 1, 'created_at' => now()],
         );
 
+        // The fourth element flags a couple of students as having
+        // overdue tuition so the principal-side reminder UI has
+        // something to demo against.
         $students = [
-            ['Liya Tadesse',    'Tadesse Bekele',  '0911234567', 'paid'  ],
-            ['Nahom Girma',     'Girma Haile',     '0922345678', 'unpaid'],
-            ['Sara Mekonnen',   'Mekonnen Alemu',  '0933456789', 'paid'  ],
-            ['Yonas Tesfaye',   'Tesfaye Wolde',   '0944567890', 'unpaid'],
-            ['Hana Bekele',     'Bekele Assefa',   '0955678901', 'paid'  ],
-            ['Daniel Kebede',   'Kebede Mamo',     '0966789012', 'paid'  ],
-            ['Ruth Alemu',      'Alemu Tadesse',   '0977890123', 'paid'  ],
-            ['Abel Haile',      'Haile Gebre',     '0988901234', 'unpaid'],
+            ['Liya Tadesse',    'Tadesse Bekele',  '0911234567', false],
+            ['Nahom Girma',     'Girma Haile',     '0922345678', true ],
+            ['Sara Mekonnen',   'Mekonnen Alemu',  '0933456789', false],
+            ['Yonas Tesfaye',   'Tesfaye Wolde',   '0944567890', true ],
+            ['Hana Bekele',     'Bekele Assefa',   '0955678901', false],
+            ['Daniel Kebede',   'Kebede Mamo',     '0966789012', false],
+            ['Ruth Alemu',      'Alemu Tadesse',   '0977890123', false],
+            ['Abel Haile',      'Haile Gebre',     '0988901234', false],
         ];
 
-        foreach ($students as [$name, $parent, $phone, $fee]) {
+        foreach ($students as [$name, $parent, $phone, $overdue]) {
             // Duplicate guard: same name + phone in this class = same kid.
             if (Student::where('class_id', $classId)
                 ->where('name', $name)
@@ -90,7 +93,7 @@ class DemoSeeder extends Seeder
                 'parent_name'     => $parent,
                 'parent_phone'    => $phone,
                 'parent_language' => 'am',
-                'fee_status'      => $fee,
+                'tuition_overdue' => $overdue,
                 'is_active'       => true,
             ]);
         }

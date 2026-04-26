@@ -19,7 +19,7 @@ class School extends Model
         'id', 'name', 'phone', 'address', 'sms_sender',
         'license_number', 'region', 'city', 'school_type',
         'kyc_status', 'kyc_verified_at', 'kyc_verified_by', 'kyc_notes',
-        'subjects', 'grade_levels', 'sections',
+        'subjects', 'grade_levels', 'sections', 'class_days',
         'plan', 'trial_ends_at', 'current_period_end', 'created_at',
     ];
 
@@ -31,7 +31,61 @@ class School extends Model
         'subjects'           => 'array',
         'grade_levels'       => 'array',
         'sections'           => 'array',
+        'class_days'         => 'array',
     ];
+
+    /**
+     * Default school week — Monday through Friday in Carbon-day-of-week
+     * encoding (0=Sun … 6=Sat). Used when class_days is null (a school
+     * that hasn't customized) so the rest of the codebase never has to
+     * special-case "no setting yet."
+     */
+    public const DEFAULT_CLASS_DAYS = [1, 2, 3, 4, 5];
+
+    public function effectiveClassDays(): array
+    {
+        $d = $this->class_days;
+        if (! is_array($d) || empty($d)) return self::DEFAULT_CLASS_DAYS;
+        $clean = collect($d)->map(fn ($x) => (int) $x)
+            ->filter(fn ($x) => $x >= 0 && $x <= 6)
+            ->unique()->values()->all();
+        return empty($clean) ? self::DEFAULT_CLASS_DAYS : $clean;
+    }
+
+    /** Per-instance cache of holiday dates so isClassDay() doesn't re-query
+     *  on each call within the same request. Populated lazily on first hit. */
+    private ?array $holidayDateCache = null;
+
+    private function holidayDateSet(): array
+    {
+        if ($this->holidayDateCache !== null) return $this->holidayDateCache;
+        // Run outside the tenant scope so isClassDay() returns the correct
+        // answer in CLI / cron / webhook paths where TenantContext is unset
+        // (or set to a different school). The where('school_id', ...) below
+        // is the actual tenant guard.
+        $rows = \App\Support\TenantContext::runWithout(
+            fn () => Holiday::where('school_id', $this->id)->pluck('date')->all()
+        );
+        return $this->holidayDateCache = array_flip($rows);
+    }
+
+    /**
+     * True when the given date falls on a class day for this school.
+     * Combines two rules:
+     *   1. The date's weekday must be in the school's weekly schedule
+     *      (default Mon–Fri; configurable in Settings → School).
+     *   2. The date itself must NOT be in the holidays table — Easter,
+     *      Meskel, in-service training days, etc.
+     *
+     * Anchored to Africa/Addis_Ababa so a server in any timezone returns
+     * the same answer for the same wall-clock date.
+     */
+    public function isClassDay(\DateTimeInterface $date): bool
+    {
+        $d = \Carbon\CarbonImmutable::instance($date)->setTimezone('Africa/Addis_Ababa');
+        if (! in_array($d->dayOfWeek, $this->effectiveClassDays(), true)) return false;
+        return ! isset($this->holidayDateSet()[$d->toDateString()]);
+    }
 
     public function isKycVerified(): bool
     {

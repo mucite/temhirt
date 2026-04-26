@@ -102,27 +102,27 @@ final class Templates
                 : "{$v['childName']}{$v['termSuffix']} grades: {$v['entries']}. Average {$v['averagePct']}%. — {$v['schoolName']}",
         ];
 
-        // ── Fees ───────────────────────────────────────────
-        $feeReminder = [
-            'id'   => 'fee_reminder',
+        // ── Tuition ────────────────────────────────────────
+        // Communication-only design: Temhirt deliberately does not track
+        // amounts, due dates, or payment history — that lives in the
+        // school's accountant tools. The principal flips a "tuition
+        // overdue" toggle on a student and sends this generic reminder.
+        // The optional `note` lets the principal add free-text context
+        // ("Term 1 + Term 2 outstanding") without us modeling periods.
+        $tuitionOverdue = [
+            'id'   => 'tuition_overdue',
             'type' => 'fee',
-            'subject' => 'Fee due reminder',
-            'description' => 'First reminder when fee is unpaid',
-            'variables' => ['childName', 'amount', 'schoolPhone', 'schoolName'],
-            'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "ሰላም! የ{$v['childName']} {$v['amount']} ብር የትምህርት ክፍያ ይጠበቃል። {$v['schoolPhone']} — {$v['schoolName']}"
-                : "ሰላም! School fee of {$v['amount']} ETB is due for {$v['childName']}. Please pay at school or call: {$v['schoolPhone']} — {$v['schoolName']}",
-        ];
-
-        $feeOverdue = [
-            'id'   => 'fee_overdue',
-            'type' => 'fee',
-            'subject' => 'Fee overdue',
-            'description' => 'Second reminder — overdue 14+ days',
-            'variables' => ['childName', 'amount', 'days', 'schoolName'],
-            'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "የ{$v['childName']} የ{$v['amount']} ብር ክፍያ {$v['days']} ቀን ዘግይቷል። እባክዎ በአስቸኳይ ይክፈሉ። — {$v['schoolName']}"
-                : "School fee for {$v['childName']} is {$v['days']} days overdue ({$v['amount']} ETB). Please contact the school urgently. — {$v['schoolName']}",
+            'subject' => 'Tuition reminder',
+            'description' => 'Generic unpaid-tuition reminder to a parent',
+            'variables' => ['childName', 'note', 'schoolPhone', 'schoolName'],
+            'body' => function (array $v, string $lang) {
+                $note = trim((string) ($v['note'] ?? ''));
+                $noteAm = $note !== '' ? " ({$note})" : '';
+                $noteEn = $note !== '' ? " ({$note})" : '';
+                return $lang === 'am'
+                    ? "ሰላም! የ{$v['childName']} የትምህርት ክፍያ አልተከፈለም{$noteAm}። እባክዎ ወደ ትምህርት ቤት ይምጡ ወይም ይደውሉ: {$v['schoolPhone']} — {$v['schoolName']}"
+                    : "Hello! Tuition for {$v['childName']} is unpaid{$noteEn}. Please come to the school or call: {$v['schoolPhone']} — {$v['schoolName']}";
+            },
         ];
 
         // ── Announcements ──────────────────────────────────
@@ -299,8 +299,7 @@ final class Templates
             'grade_low'            => $gradeLow,
             'grade_excellent'      => $gradeExcellent,
             'grade_summary'        => $gradeSummary,
-            'fee_reminder'         => $feeReminder,
-            'fee_overdue'          => $feeOverdue,
+            'tuition_overdue'      => $tuitionOverdue,
             'announce_event'       => $announceEvent,
             'announce_holiday'     => $announceHoliday,
             'announce_exam'        => $announceExam,

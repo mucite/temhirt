@@ -8,7 +8,7 @@
 </header>
 
 <x-card padding="lg" class="mb-4">
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-6">
     <div>
       <div class="font-serif text-3xl font-medium tabular-nums text-[var(--color-ink)]">{{ array_sum($counts) }}</div>
       <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.total') }}</div>
@@ -22,11 +22,69 @@
       <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.pending') }}</div>
     </div>
     <div>
+      <div class="font-serif text-3xl font-medium tabular-nums text-[var(--color-ink-muted)]">{{ $counts['skipped'] }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.skipped') }}</div>
+    </div>
+    <div>
       <div class="font-serif text-3xl font-medium tabular-nums text-[var(--color-danger)]">{{ $counts['failed'] }}</div>
       <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.failed') }}</div>
     </div>
   </div>
 </x-card>
+
+@if ($me->isPrincipal() && ($topSenders->isNotEmpty() || $topRecipients->isNotEmpty()))
+  {{-- Audit aggregates this month — visible only to principals so they can
+       see at a glance who's sending the most and which parents are getting
+       the most. Helps catch a teacher who's misconfigured a flow before
+       the SMS bill arrives. --}}
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+    <x-card>
+      <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+        {{ __('log.stats.topSenders') }}
+      </div>
+      @if ($topSenders->isEmpty())
+        <div class="text-sm text-[var(--color-ink-subtle)] py-2">{{ __('log.stats.empty') }}</div>
+      @else
+        <div class="space-y-1.5">
+          @foreach ($topSenders as $row)
+            <a href="{{ url()->current() }}?sender={{ $row->sent_by }}"
+               class="flex items-center justify-between gap-2 px-2 py-1 rounded-[var(--radius-sm)]
+                      {{ $senderFilter === $row->sent_by ? 'bg-[var(--color-accent-soft)]' : 'hover:bg-[var(--color-elevated)]' }}">
+              <span class="text-sm text-[var(--color-ink)] truncate">{{ $row->sender->name ?? __('log.sentBySystem') }}</span>
+              <span class="font-mono text-xs tabular-nums text-[var(--color-ink-muted)] shrink-0">{{ $row->c }}</span>
+            </a>
+          @endforeach
+        </div>
+        @if ($senderFilter)
+          <a href="{{ url()->current() }}" class="inline-block mt-3 text-xs text-[var(--color-accent)] hover:underline">
+            {{ __('log.stats.clearSender') }}
+          </a>
+        @endif
+      @endif
+    </x-card>
+
+    <x-card>
+      <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+        {{ __('log.stats.topRecipients') }}
+      </div>
+      @if ($topRecipients->isEmpty())
+        <div class="text-sm text-[var(--color-ink-subtle)] py-2">{{ __('log.stats.empty') }}</div>
+      @else
+        <div class="space-y-1.5">
+          @foreach ($topRecipients as $row)
+            <div class="flex items-center justify-between gap-2 px-2 py-1">
+              <div class="min-w-0">
+                <div class="text-sm text-[var(--color-ink)] truncate">{{ $row->recipient_name }}</div>
+                <div class="font-mono text-[11px] text-[var(--color-ink-subtle)] truncate">{{ $row->recipient_phone }}</div>
+              </div>
+              <span class="font-mono text-xs tabular-nums text-[var(--color-ink-muted)] shrink-0">{{ $row->c }}</span>
+            </div>
+          @endforeach
+        </div>
+      @endif
+    </x-card>
+  </div>
+@endif
 
 <div class="flex gap-1.5 mb-4 flex-wrap">
   @php
@@ -39,6 +97,7 @@
       $chip(null, null, __('log.filter.all')),
       $chip('sent', null, __('log.filter.sent')),
       $chip('failed', null, __('log.filter.failed')),
+      $chip('skipped', null, __('log.filter.skipped')),
       $chip('pending', null, __('log.filter.pending')),
       ['sep' => true],
       $chip(null, 'absent', __('log.filter.absence')),
@@ -62,6 +121,14 @@
     @endif
   @endforeach
 </div>
+
+@if ($recipientFilter)
+  <div class="mb-3 inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-full
+              bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border border-[var(--color-accent)]">
+    {{ __('log.filteredByRecipient', ['phone' => $recipientFilter]) }}
+    <a href="{{ route('sms-log') }}" class="font-medium hover:underline">{{ __('btn.clear') }}</a>
+  </div>
+@endif
 
 @if ($messages->total() > 0)
   <div class="text-xs text-[var(--color-ink-subtle)] mb-3">
@@ -90,9 +157,15 @@
               <span class="font-serif text-base text-[var(--color-ink)]">{{ $m->recipient_name }}</span>
               <span class="font-mono text-xs text-[var(--color-ink-subtle)]">{{ $m->recipient_phone }}</span>
               <x-badge>{{ __("ann.type.{$m->type}") }}</x-badge>
-              <x-badge :variant="in_array($m->status, ['sent','delivered']) ? 'success' : ($m->status === 'failed' ? 'danger' : 'warning')">
-                {{ $m->status }}
-              </x-badge>
+              @php
+                // Status badge: skipped is a policy refusal (quiet hours,
+                // anti-spam, daily cap), failed is a real gateway error.
+                // Both are real DB statuses now — no string derivation.
+                $badgeVariant = in_array($m->status, ['sent','delivered']) ? 'success'
+                    : ($m->status === 'skipped' ? 'neutral'
+                       : ($m->status === 'failed' ? 'danger' : 'warning'));
+              @endphp
+              <x-badge :variant="$badgeVariant">{{ $m->status }}</x-badge>
             </div>
             <div class="font-mono text-sm text-[var(--color-ink-muted)] bg-[var(--color-elevated)] rounded-md p-2.5 mt-2">{{ $m->body }}</div>
             @if ($m->error_message)

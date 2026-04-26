@@ -4,7 +4,12 @@
   // user keeps what they typed; new-compose falls back to legacy defaults.
   $isEditing  = isset($editing) && $editing !== null;
   $initType   = $isEditing ? $editing->type     : 'general';
-  $initTitle  = $isEditing ? $editing->title    : '';
+  // Holiday-greeting deep-link: Settings → School → Holidays passes the
+  // holiday name in ?prefill_title=… so one tap opens the composer with
+  // a starter title. Capped at 200 chars defensively.
+  $initTitle  = $isEditing
+    ? $editing->title
+    : mb_substr((string) request()->query('prefill_title', ''), 0, 200);
   $initBody   = $isEditing ? $editing->body     : '';
   $initClass  = $isEditing
     ? ($editing->class_id ?? '')

@@ -7,7 +7,7 @@
    *    totalStudents:int,
    *    presentToday:int,
    *    absentToday:int,
-   *    feeUnpaid:int,
+   *    tuitionOverdue:int,
    *    attendanceRate7d:int,
    *    smsSentToday:int,
    *    announcementsMonth:int,
@@ -105,7 +105,7 @@
   @endif
 @endif
 
-@if ($metrics['absentToday'] > 0)
+@if ($isClassDay && $metrics['absentToday'] > 0)
   <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-lg p-5 mb-6 flex items-center justify-between gap-4 flex-wrap">
     <div>
       <div class="font-serif text-lg text-[var(--color-danger)]">
@@ -120,35 +120,60 @@
 @endif
 
 <section class="mb-8">
-  <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
-    {{ __('dash.section.today') }}
+  <div class="flex items-baseline gap-2 mb-3">
+    <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)]">
+      {{ __('dash.section.today') }}
+    </div>
+    @if (! $isClassDay)
+      <div class="text-[11px] text-[var(--color-ink-subtle)]">· {{ __('dash.today.noClass') }}</div>
+    @endif
   </div>
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-    <x-stat
-      :label="__('dash.stat.students')"
-      :value="$metrics['totalStudents']"
-      :hint="__('dash.stat.inClass', ['className' => $activeClass->name])"
-      icon="users"
-    />
-    <x-stat
-      :label="__('dash.stat.present')"
-      :value="$metrics['presentToday']"
-      variant="success"
-      icon="check"
-    />
-    <x-stat
-      :label="__('dash.stat.absent')"
-      :value="$metrics['absentToday']"
-      variant="danger"
-      icon="alert"
-    />
-    <x-stat
-      :label="__('dash.stat.feeUnpaid')"
-      :value="$metrics['feeUnpaid']"
-      variant="warning"
-      icon="alert"
-    />
-  </div>
+  @if ($isClassDay)
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+      <x-stat
+        :label="__('dash.stat.students')"
+        :value="$metrics['totalStudents']"
+        :hint="__('dash.stat.inClass', ['className' => $activeClass->name])"
+        icon="users"
+      />
+      <x-stat
+        :label="__('dash.stat.present')"
+        :value="$metrics['presentToday']"
+        variant="success"
+        icon="check"
+      />
+      <x-stat
+        :label="__('dash.stat.absent')"
+        :value="$metrics['absentToday']"
+        variant="danger"
+        icon="alert"
+      />
+      <x-stat
+        :label="__('dash.stat.tuitionOverdue')"
+        :value="$metrics['tuitionOverdue']"
+        variant="danger"
+        icon="alert"
+      />
+    </div>
+  @else
+    {{-- Off-day mode: present/absent are meaningless. Show only the
+         persistent counts (roster + overdue) plus a clarifying line so
+         the principal isn't staring at four zeros wondering what broke. --}}
+    <div class="grid grid-cols-2 gap-3 mb-4">
+      <x-stat
+        :label="__('dash.stat.students')"
+        :value="$metrics['totalStudents']"
+        :hint="__('dash.stat.inClass', ['className' => $activeClass->name])"
+        icon="users"
+      />
+      <x-stat
+        :label="__('dash.stat.tuitionOverdue')"
+        :value="$metrics['tuitionOverdue']"
+        variant="danger"
+        icon="alert"
+      />
+    </div>
+  @endif
 
   <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3 mt-6">
     {{ __('dash.section.thisPeriod') }}
@@ -182,7 +207,7 @@
       <a href="{{ route('attendance') }}" class="block">
         <div class="flex items-start justify-between gap-3 mb-1">
           <div class="font-serif text-base text-[var(--color-ink)]">{{ __('dash.quick.attendance.title') }}</div>
-          @if ($metrics['absentToday'])
+          @if ($isClassDay && $metrics['absentToday'])
             <x-badge variant="danger">{{ __('dash.stat.absent') }} {{ $metrics['absentToday'] }}</x-badge>
           @endif
         </div>
@@ -205,14 +230,14 @@
     </x-card>
 
     <x-card class="hover:border-[var(--color-accent)] transition-colors">
-      <a href="{{ route('students') }}?filter=feeDue" class="block">
+      <a href="{{ route('students') }}?filter=overdue" class="block">
         <div class="flex items-start justify-between gap-3 mb-1">
-          <div class="font-serif text-base text-[var(--color-ink)]">{{ __('dash.quick.fee.title') }}</div>
-          @if ($metrics['feeUnpaid'])
-            <x-badge variant="warning">{{ $metrics['feeUnpaid'] }} {{ __('stu.fee.unpaid') }}</x-badge>
+          <div class="font-serif text-base text-[var(--color-ink)]">{{ __('dash.quick.tuition.title') }}</div>
+          @if ($metrics['tuitionOverdue'])
+            <x-badge variant="danger">{{ $metrics['tuitionOverdue'] }} {{ __('stu.tuition.overdue') }}</x-badge>
           @endif
         </div>
-        <div class="font-sans text-sm text-[var(--color-ink-subtle)]">{{ __('dash.quick.fee.desc') }}</div>
+        <div class="font-sans text-sm text-[var(--color-ink-subtle)]">{{ __('dash.quick.tuition.desc') }}</div>
       </a>
     </x-card>
   </div>

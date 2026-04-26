@@ -20,12 +20,14 @@ class Student extends Model
 
     protected $fillable = [
         'id', 'school_id', 'class_id', 'name', 'parent_name', 'parent_phone',
-        'parent_language', 'fee_status', 'is_active', 'created_at',
+        'parent_language', 'tuition_overdue', 'tuition_note',
+        'is_active', 'created_at',
     ];
 
     protected $casts = [
-        'is_active'  => 'boolean',
-        'created_at' => 'datetime',
+        'is_active'       => 'boolean',
+        'tuition_overdue' => 'boolean',
+        'created_at'      => 'datetime',
     ];
 
     public function school():     BelongsTo { return $this->belongsTo(School::class); }

@@ -59,7 +59,8 @@ class StudentsController extends Controller
         // so school_id stays AND-ed across both branches — without the
         // closure the orWhere would leak SMS from any school that shares
         // this parent's phone number.
-        $sms = SmsMessage::where('school_id', $me->school_id)
+        $sms = SmsMessage::with('sender')
+            ->where('school_id', $me->school_id)
             ->where(function ($q) use ($student, $profile) {
                 $q->where('related_id', $student)
                   ->orWhere('recipient_phone', $profile->parent_phone);
@@ -85,7 +86,6 @@ class StudentsController extends Controller
             'parent_name'      => 'required|string|min:2|max:100',
             'parent_phone'     => 'required|regex:/^0\d{9}$/',
             'class_id'         => 'required|string',
-            'fee_status'       => 'nullable|in:paid,unpaid,partial',
             'parent_language'  => 'nullable|in:am,en',
         ]);
 
@@ -124,7 +124,6 @@ class StudentsController extends Controller
             'id'              => $id,
             'school_id'       => $me->school_id,
             'parent_language' => $data['parent_language'] ?? 'am',
-            'fee_status'      => $data['fee_status'] ?? 'unpaid',
             'is_active'       => true,
         ]));
 
@@ -159,7 +158,6 @@ class StudentsController extends Controller
             'parent_name'      => 'sometimes|string|min:2|max:100',
             'parent_phone'     => 'sometimes|regex:/^0\d{9}$/',
             'class_id'         => 'sometimes|string',
-            'fee_status'       => 'sometimes|in:paid,unpaid,partial',
             'parent_language'  => 'sometimes|in:am,en',
         ]);
 
@@ -314,7 +312,6 @@ class StudentsController extends Controller
             'parent name' => 'parent_name', 'guardian' => 'parent_name', 'guardian_name' => 'parent_name', 'mother_name' => 'parent_name', 'father_name' => 'parent_name',
             'parent phone' => 'parent_phone', 'phone' => 'parent_phone', 'mobile' => 'parent_phone', 'parent_mobile' => 'parent_phone', 'parent number' => 'parent_phone',
             'language' => 'parent_language', 'lang' => 'parent_language',
-            'fee' => 'fee_status', 'status' => 'fee_status',
         ];
         $headers = array_map(fn ($h) => $aliases[$h] ?? $h, $headers);
 
@@ -388,9 +385,6 @@ class StudentsController extends Controller
             $lang = strtolower((string) ($row['parent_language'] ?? 'am'));
             if (! in_array($lang, ['am', 'en'], true)) $lang = 'am';
 
-            $fee = strtolower((string) ($row['fee_status'] ?? 'unpaid'));
-            if (! in_array($fee, ['paid', 'unpaid'], true)) $fee = 'unpaid';
-
             try {
                 Student::create([
                     'id'              => (string) Str::uuid(),
@@ -400,7 +394,6 @@ class StudentsController extends Controller
                     'parent_name'     => $parentName,
                     'parent_phone'    => $parentPhone,
                     'parent_language' => $lang,
-                    'fee_status'      => $fee,
                     'is_active'       => true,
                 ]);
                 $created++;
@@ -436,11 +429,136 @@ class StudentsController extends Controller
     /** Download a starter CSV with the right headers + one example row. */
     public function importTemplate()
     {
-        $csv  = "name,parent_name,parent_phone,parent_language,fee_status\n";
-        $csv .= "Abel Bekele,Bekele Tadesse,0911000111,am,unpaid\n";
+        $csv  = "name,parent_name,parent_phone,parent_language\n";
+        $csv .= "Abel Bekele,Bekele Tadesse,0911000111,am\n";
         return response($csv, 200, [
             'Content-Type'        => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="temhirt-students-template.csv"',
         ]);
+    }
+
+    /**
+     * Toggle the tuition_overdue flag on one student. Optional note lets
+     * the principal record context the SMS template can echo back to the
+     * parent ("Term 1 + Term 2", "see receipt"). Principal-only because
+     * teachers don't drive payments.
+     */
+    public function setTuition(Request $request, string $student)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) abort(403);
+
+        $data = $request->validate([
+            'overdue' => 'required|boolean',
+            'note'    => 'nullable|string|max:200',
+        ]);
+
+        $row = Student::where('id', $student)
+            ->where('school_id', $me->school_id)
+            ->firstOrFail();
+
+        $row->update([
+            'tuition_overdue' => (bool) $data['overdue'],
+            // Clear the note when marking as cleared — stale context
+            // following a paid student is misleading. Keep the note when
+            // marking overdue so the principal can update it.
+            'tuition_note'    => $data['overdue'] ? ($data['note'] ?? null) : null,
+        ]);
+
+        return back()->with('toast', $data['overdue']
+            ? __('stu.tuition.toast.marked',  ['name' => $row->name])
+            : __('stu.tuition.toast.cleared', ['name' => $row->name]));
+    }
+
+    /**
+     * Send the tuition.overdue SMS template to a single student's parent.
+     * Only fires if the student is currently flagged overdue — guards the
+     * principal from accidentally messaging a paid-up parent. Per-row
+     * throttle (10/min) prevents accidental click-storms.
+     */
+    public function sendTuitionReminder(Request $request, string $student, SmsService $sms)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) abort(403);
+
+        $row = Student::where('id', $student)
+            ->where('school_id', $me->school_id)
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        if (! $row->tuition_overdue) {
+            return back()->with('error', __('stu.tuition.notOverdue'));
+        }
+
+        $result = $sms->send(
+            $me->school_id,
+            $row->parent_name,
+            $row->parent_phone,
+            'tuition_overdue',
+            [
+                'childName'   => $row->name,
+                'note'        => $row->tuition_note ?? '',
+                'schoolPhone' => $me->school->phone ?? '',
+                'schoolName'  => $me->school->name,
+            ],
+            $row->parent_language ?? 'am',
+            $row->id,
+            $me->id,
+        );
+
+        if (! $result['ok']) {
+            return back()->with('error', __('stu.tuition.toast.sendFailed', ['error' => $result['error'] ?? '']));
+        }
+        return back()->with('toast', __('stu.tuition.toast.reminderSent', ['parent' => $row->parent_name]));
+    }
+
+    /**
+     * Send tuition reminders to every overdue parent in a class (or in
+     * the whole school when no class is selected). Iterates with the
+     * same SmsService.send() the per-student route uses, so quiet-hours
+     * + billing gates apply uniformly. Returns a count for the toast.
+     */
+    public function sendTuitionRemindersBulk(Request $request, SmsService $sms)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) abort(403);
+
+        $q = Student::where('school_id', $me->school_id)
+            ->where('is_active', true)
+            ->where('tuition_overdue', true);
+
+        if ($classId = $request->input('class_id')) {
+            $q->where('class_id', $classId);
+        }
+
+        $rows = $q->get();
+        if ($rows->isEmpty()) {
+            return back()->with('toast', __('stu.tuition.toast.noneOverdue'));
+        }
+
+        $sent = 0; $failed = 0;
+        foreach ($rows as $row) {
+            $r = $sms->send(
+                $me->school_id,
+                $row->parent_name,
+                $row->parent_phone,
+                'tuition_overdue',
+                [
+                    'childName'   => $row->name,
+                    'note'        => $row->tuition_note ?? '',
+                    'schoolPhone' => $me->school->phone ?? '',
+                    'schoolName'  => $me->school->name,
+                ],
+                $row->parent_language ?? 'am',
+                $row->id,
+                $me->id,
+            );
+            $r['ok'] ? $sent++ : $failed++;
+        }
+
+        return back()->with('toast', __('stu.tuition.toast.bulkSent', [
+            'sent'   => $sent,
+            'failed' => $failed,
+        ]));
     }
 }

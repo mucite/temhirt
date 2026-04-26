@@ -25,7 +25,6 @@
         <li><code class="font-mono px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)]">parent_name</code> — {{ __('stu.import.col.parentName') }} <span class="text-[var(--color-danger)]">*</span></li>
         <li><code class="font-mono px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)]">parent_phone</code> — {{ __('stu.import.col.parentPhone') }} <span class="text-[var(--color-danger)]">*</span></li>
         <li><code class="font-mono px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)]">parent_language</code> — {{ __('stu.import.col.parentLanguage') }}</li>
-        <li><code class="font-mono px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)]">fee_status</code> — {{ __('stu.import.col.feeStatus') }}</li>
       </ul>
       <a href="{{ route('students.import.template') }}"
          class="inline-flex items-center gap-1.5 mt-3 text-xs text-[var(--color-accent)] hover:underline">

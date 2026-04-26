@@ -39,13 +39,13 @@ class DashboardController extends Controller
         $startOfMonth = now()->startOfMonth();
         $startOfDay   = now()->startOfDay();
 
-        // ── Students: total + fee-unpaid in one row ───────────────
+        // ── Students: total + tuition-overdue count in one row ────
         // Two count() calls collapsed into one CASE-aggregate query.
         $studentRow = Student::where('class_id', $activeClass->id)
             ->where('is_active', true)
             ->selectRaw("
-                count(*)                                                    as total,
-                sum(case when fee_status = 'unpaid' then 1 else 0 end)      as unpaid
+                count(*)                                                as total,
+                sum(case when tuition_overdue = 1 then 1 else 0 end)    as tuition_overdue
             ")
             ->first();
 
@@ -75,7 +75,7 @@ class DashboardController extends Controller
             'totalStudents'      => (int) ($studentRow->total ?? 0),
             'presentToday'       => $presentToday,
             'absentToday'        => $absentToday,
-            'feeUnpaid'          => (int) ($studentRow->unpaid ?? 0),
+            'tuitionOverdue'     => (int) ($studentRow->tuition_overdue ?? 0),
             'attendanceRate7d'   => $attendanceRate7d,
 
             'smsSentToday'       => SmsMessage::where('school_id', $me->school_id)
@@ -109,7 +109,13 @@ class DashboardController extends Controller
             ? \App\Services\BillingGate::status($me->school_id)
             : null;
 
-        return view('dashboard', compact('me', 'activeClass', 'metrics', 'announcements', 'smsUsage', 'billing'));
+        // Whether today counts as a class day for this school. Drives the
+        // "X students absent today" banner — on weekends and holidays the
+        // banner is meaningless and confusing (it would say "10 absent"
+        // when really nobody was supposed to be at school anyway).
+        $isClassDay = $me->school->isClassDay(now());
+
+        return view('dashboard', compact('me', 'activeClass', 'metrics', 'announcements', 'smsUsage', 'billing', 'isClassDay'));
     }
 
     /**

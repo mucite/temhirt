@@ -37,10 +37,16 @@ class AttendanceController extends Controller
         // Future dates aren't meaningful for attendance — clamp to today.
         if ($date > $todayDate) $date = $todayDate;
 
-        // Pull existing rows for that day, then build the records map. When
-        // there's no record yet (a fresh day) we show everyone as `absent`
-        // so the teacher actively confirms presence — matches the reality
-        // that nobody has been seen yet.
+        // Class-day gate: if today (or the chosen date) isn't on this
+        // school's school-week, we don't pretend everyone is absent.
+        // The view shows a "no class today" banner instead, the form is
+        // hidden, and absent SMS won't fire on save.
+        $isClassDay = $me->school->isClassDay(\Carbon\CarbonImmutable::parse($date));
+
+        // Pull existing rows for that day, then build the records map. On
+        // a class day with no record yet, default to `absent` so the
+        // teacher actively confirms presence. On a non-class-day we leave
+        // status null — the form is read-only there anyway.
         $existing = Attendance::where('class_id', $active->id)
             ->where('date', $date)
             ->whereIn('student_id', function ($q) use ($active) {
@@ -53,9 +59,9 @@ class AttendanceController extends Controller
             ->where('is_active', true)
             ->orderBy('name')
             ->get()
-            ->map(function ($s) use ($existing) {
-                // null = no record yet → default to absent (must be marked).
-                $s->attendance_status = $existing[$s->id] ?? 'absent';
+            ->map(function ($s) use ($existing, $isClassDay) {
+                $s->attendance_status = $existing[$s->id]
+                    ?? ($isClassDay ? 'absent' : 'present');
                 return $s;
             });
 
@@ -76,6 +82,7 @@ class AttendanceController extends Controller
             'date'        => $date,
             'isToday'     => $date === $todayDate,
             'isPast'      => $date < $todayDate,
+            'isClassDay'  => $isClassDay,
             'isPrimaryTeacher' => $isPrimaryTeacher,
             'students'    => $students,
             'school'      => $me->school,
@@ -106,6 +113,14 @@ class AttendanceController extends Controller
         }
 
         $me = $request->attributes->get('me');
+
+        // Class-day gate: refuse to save (and absent-SMS-blast) on a day
+        // the school doesn't run. The UI hides the form, this is the
+        // server backstop. Saturday/Sunday by default; configurable per
+        // school in Settings → School.
+        if (! $me->school->isClassDay(\Carbon\CarbonImmutable::parse($data['date']))) {
+            return back()->with('error', __('att.error.notClassDay'));
+        }
 
         // ── Tenant isolation ────────────────────────────────────────
         // 1. Class must belong to this school.

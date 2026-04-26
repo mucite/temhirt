@@ -77,6 +77,66 @@ final class SmsService
     }
 
     /**
+     * Anti-spam: how recently a parent already received the same TYPE of
+     * SMS before we treat a fresh send as a duplicate. Zero means no
+     * dedupe — used for types where multiple sends in a short window are
+     * legitimate (announcements are batches, grades are per entry,
+     * absences are one-per-day-anyway).
+     *
+     *   - note (free-text): 5 min — anti-double-click; teachers can still
+     *     correct themselves but can't accidentally send a note 6 times.
+     *   - fee  (tuition):   24h — once a day is plenty for a reminder; a
+     *     principal mashing the bulk button shouldn't blast a parent at
+     *     8:00, 8:01, 8:02.
+     */
+    public static function dedupeMinutesFor(string $type): int
+    {
+        return match ($type) {
+            'note' => 5,
+            'fee'  => 60 * 24,
+            default => 0,
+        };
+    }
+
+    /**
+     * Per-recipient daily cap. No matter the template, we won't push more
+     * than this many SMS to the same phone in a 24h rolling window from
+     * the same school. Sized so a normal day (1 absence + 2 grades +
+     * 1 announcement = 4) sits well under the cap, but a runaway
+     * principal-side click loop can't exhaust the family's SMS patience.
+     *
+     * Bypassed for types where the message is unique by definition or
+     * critical: welcome (one-time), phone_otp (auth), custom (billing
+     * reminders to the principal — they're the school's own contact).
+     */
+    public const RECIPIENT_DAILY_CAP = 8;
+
+    private static function bypassesDailyCap(string $type): bool
+    {
+        return in_array($type, ['welcome', 'phone_otp', 'custom'], true);
+    }
+
+    private function recentlySentSameType(string $schoolId, string $phone, string $type, int $minutes): bool
+    {
+        if ($minutes <= 0) return false;
+        return SmsMessage::where('school_id', $schoolId)
+            ->where('recipient_phone', $phone)
+            ->where('type', $type)
+            ->whereIn('status', ['sent', 'pending', 'delivered'])
+            ->where('created_at', '>=', now()->subMinutes($minutes))
+            ->exists();
+    }
+
+    private function dailyCountTo(string $schoolId, string $phone): int
+    {
+        return SmsMessage::where('school_id', $schoolId)
+            ->where('recipient_phone', $phone)
+            ->whereIn('status', ['sent', 'pending', 'delivered'])
+            ->where('created_at', '>=', now()->subDay())
+            ->count();
+    }
+
+    /**
      * Send one SMS using a template.
      *
      * @return array{id:string, ok:bool, error?:string}
@@ -101,8 +161,14 @@ final class SmsService
         $type  = Templates::meta($templateId)['type'];
         $sender = $this->school($schoolId)?->effectiveSmsSender();
 
-        // Quiet-hour gate — Sunday for everything, plus afternoon block on
-        // attendance ('absent') so parents only get those before noon.
+        // Quiet-hour gate. Sunday for everything, plus the noon-attendance
+        // rule. Logged with status='skipped' (not failed) — this isn't a
+        // gateway error, it's a policy refusal to bother parents on the
+        // school's own quiet day. We deliberately don't queue for Monday:
+        // a message decided on Sunday afternoon may be wrong by Monday
+        // (the parent might have paid, the kid might have transferred),
+        // and the audit trail is cleaner when each row reflects exactly
+        // one human decision.
         if ($quiet = self::quietReasonForType($type)) {
             SmsMessage::create([
                 'id'              => $smsId,
@@ -111,12 +177,53 @@ final class SmsService
                 'recipient_phone' => $phone,
                 'body'            => $body,
                 'type'            => $type,
-                'status'          => 'failed',
+                'status'          => 'skipped',
                 'error_message'   => $quiet,
                 'related_id'      => $relatedId,
                 'sent_by'         => $sentBy,
             ]);
             return ['id' => $smsId, 'ok' => false, 'error' => $quiet];
+        }
+
+        // Anti-spam: per-type cooldown to the same parent. Same status
+        // semantics as the quiet-hour skip — `skipped`, not `failed`. The
+        // gateway never saw the request; we held it back on purpose.
+        $cooldown = self::dedupeMinutesFor($type);
+        if ($this->recentlySentSameType($schoolId, $phone, $type, $cooldown)) {
+            $reason = __('sms.gate.cooldown', ['minutes' => $cooldown]);
+            SmsMessage::create([
+                'id'              => $smsId,
+                'school_id'       => $schoolId,
+                'recipient_name'  => $recipientName,
+                'recipient_phone' => $phone,
+                'body'            => $body,
+                'type'            => $type,
+                'status'          => 'skipped',
+                'error_message'   => $reason,
+                'related_id'      => $relatedId,
+                'sent_by'         => $sentBy,
+            ]);
+            return ['id' => $smsId, 'ok' => false, 'error' => $reason];
+        }
+
+        // Anti-spam: per-recipient daily cap. Bypassed for one-time and
+        // auth flows (welcome, phone_otp, custom).
+        if (! self::bypassesDailyCap($type)
+            && $this->dailyCountTo($schoolId, $phone) >= self::RECIPIENT_DAILY_CAP) {
+            $reason = __('sms.gate.dailyCap', ['cap' => self::RECIPIENT_DAILY_CAP]);
+            SmsMessage::create([
+                'id'              => $smsId,
+                'school_id'       => $schoolId,
+                'recipient_name'  => $recipientName,
+                'recipient_phone' => $phone,
+                'body'            => $body,
+                'type'            => $type,
+                'status'          => 'skipped',
+                'error_message'   => $reason,
+                'related_id'      => $relatedId,
+                'sent_by'         => $sentBy,
+            ]);
+            return ['id' => $smsId, 'ok' => false, 'error' => $reason];
         }
 
         // Billing gate — refuse to call gateway if plan inactive.
@@ -204,7 +311,7 @@ final class SmsService
                 'recipient_phone' => $r['phone'],
                 'body'            => $bodyByLang[$r['language']],
                 'type'            => $type,
-                'status'          => 'failed',
+                'status'          => 'skipped',
                 'error_message'   => $quiet,
                 'related_id'      => $relatedId,
                 'sent_by'         => $sentBy,
@@ -253,9 +360,50 @@ final class SmsService
             $bodyByLang[$lang] ??= Templates::render($templateId, $variables, $lang);
         }
 
+        // Anti-spam: split recipients into "ok to send" and "skip (already
+        // capped today)". Per-type cooldown applies to those that have it
+        // configured; the daily cap applies to everything except bypass
+        // types. Skipped rows are logged as failed so the principal can
+        // see "Bekele received the cap on Wednesday — we held back."
+        $cooldown = self::dedupeMinutesFor($type);
+        $bypassCap = self::bypassesDailyCap($type);
+        $okRecipients = collect();
+        $blockedRows  = [];
+        foreach ($normalized as $r) {
+            $blockReason = null;
+            if ($cooldown > 0 && $this->recentlySentSameType($schoolId, $r['phone'], $type, $cooldown)) {
+                $blockReason = __('sms.gate.cooldown', ['minutes' => $cooldown]);
+            } elseif (! $bypassCap && $this->dailyCountTo($schoolId, $r['phone']) >= self::RECIPIENT_DAILY_CAP) {
+                $blockReason = __('sms.gate.dailyCap', ['cap' => self::RECIPIENT_DAILY_CAP]);
+            }
+            if ($blockReason !== null) {
+                $blockedRows[] = [
+                    'id'              => (string) Str::uuid(),
+                    'school_id'       => $schoolId,
+                    'recipient_name'  => $r['name'],
+                    'recipient_phone' => $r['phone'],
+                    'body'            => $bodyByLang[$r['language']],
+                    'type'            => $type,
+                    'status'          => 'skipped',
+                    'error_message'   => $blockReason,
+                    'related_id'      => $relatedId,
+                    'sent_by'         => $sentBy,
+                    'created_at'      => now(),
+                ];
+                continue;
+            }
+            $okRecipients->push($r);
+        }
+        if (! empty($blockedRows)) {
+            SmsMessage::insert($blockedRows);
+        }
+        if ($okRecipients->isEmpty()) {
+            return ['total' => count($blockedRows), 'succeeded' => 0, 'failed' => count($blockedRows)];
+        }
+
         // Persist all rows up-front as 'pending' so the SMS log shows the
         // attempt before we hit the gateway.
-        $rows = $normalized->map(fn ($r) => [
+        $rows = $okRecipients->map(fn ($r) => [
             'id'              => (string) Str::uuid(),
             'school_id'       => $schoolId,
             'recipient_name'  => $r['name'],
@@ -309,6 +457,13 @@ final class SmsService
             }
         }
 
-        return ['total' => count($rows), 'succeeded' => $succeeded, 'failed' => $failed];
+        // Roll the anti-spam-blocked rows into the failed total so the
+        // caller's toast accurately reflects "X sent, Y skipped".
+        $blocked = count($blockedRows);
+        return [
+            'total'     => count($rows) + $blocked,
+            'succeeded' => $succeeded,
+            'failed'    => $failed + $blocked,
+        ];
     }
 }

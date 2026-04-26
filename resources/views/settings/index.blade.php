@@ -11,14 +11,16 @@
 </header>
 
 @php
+  // Settings index consolidated from 7 → 5 sections. Structure (grade
+  // levels + sections) is now reachable from inside the Classes page;
+  // Subjects from inside the School page. Their routes still resolve so
+  // bookmarks and deep-links continue to work.
   $sections = [
     ['title' => __('set.section.teachers'),'desc' => __('set.section.teachers.desc'),'href' => 'settings.teachers','principalOnly' => true],
-    ['title' => __('set.section.structure'),'desc' => __('set.section.structure.desc'),'href' => 'settings.structure','principalOnly' => true],
     ['title' => __('set.section.classes'), 'desc' => __('set.section.classes.desc'), 'href' => 'settings.classes', 'principalOnly' => true],
-    ['title' => __('set.section.subjects'),'desc' => __('set.section.subjects.desc'),'href' => 'settings.subjects','principalOnly' => true],
     ['title' => __('set.section.school'),  'desc' => __('set.section.school.desc'),  'href' => 'settings.school',  'principalOnly' => true],
-    ['title' => __('set.section.account'), 'desc' => __('set.section.account.desc'), 'href' => 'settings.account', 'principalOnly' => false],
     ['title' => __('set.section.billing'), 'desc' => __('set.section.billing.desc'), 'href' => 'settings.billing', 'principalOnly' => true],
+    ['title' => __('set.section.account'), 'desc' => __('set.section.account.desc'), 'href' => 'settings.account', 'principalOnly' => false],
   ];
   $isPrincipal = $me->isPrincipal();
 @endphp

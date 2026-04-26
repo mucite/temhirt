@@ -12,6 +12,12 @@
     <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('set.section.classes') }}</h1>
     <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('set.section.classes.desc') }}</p>
   </div>
+  <a href="{{ route('settings.structure') }}"
+     class="inline-flex items-center gap-1.5 text-sm text-[var(--color-ink-muted)]
+            hover:text-[var(--color-accent)] hover:underline underline-offset-4">
+    <x-icon name="arrow-right" class="w-3.5 h-3.5" />
+    {{ __('set.section.structure') }} →
+  </a>
 </header>
 
 @if ($hasStructure)

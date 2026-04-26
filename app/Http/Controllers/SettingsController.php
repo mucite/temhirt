@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Holiday;
 use App\Models\Invite;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Session as SessionRow;
 use App\Models\User;
+use App\Support\EthiopianDate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -82,7 +84,80 @@ class SettingsController extends Controller
     }
 
     /** School profile ──────────────────────────────────── */
-    public function school(Request $request)   { return view('settings.school'); }
+    public function school(Request $request)
+    {
+        $me = $request->attributes->get('me');
+        // Upcoming + recent holidays. We surface this year's planner only —
+        // showing five-year-old "Easter 2021" rows is just clutter. Past
+        // holidays are kept in the DB for audit; just hidden in the UI.
+        $holidays = Holiday::where('school_id', $me->school_id)
+            ->where('date', '>=', now()->subDays(30)->toDateString())
+            ->orderBy('date')
+            ->get();
+
+        // Ethiopian-calendar bits for the holiday picker. Same shape the
+        // announcements composer uses, so the date UX is identical
+        // everywhere principals enter dates.
+        [$ecY, $ecM, $ecD] = EthiopianDate::nowEc();
+        $ecMonths = EthiopianDate::monthNames(app()->getLocale());
+        $ecYears  = range($ecY, $ecY + 2);
+
+        return view('settings.school', compact('holidays', 'ecY', 'ecM', 'ecD', 'ecMonths', 'ecYears'));
+    }
+
+    /** Add a single holiday. Principal-only (route is in the principal group). */
+    public function addHoliday(Request $request)
+    {
+        $data = $request->validate([
+            'ec_year'  => 'required|integer|min:1900|max:2100',
+            'ec_month' => 'required|integer|min:1|max:13',
+            'ec_day'   => 'required|integer|min:1|max:30',
+            'name'     => 'nullable|string|max:100',
+        ]);
+        $me = $request->attributes->get('me');
+
+        // Convert the Ethiopian-calendar input to the Gregorian YYYY-MM-DD
+        // we store. Throws if the (y,m,d) triple isn't a real EC date
+        // (e.g. Pagumē 7 in a non-leap year); catch + return a friendly
+        // message so the principal doesn't see a 500.
+        try {
+            $gregorianDate = EthiopianDate::toGregorianIso(
+                (int) $data['ec_year'], (int) $data['ec_month'], (int) $data['ec_day']
+            );
+        } catch (\Throwable $e) {
+            return back()->with('error', __('set.school.holidays.invalidDate'));
+        }
+
+        // Refuse past dates. The dropdowns hide them already; this is the
+        // server backstop in case a crafted POST sneaks one through. Today
+        // is allowed — a principal might add today's holiday at 7:30am
+        // before the day starts.
+        if ($gregorianDate < now()->toDateString()) {
+            return back()->with('error', __('set.school.holidays.pastDate'));
+        }
+
+        // Idempotent on duplicate (school_id, date) — the unique index
+        // would throw, so we updateOrCreate instead. Keeps the UX sane
+        // when a principal pastes in a year planner with overlaps.
+        Holiday::updateOrCreate(
+            ['school_id' => $me->school_id, 'date' => $gregorianDate],
+            ['id' => (string) Str::uuid(), 'name' => $data['name'] ?? null],
+        );
+
+        return back()->with('toast', __('set.school.holidays.toast.added'));
+    }
+
+    public function removeHoliday(Request $request, string $holiday)
+    {
+        $me = $request->attributes->get('me');
+        // School scoping comes from the BelongsToSchool global scope, but
+        // the explicit where('school_id') belt-and-braces against any
+        // request that runs outside TenantContext.
+        Holiday::where('id', $holiday)
+            ->where('school_id', $me->school_id)
+            ->delete();
+        return back()->with('toast', __('set.school.holidays.toast.removed'));
+    }
 
     public function updateSchool(Request $request)
     {
@@ -100,10 +175,20 @@ class SettingsController extends Controller
         // and approved with the SMS provider first; only platform staff can
         // set the column once that approval is in hand.
         $data = $request->validate([
-            'name'    => 'required|string|max:255',
-            'phone'   => 'required|regex:/^0\d{9}$/',
-            'address' => 'nullable|string|max:255',
+            'name'           => 'required|string|max:255',
+            'phone'          => 'required|regex:/^0\d{9}$/',
+            'address'        => 'nullable|string|max:255',
+            'saturday_class' => 'nullable|boolean',
         ]);
+
+        // Translate the single Saturday toggle into the class_days array
+        // we still store internally. Mon-Fri is always on; Saturday is
+        // added when the principal flips the switch. Sunday is universally
+        // off (matches the hardcoded SMS quiet-hour rule).
+        $hasSaturday = $request->boolean('saturday_class');
+        $data['class_days'] = $hasSaturday ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5];
+        unset($data['saturday_class']); // not a column
+
         School::where('id', $request->attributes->get('me')->school_id)->update($data);
         return back()->with('toast', __('common.saved'));
     }

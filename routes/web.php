@@ -147,6 +147,18 @@ Route::middleware('auth.school')->group(function () {
         ->middleware('throttle:10,60')
         ->name('students.note');
 
+    // Tuition (overdue toggle + reminder SMS). Principal-only routes —
+    // the controller checks role too. Throttled to keep the bulk route
+    // from being a click-trapped spam button.
+    Route::post('/students/{student}/tuition',          [StudentsController::class, 'setTuition'])
+        ->name('students.tuition');
+    Route::post('/students/{student}/tuition/reminder', [StudentsController::class, 'sendTuitionReminder'])
+        ->middleware('throttle:10,60')
+        ->name('students.tuition.reminder');
+    Route::post('/students/tuition/reminders',          [StudentsController::class, 'sendTuitionRemindersBulk'])
+        ->middleware('throttle:6,60')
+        ->name('students.tuition.reminders');
+
     Route::get('/sms-log', [SmsLogController::class, 'show'])->name('sms-log');
 
     Route::get('/settings',  [SettingsController::class, 'index'])->name('settings');
@@ -156,6 +168,10 @@ Route::middleware('auth.school')->group(function () {
     Route::middleware('principal')->group(function () {
         Route::get('/settings/school',  [SettingsController::class, 'school'])->name('settings.school');
         Route::post('/settings/school', [SettingsController::class, 'updateSchool']);
+        Route::post('/settings/school/holidays',          [SettingsController::class, 'addHoliday'])
+            ->name('settings.school.holidays.add');
+        Route::delete('/settings/school/holidays/{holiday}', [SettingsController::class, 'removeHoliday'])
+            ->name('settings.school.holidays.remove');
 
         Route::get('/settings/structure',  [SettingsController::class, 'structure'])->name('settings.structure');
         Route::post('/settings/structure', [SettingsController::class, 'updateStructure']);

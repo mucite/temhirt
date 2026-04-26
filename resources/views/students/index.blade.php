@@ -20,7 +20,11 @@
   @endif
 </header>
 
-<div x-data="{ search: '', feeFilter: '{{ $initialFilter === 'feeDue' ? 'unpaid' : 'all' }}' }">
+@php
+  $overdueCount = $students->where('tuition_overdue', true)->count();
+@endphp
+
+<div x-data="{ search: '', overdueOnly: {{ $initialFilter === 'overdue' ? 'true' : 'false' }} }">
   <div class="flex gap-3 mb-4 items-center flex-wrap">
     <div class="flex-1 min-w-[220px] relative">
       <x-icon name="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-ink-subtle)] pointer-events-none" />
@@ -28,12 +32,42 @@
              class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] pl-9 pr-3 py-2 text-sm
                     placeholder:text-[var(--color-ink-faint)] hover:border-[var(--color-ink-faint)] focus:border-[var(--color-accent)] focus:outline-none">
     </div>
-    <div class="flex gap-0.5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] p-1">
-      <button @click="feeFilter = 'all'"     :class="feeFilter === 'all'     ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] font-medium' : 'text-[var(--color-ink-muted)]'" class="text-xs px-3 py-1.5 rounded-[var(--radius-sm)]">{{ __('common.all') }}</button>
-      <button @click="feeFilter = 'paid'"    :class="feeFilter === 'paid'    ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] font-medium' : 'text-[var(--color-ink-muted)]'" class="text-xs px-3 py-1.5 rounded-[var(--radius-sm)]">{{ __('stu.fee.paid') }}</button>
-      <button @click="feeFilter = 'unpaid'"  :class="feeFilter === 'unpaid'  ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] font-medium' : 'text-[var(--color-ink-muted)]'" class="text-xs px-3 py-1.5 rounded-[var(--radius-sm)]">{{ __('stu.fee.unpaid') }}</button>
-    </div>
+    <button @click="overdueOnly = !overdueOnly"
+            :class="overdueOnly ? 'bg-[var(--color-danger-bg)] border-[var(--color-danger)]/40 text-[var(--color-danger)]' : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-ink-muted)]'"
+            class="text-xs px-3 py-1.5 rounded-[var(--radius-md)] border whitespace-nowrap">
+      {{ __('stu.tuition.filter.overdueOnly') }}
+      @if ($overdueCount > 0)
+        <span class="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-4 px-1 rounded-full
+                     bg-[var(--color-danger)] text-white text-[10px] font-medium tabular-nums">{{ $overdueCount }}</span>
+      @endif
+    </button>
   </div>
+
+  @if ($isPrincipal && $overdueCount > 0)
+    <form method="POST" action="{{ route('students.tuition.reminders') }}" class="mb-4">
+      @csrf
+      @if ($activeClass = request()->attributes->get('activeClass'))
+        <input type="hidden" name="class_id" value="{{ $activeClass->id }}">
+      @endif
+      <x-card class="border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)]">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div class="text-sm text-[var(--color-ink)]">
+            {{ __('stu.tuition.bulk.body', ['count' => $overdueCount]) }}
+          </div>
+          <x-confirm
+            :title="__('stu.tuition.bulk.confirm.title')"
+            :message="__('stu.tuition.bulk.confirm.message', ['count' => $overdueCount])"
+            :confirmText="__('stu.tuition.sendAllReminders')"
+            size="sm"
+            icon="message"
+            variant="accent"
+          >
+            <x-icon name="message" class="w-4 h-4" /> {{ __('stu.tuition.sendAllReminders') }}
+          </x-confirm>
+        </div>
+      </x-card>
+    </form>
+  @endif
 
   @if ($students->isEmpty())
     <x-card padding="lg">
@@ -51,7 +85,7 @@
     <div class="space-y-2">
       @foreach ($students as $i => $s)
         <x-card class="flex items-center gap-4"
-                x-show="(!search || `{{ strtolower($s->name) }} {{ strtolower($s->parent_name) }}`.includes(search.toLowerCase())) && (feeFilter === 'all' || feeFilter === '{{ $s->fee_status }}')">
+                x-show="(!search || `{{ strtolower($s->name) }} {{ strtolower($s->parent_name) }}`.includes(search.toLowerCase())) && (!overdueOnly || {{ $s->tuition_overdue ? 'true' : 'false' }})">
           <x-avatar :name="$s->name" :size="40" :idx="$i" />
           <div class="flex-1 min-w-0">
             <a href="{{ route('students.show', $s->id) }}" class="font-serif text-base text-[var(--color-ink)] hover:underline block truncate">{{ $s->name }}</a>
@@ -61,9 +95,9 @@
           </div>
           <div class="hidden sm:flex items-center gap-2 shrink-0">
             <x-badge>{{ $s->class_->name ?? '' }}</x-badge>
-            <x-badge :variant="match($s->fee_status){'paid'=>'success','partial'=>'warning',default=>'danger'}">
-              {{ __("stu.fee.{$s->fee_status}") }}
-            </x-badge>
+            @if ($s->tuition_overdue)
+              <x-badge variant="danger">{{ __('stu.tuition.overdue') }}</x-badge>
+            @endif
           </div>
 
           {{-- Quick "Message parent" entry — deep-links to the student page,
