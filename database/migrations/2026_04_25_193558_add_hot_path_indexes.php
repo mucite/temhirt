@@ -53,8 +53,14 @@ return new class extends Migration {
 
     public function down(): void
     {
+        // The class_id FK uses this composite as its covering index (leftmost
+        // prefix), so MySQL refuses to drop it while the FK exists. Drop the
+        // FK first; re-add it after, and MySQL auto-creates a single-column
+        // index on class_id to back it.
         Schema::table('attendance', function (Blueprint $t) {
+            $t->dropForeign(['class_id']);
             $t->dropIndex('attendance_class_date_idx');
+            $t->foreign('class_id')->references('id')->on('classes')->cascadeOnDelete();
         });
         Schema::table('students', function (Blueprint $t) {
             $t->dropIndex('students_school_active_idx');
