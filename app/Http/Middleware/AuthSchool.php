@@ -52,8 +52,18 @@ class AuthSchool
         // a school-data SaaS is 30 min idle (banking is tighter, generic
         // SaaS is 60). The absolute lifetime above (`expires_at`) still
         // applies on top — whichever fires first wins.
+        //
+        // Exception: when a Chapa checkout is in flight, the principal is
+        // off-site for the OTP/bank-confirm dance, which routinely runs
+        // past 30 min on Ethiopian mobile networks. BillingController
+        // stamps `chapa_checkout_until` before the redirect; while it's
+        // in the future, we skip the idle kill so they don't return from
+        // a successful payment to a /login page.
         $idleMinutes = (int) config('auth.idle_minutes', 30);
-        $stale = $session->last_activity_at !== null
+        $inChapaGrace = $session->chapa_checkout_until !== null
+            && $session->chapa_checkout_until->isFuture();
+        $stale = ! $inChapaGrace
+            && $session->last_activity_at !== null
             && $session->last_activity_at->lt(now()->subMinutes($idleMinutes));
         if ($stale) {
             SessionRow::where('id', $sessionId)->delete();

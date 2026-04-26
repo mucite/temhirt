@@ -29,11 +29,22 @@ Artisan::command('inspire', function () {
 // Expired sessions — past `expires_at` (absolute) OR idle past the
 // configured idle window. AuthSchool deletes on hit; this catches the
 // rows that never get hit again (user closed the tab and walked away).
+//
+// Sessions in active Chapa-checkout grace are spared even if their
+// last_activity_at is past idle — otherwise this cron would race with a
+// principal still finishing payment off-site and they'd return to /login.
 Schedule::call(function () {
     $idle = (int) config('auth.idle_minutes', 30);
-    SessionRow::where('expires_at', '<', now())
-        ->orWhere('last_activity_at', '<', now()->subMinutes($idle))
-        ->delete();
+    SessionRow::where(function ($q) use ($idle) {
+        $q->where('expires_at', '<', now())
+          ->orWhere(function ($q2) use ($idle) {
+              $q2->where('last_activity_at', '<', now()->subMinutes($idle))
+                 ->where(function ($q3) {
+                     $q3->whereNull('chapa_checkout_until')
+                        ->orWhere('chapa_checkout_until', '<=', now());
+                 });
+          });
+    })->delete();
 })->daily()->name('prune-expired-sessions')->onOneServer();
 
 // Expired invites that were never accepted or cancelled — keep recently
@@ -173,6 +184,33 @@ if (! function_exists('sendBillingReminder')) {
         );
     }
 }
+
+// Pending Chapa checkouts whose hosted link has expired. Chapa keeps the
+// hosted /checkout/<id> page alive for roughly an hour; after that the URL
+// 404s and the row can never be paid. Mark it cancelled so the billing
+// history shows the right outcome and so startCheckout doesn't hand a
+// teacher a dead URL on resume. Runs hourly to match the TTL.
+Schedule::call(function () {
+    TenantContext::runWithout(function () {
+        $n = app(\App\Services\ChapaService::class)->cancelStalePendings();
+        if ($n > 0) {
+            \Illuminate\Support\Facades\Log::info('[CHAPA] cancelled stale pendings', ['count' => $n]);
+        }
+    });
+})->hourly()->name('cancel-stale-checkouts')->onOneServer();
+
+// ── TEMPORARY heartbeat — REMOVE after verifying Plesk cron ──────────
+// Writes the current ISO timestamp to storage/logs/heartbeat.txt every
+// minute. Open that file in Plesk File Manager; if its timestamp is
+// within the last minute, the host's `* * * * * php artisan schedule:run`
+// is firing. Once confirmed, delete this block — there's no point burning
+// a write per minute forever.
+Schedule::call(function () {
+    @file_put_contents(
+        storage_path('logs/heartbeat.txt'),
+        now()->toIso8601String()."\n",
+    );
+})->everyMinute()->name('heartbeat')->onOneServer();
 
 // Failed jobs older than 30 days — Laravel's built-in command.
 Schedule::command('queue:prune-failed --hours=720')
