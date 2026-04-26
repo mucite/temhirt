@@ -16,6 +16,10 @@ return new class extends Migration {
 
     public function down(): void
     {
+        // Demote existing super_admin rows before narrowing the enum.
+        // Without this, MySQL strict mode aborts the ALTER on truncation
+        // and the rollback wedges mid-way.
+        DB::table('users')->where('role', 'super_admin')->update(['role' => 'admin']);
         DB::statement("ALTER TABLE users
             MODIFY role ENUM('teacher', 'principal', 'admin') NOT NULL DEFAULT 'teacher'");
     }
