@@ -199,19 +199,6 @@ Schedule::call(function () {
     });
 })->hourly()->name('cancel-stale-checkouts')->onOneServer();
 
-// ── TEMPORARY heartbeat — REMOVE after verifying Plesk cron ──────────
-// Writes the current ISO timestamp to storage/logs/heartbeat.txt every
-// minute. Open that file in Plesk File Manager; if its timestamp is
-// within the last minute, the host's `* * * * * php artisan schedule:run`
-// is firing. Once confirmed, delete this block — there's no point burning
-// a write per minute forever.
-Schedule::call(function () {
-    @file_put_contents(
-        storage_path('logs/heartbeat.txt'),
-        now()->toIso8601String()."\n",
-    );
-})->everyMinute()->name('heartbeat')->onOneServer();
-
 // Drain the queue every minute. We can't run a daemon `queue:work` on
 // the Plesk shared host (no shell, no supervisor), so we lean on the
 // same `schedule:run` cron that's already firing every minute. The job
