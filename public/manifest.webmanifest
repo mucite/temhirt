@@ -1,0 +1,26 @@
+{
+  "name": "Temhirt — School-Parent SMS",
+  "short_name": "Temhirt",
+  "description": "Attendance, grades, and parent SMS for Ethiopian schools.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F9FC",
+  "theme_color": "#1F3F73",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "maskable"
+    }
+  ]
+}

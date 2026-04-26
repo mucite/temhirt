@@ -13,6 +13,12 @@
   <title>{{ $title ?? __('common.appName') }} · Temhirt</title>
 
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Temhirt">
+  <meta name="mobile-web-app-capable" content="yes">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
@@ -27,6 +33,15 @@
   </script>
 
   @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+  {{-- Register the PWA service worker. Caching is offline-only — see public/sw.js. --}}
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw.js').catch(function () { /* ignore */ });
+      });
+    }
+  </script>
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
   <div

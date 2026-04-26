@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offline · Temhirt</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: light dark; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+      background: #F7F9FC;
+      color: #0B1220;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0B1220; color: #E5EAF1; }
+    }
+    .card {
+      max-width: 380px;
+      text-align: center;
+    }
+    .logo {
+      width: 64px; height: 64px; border-radius: 14px;
+      background: #1F3F73; color: #D4A24A;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 42px; font-weight: 600;
+      margin-bottom: 20px;
+    }
+    h1 { font-size: 20px; margin: 0 0 8px; font-weight: 600; }
+    p  { font-size: 14px; opacity: .75; margin: 0 0 20px; line-height: 1.5; }
+    button {
+      font: inherit; font-size: 14px; font-weight: 500;
+      background: #1F3F73; color: white; border: 0;
+      padding: 10px 20px; border-radius: 8px; cursor: pointer;
+    }
+    button:hover { background: #16315c; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">ት</div>
+    <h1>You're offline</h1>
+    <p>Temhirt needs the internet to load fresh attendance and student data. Check your connection and try again.</p>
+    <button onclick="location.reload()">Retry</button>
+  </div>
+</body>
+</html>
