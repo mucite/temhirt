@@ -42,12 +42,23 @@ class SecurityHeaders
 
         // Content Security Policy — conservative same-origin baseline
         // plus the specific external origins the app actually loads
-        // (Google Fonts, Chapa checkout). `'unsafe-inline'` is needed
-        // because Alpine + a few inline <style> blocks in legal pages
-        // depend on it; nonce-based CSP is a future refactor.
+        // (Google Fonts, Chapa checkout).
+        //
+        // 'unsafe-inline' is required because we have inline <script>
+        // setup (theme bootstrap) and inline <style> blocks in legal
+        // pages.
+        //
+        // 'unsafe-eval' is required because Alpine.js evaluates every
+        // x-data / x-show / @click expression via `new Function()`,
+        // which CSP classifies as eval. Without it Alpine throws on
+        // every page and dropdowns silently break.
+        //
+        // Both can be removed by moving to a nonce-based CSP + Alpine's
+        // CSP build (@alpinejs/csp), which is a bigger refactor —
+        // every x-data block has to be hoisted into Alpine.data().
         $csp = implode('; ', [
             "default-src 'self'",
-            "script-src 'self' 'unsafe-inline'",
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
             "font-src 'self' https://fonts.gstatic.com data:",
             "img-src 'self' data: https:",
