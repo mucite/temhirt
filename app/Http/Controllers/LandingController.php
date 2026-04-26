@@ -91,11 +91,23 @@ class LandingController extends Controller
         ];
 
         // (loc, alternates_map, priority, changefreq)
+        //
+        // Excluded by design:
+        //   - /login, /forgot-password, /reset-password — auth-flow only,
+        //     no rankable content; including them dilutes the sitemap's
+        //     signal of which pages actually matter.
+        //   - /verify-phone, /two-factor, /join/* — authed or token-gated.
+        //
+        // Legal pages stay in. They won't rank, but Google treats sites
+        // with discoverable legal pages as more trustworthy and the SEO
+        // Toolkit flags them as orphaned otherwise.
         $urls = [
-            ["{$base}/",       $bilingualAlternates, '1.0', 'weekly'],
-            ["{$base}/en",     $bilingualAlternates, '1.0', 'weekly'],
-            ["{$base}/login",  null,                 '0.5', 'monthly'],
-            ["{$base}/signup", null,                 '0.9', 'monthly'],
+            ["{$base}/",        $bilingualAlternates, '1.0', 'weekly'],
+            ["{$base}/en",      $bilingualAlternates, '1.0', 'weekly'],
+            ["{$base}/signup",  null,                 '0.7', 'monthly'],
+            ["{$base}/terms",   null,                 '0.3', 'yearly'],
+            ["{$base}/privacy", null,                 '0.3', 'yearly'],
+            ["{$base}/dpa",     null,                 '0.3', 'yearly'],
         ];
 
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>'."\n";
