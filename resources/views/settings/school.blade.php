@@ -73,142 +73,17 @@
        everywhere principals enter dates. The controller converts to
        Gregorian via Andegna before storing. --}}
   <form method="POST" action="{{ route('settings.school.holidays.add') }}"
-        class="space-y-3 mb-4"
-        x-data="{
-          todayY: {{ $ecY }}, todayM: {{ $ecM }}, todayD: {{ $ecD }},
-          ecYear: {{ $ecY }},
-          ecMonth: {{ $ecM }},
-          ecDay: {{ $ecD }},
-          months: {{ Js::from($ecMonths) }},
-          years: {{ Js::from(array_values($ecYears)) }},
-          open: null,
-          // Future-only floors. We can't add a holiday for a date that's
-          // already passed — there's no school day to spare. Year is
-          // always current or future (the years[] array already starts at
-          // today's year). Month floor is today's month when we're still
-          // on the current year, otherwise 1. Day floor follows the same
-          // logic for the current month.
-          get minMonth() { return this.ecYear === this.todayY ? this.todayM : 1; },
-          get minDay() {
-            return (this.ecYear === this.todayY && this.ecMonth === this.todayM)
-              ? this.todayD : 1;
-          },
-          get monthOptions() { return Object.entries(this.months).filter(([n]) => +n >= this.minMonth); },
-          // Pagumē (13) has 5 days normal, 6 in EC-leap years (the year
-          // before a Gregorian leap). All other EC months are 30 days.
-          get daysInMonth() {
-            if (this.ecMonth !== 13) return 30;
-            return ((this.ecYear + 1) % 4 === 0) ? 6 : 5;
-          },
-          get dayOptions() {
-            const start = this.minDay;
-            const end = this.daysInMonth;
-            const out = [];
-            for (let i = start; i <= end; i++) out.push(i);
-            return out;
-          },
-          monthName(n) { return this.months[n] || ''; },
-        }"
-        x-effect="
-          if (ecMonth < minMonth) ecMonth = minMonth;
-          if (ecDay < minDay) ecDay = minDay;
-          if (ecDay > daysInMonth) ecDay = daysInMonth;
-        "
-        @click.outside="open = null">
+        class="space-y-3 mb-4">
     @csrf
 
-    <div class="grid grid-cols-3 gap-2">
-      {{-- Year --}}
-      <div class="relative">
-        <input type="hidden" name="ec_year" :value="ecYear">
-        <button type="button" @click="open = open === 'year' ? null : 'year'"
-                class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                       rounded-[var(--radius-md)] px-3 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
-                       focus:border-[var(--color-accent)] focus:outline-none transition-colors">
-          <span class="text-[var(--color-ink)] tabular-nums" x-text="ecYear"></span>
-          <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="open === 'year' && 'rotate-180'"
-               fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
-          </svg>
-        </button>
-        <div x-show="open === 'year'" x-transition.scale.origin.top
-             class="absolute z-30 left-0 right-0 mt-1 bg-[var(--color-surface)] border border-[var(--color-border)]
-                    rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1 max-h-[260px] overflow-y-auto"
-             style="display: none">
-          <template x-for="y in years" :key="y">
-            <button type="button" @click="ecYear = y; open = null"
-                    :class="ecYear === y ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)] text-[var(--color-ink)]'"
-                    class="w-full text-left px-3 py-2 text-sm rounded-[var(--radius-sm)] flex items-center justify-between tabular-nums">
-              <span x-text="y"></span>
-              <template x-if="ecYear === y">
-                <x-icon name="check" class="w-4 h-4 text-[var(--color-accent)] shrink-0" />
-              </template>
-            </button>
-          </template>
-        </div>
-      </div>
-
-      {{-- Month --}}
-      <div class="relative">
-        <input type="hidden" name="ec_month" :value="ecMonth">
-        <button type="button" @click="open = open === 'month' ? null : 'month'"
-                class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                       rounded-[var(--radius-md)] px-3 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
-                       focus:border-[var(--color-accent)] focus:outline-none transition-colors">
-          <span class="text-[var(--color-ink)] truncate" x-text="monthName(ecMonth)"></span>
-          <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="open === 'month' && 'rotate-180'"
-               fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
-          </svg>
-        </button>
-        <div x-show="open === 'month'" x-transition.scale.origin.top
-             class="absolute z-30 left-0 right-0 mt-1 bg-[var(--color-surface)] border border-[var(--color-border)]
-                    rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1 max-h-[280px] overflow-y-auto"
-             style="display: none">
-          <template x-for="entry in monthOptions" :key="entry[0]">
-            <button type="button" @click="ecMonth = +entry[0]; open = null"
-                    :class="ecMonth === +entry[0] ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)] text-[var(--color-ink)]'"
-                    class="w-full text-left px-3 py-2 text-sm rounded-[var(--radius-sm)] flex items-center justify-between gap-2">
-              <span class="truncate" x-text="entry[1]"></span>
-              <template x-if="ecMonth === +entry[0]">
-                <x-icon name="check" class="w-4 h-4 text-[var(--color-accent)] shrink-0" />
-              </template>
-            </button>
-          </template>
-        </div>
-      </div>
-
-      {{-- Day --}}
-      <div class="relative">
-        <input type="hidden" name="ec_day" :value="ecDay">
-        <button type="button" @click="open = open === 'day' ? null : 'day'"
-                class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                       rounded-[var(--radius-md)] px-3 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
-                       focus:border-[var(--color-accent)] focus:outline-none transition-colors">
-          <span class="text-[var(--color-ink)] tabular-nums" x-text="ecDay"></span>
-          <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="open === 'day' && 'rotate-180'"
-               fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
-          </svg>
-        </button>
-        <div x-show="open === 'day'" x-transition.scale.origin.top
-             class="absolute z-30 left-0 right-0 mt-1 bg-[var(--color-surface)] border border-[var(--color-border)]
-                    rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1 max-h-[260px] overflow-y-auto"
-             style="display: none">
-          <template x-for="d in dayOptions" :key="d">
-            <button type="button" @click="ecDay = d; open = null"
-                    :class="ecDay === d ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)] text-[var(--color-ink)]'"
-                    class="w-full text-left px-3 py-2 text-sm rounded-[var(--radius-sm)] flex items-center justify-between tabular-nums">
-              <span x-text="d"></span>
-              <template x-if="ecDay === d">
-                <x-icon name="check" class="w-4 h-4 text-[var(--color-accent)] shrink-0" />
-              </template>
-            </button>
-          </template>
-        </div>
-      </div>
-    </div>
-
+    <x-ec-date-picker
+      name="ec"
+      :initial-y="$ecY"
+      :initial-m="$ecM"
+      :initial-d="$ecD"
+      :ec-months="$ecMonths"
+      :ec-years="$ecYears"
+    />
     {{-- Server-side backstop: even if a crafted POST sneaks a past date
          past the dropdowns, the controller refuses dates older than today. --}}
 

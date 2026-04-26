@@ -105,6 +105,10 @@
     </main>
   </div>
 
+  {{-- PWA install prompt — Android native banner, iOS hint sheet.
+       Self-hides if already installed or dismissed within 14 days. --}}
+  <x-install-prompt />
+
   {{-- Toast region (server-set flash messages) --}}
   @if (session('toast'))
     <div

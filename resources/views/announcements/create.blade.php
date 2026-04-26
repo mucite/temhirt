@@ -63,25 +63,9 @@
         title: @js($initTitle),
         body: @js($initBody),
         classId: '{{ $initClass }}',
-        // Daytime-only event time picker. School activities happen between
-        // sunrise (~6am) and sunset (~6pm) — so the hour list is restricted
-        // to 6–18 (24h). Stored internally as 24h; submitted as H:i.
-        hour24: {{ $initHour24 }}, minute: {{ $initMinute }},
-        get timeAt() {
-          return String(this.hour24).padStart(2, '0') + ':' + String(this.minute).padStart(2, '0');
-        },
-        get hour12() { const h = this.hour24 % 12; return h === 0 ? 12 : h; },
-        get period()  { return this.hour24 < 12 ? 'AM' : 'PM'; },
-        // Ethiopian time labels (12-hour day starting at sunrise).
-        // Mapping: 6am=12 ሌሊት, 7-11am=1-5 ጠዋት, 12pm=6 ቀን,
-        //          1-5pm=7-11 ቀን, 6pm=12 ምሽት.
-        ethTime(h) {
-          if (h === 6)  return '12 ሌሊት';
-          if (h <= 11)  return (h - 6) + ' ጠዋት';
-          if (h === 12) return '6 ቀን';
-          if (h <= 17)  return (h - 6) + ' ቀን';
-          return '12 ምሽት';
-        },
+        // The shared <x-ec-date-picker> owns date/time state internally.
+        // We just expose two booleans here so it can be conditionally
+        // shown and the time picker can flip on for events specifically.
         get needsDate() { return this.type === 'event' || this.type === 'exam' || this.type === 'holiday'; },
         get needsTime() { return this.type === 'event'; },
       }">
@@ -117,213 +101,25 @@
       <x-input name="title" :label="__('ann.compose.fieldTitle')" x-model="title" required />
       <x-textarea name="body" :label="__('ann.compose.fieldBody')" x-model="body" :maxlength="500" required />
 
-      {{-- EC date picker: 3 selects (year / month / day) in the Ethiopian
-           calendar. Server converts to Gregorian via Andegna before storage.
-           Time stays a native input — there's no calendar quirk on hours. --}}
-      <div x-show="needsDate"
-           x-data="{
-             ecYear: {{ $initEcY }},
-             ecMonth: {{ $initEcM }},
-             ecDay: {{ $initEcD }},
-             months: {{ Js::from($ecMonths) }},
-             years: {{ Js::from(array_values($ecYears)) }},
-             open: null,           // 'year' | 'month' | 'day' | null
-             // Pagumē (month 13) has only 5 days in normal years and 6 in
-             // EC leap years (the year before a Gregorian leap). Other
-             // months are always 30 days.
-             get daysInMonth() {
-               if (this.ecMonth !== 13) return 30;
-               return ((this.ecYear + 1) % 4 === 0) ? 6 : 5;
-             },
-             get dayOptions() { return Array.from({ length: this.daysInMonth }, (_, i) => i + 1); },
-             monthName(n) { return this.months[n] || ''; },
-           }"
-           x-effect="if (ecDay > daysInMonth) ecDay = daysInMonth"
-           @click.outside="open = null"
-           class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-
-        {{-- ── Year picker ────────────────────────────── --}}
-        <div class="relative">
-          <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('ec.year') }}</label>
-          <input type="hidden" name="ec_year" :value="ecYear" :required="needsDate">
-          <button type="button" @click="open = open === 'year' ? null : 'year'"
-                  class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                         rounded-[var(--radius-md)] px-3 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
-                         focus:border-[var(--color-accent)] focus:outline-none transition-colors">
-            <span class="text-[var(--color-ink)] tabular-nums" x-text="ecYear"></span>
-            <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="open === 'year' && 'rotate-180'"
-                 fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
-            </svg>
-          </button>
-          <div x-show="open === 'year'" x-transition.scale.origin.top
-               class="absolute z-30 left-0 right-0 mt-1 bg-[var(--color-surface)] border border-[var(--color-border)]
-                      rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1 max-h-[260px] overflow-y-auto"
-               style="display: none">
-            <template x-for="y in years" :key="y">
-              <button type="button" @click="ecYear = y; open = null"
-                      :class="ecYear === y ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)] text-[var(--color-ink)]'"
-                      class="w-full text-left px-3 py-2 text-sm rounded-[var(--radius-sm)] flex items-center justify-between tabular-nums">
-                <span x-text="y"></span>
-                <template x-if="ecYear === y">
-                  <x-icon name="check" class="w-4 h-4 text-[var(--color-accent)] shrink-0" />
-                </template>
-              </button>
-            </template>
-          </div>
-        </div>
-
-        {{-- ── Month picker ───────────────────────────── --}}
-        <div class="relative">
-          <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('ec.month') }}</label>
-          <input type="hidden" name="ec_month" :value="ecMonth" :required="needsDate">
-          <button type="button" @click="open = open === 'month' ? null : 'month'"
-                  class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                         rounded-[var(--radius-md)] px-3 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
-                         focus:border-[var(--color-accent)] focus:outline-none transition-colors">
-            <span class="text-[var(--color-ink)] truncate" x-text="monthName(ecMonth)"></span>
-            <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="open === 'month' && 'rotate-180'"
-                 fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
-            </svg>
-          </button>
-          <div x-show="open === 'month'" x-transition.scale.origin.top
-               class="absolute z-30 left-0 right-0 mt-1 bg-[var(--color-surface)] border border-[var(--color-border)]
-                      rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1 max-h-[280px] overflow-y-auto"
-               style="display: none">
-            @foreach ($ecMonths as $n => $name)
-              <button type="button" @click="ecMonth = {{ $n }}; open = null"
-                      :class="ecMonth === {{ $n }} ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)] text-[var(--color-ink)]'"
-                      class="w-full text-left px-3 py-2 text-sm rounded-[var(--radius-sm)] flex items-center justify-between gap-2">
-                <span class="truncate">{{ $name }}</span>
-                <template x-if="ecMonth === {{ $n }}">
-                  <x-icon name="check" class="w-4 h-4 text-[var(--color-accent)] shrink-0" />
-                </template>
-              </button>
-            @endforeach
-          </div>
-        </div>
-
-        {{-- ── Day picker ─────────────────────────────── --}}
-        <div class="relative">
-          <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('ec.day') }}</label>
-          <input type="hidden" name="ec_day" :value="ecDay" :required="needsDate">
-          <button type="button" @click="open = open === 'day' ? null : 'day'"
-                  class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                         rounded-[var(--radius-md)] px-3 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
-                         focus:border-[var(--color-accent)] focus:outline-none transition-colors">
-            <span class="text-[var(--color-ink)] tabular-nums" x-text="ecDay"></span>
-            <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="open === 'day' && 'rotate-180'"
-                 fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
-            </svg>
-          </button>
-          <div x-show="open === 'day'" x-transition.scale.origin.top
-               class="absolute z-30 left-0 right-0 mt-1 bg-[var(--color-surface)] border border-[var(--color-border)]
-                      rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1 max-h-[260px] overflow-y-auto"
-               style="display: none">
-            <template x-for="d in dayOptions" :key="d">
-              <button type="button" @click="ecDay = d; open = null"
-                      :class="ecDay === d ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)] text-[var(--color-ink)]'"
-                      class="w-full text-left px-3 py-2 text-sm rounded-[var(--radius-sm)] flex items-center justify-between tabular-nums">
-                <span x-text="d"></span>
-                <template x-if="ecDay === d">
-                  <x-icon name="check" class="w-4 h-4 text-[var(--color-accent)] shrink-0" />
-                </template>
-              </button>
-            </template>
-          </div>
-        </div>
-
-        {{-- ── Live preview + time picker ─────────────── --}}
-        <div class="sm:col-span-3 flex items-center gap-3 flex-wrap">
-          <div class="text-xs text-[var(--color-ink-muted)] flex-1 min-w-0">
-            <span class="uppercase tracking-wider text-[10px] text-[var(--color-ink-subtle)] mr-1.5">{{ __('ec.preview') }}</span>
-            <span class="font-serif text-sm text-[var(--color-ink)]" x-text="`${monthName(ecMonth)} ${ecDay}, ${ecYear}`"></span>
-          </div>
-          {{-- Daytime-only time picker. School activities happen between
-               sunrise (~6am) and sunset (~6pm), so the hour list is fixed
-               to 6–18 (Gregorian) with the Ethiopian-clock equivalent
-               shown next to each — 6am = "12 ሌሊት", 7am = "1 ጠዋት", etc.
-               Hidden `time` field still carries 24h H:i for the controller. --}}
-          <div x-show="needsTime"
-               x-data="{ tOpen: null }"
-               @click.outside="tOpen = null"
-               class="flex items-end gap-2 shrink-0">
-            <input type="hidden" name="time" :value="timeAt" :required="needsTime">
-
-            {{-- Hour (6am–6pm, with Ethiopian-clock label) --}}
-            <div class="relative">
-              <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('ec.time.hour') }}</label>
-              <button type="button" @click="tOpen = tOpen === 'h' ? null : 'h'"
-                      class="min-w-[7rem] flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                             rounded-[var(--radius-md)] px-2.5 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
-                             focus:border-[var(--color-accent)] focus:outline-none transition-colors">
-                <span class="text-[var(--color-ink)] tabular-nums">
-                  <span x-text="String(hour12).padStart(2,'0')"></span>:<span x-text="String(minute).padStart(2,'0')"></span>
-                  <span class="text-[10px] text-[var(--color-ink-subtle)] ml-0.5" x-text="period"></span>
-                </span>
-                <svg class="w-3.5 h-3.5 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="tOpen === 'h' && 'rotate-180'"
-                     fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
-                </svg>
-              </button>
-              <div x-show="tOpen === 'h'" x-transition.scale.origin.top
-                   class="absolute z-30 left-0 right-0 mt-1 bg-[var(--color-surface)] border border-[var(--color-border)]
-                          rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1 max-h-[260px] overflow-y-auto min-w-[12rem]"
-                   style="display: none">
-                <template x-for="h in [6,7,8,9,10,11,12,13,14,15,16,17,18]" :key="h">
-                  <button type="button" @click="hour24 = h; tOpen = null"
-                          :class="hour24 === h ? 'bg-[var(--color-accent-soft)]' : 'hover:bg-[var(--color-elevated)]'"
-                          class="w-full flex items-center justify-between gap-3 py-1.5 px-2.5 rounded-[var(--radius-sm)] text-sm">
-                    <span class="tabular-nums"
-                          :class="hour24 === h ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-ink)]'">
-                      <span x-text="String(h % 12 === 0 ? 12 : h % 12).padStart(2,'0')"></span>:00
-                      <span class="text-[10px] text-[var(--color-ink-subtle)] ml-0.5" x-text="h < 12 ? 'AM' : 'PM'"></span>
-                    </span>
-                    <span class="text-[11px] text-[var(--color-ink-subtle)]" x-text="ethTime(h)"></span>
-                  </button>
-                </template>
-              </div>
-            </div>
-
-            {{-- Minute --}}
-            <div class="relative">
-              <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('ec.time.minute') }}</label>
-              <button type="button" @click="tOpen = tOpen === 'm' ? null : 'm'"
-                      class="w-16 flex items-center justify-between gap-1 bg-[var(--color-surface)] border border-[var(--color-border)]
-                             rounded-[var(--radius-md)] px-2 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
-                             focus:border-[var(--color-accent)] focus:outline-none transition-colors">
-                <span class="tabular-nums text-[var(--color-ink)]" x-text="String(minute).padStart(2,'0')"></span>
-                <svg class="w-3.5 h-3.5 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="tOpen === 'm' && 'rotate-180'"
-                     fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
-                </svg>
-              </button>
-              <div x-show="tOpen === 'm'" x-transition.scale.origin.top
-                   class="absolute z-30 left-0 right-0 mt-1 bg-[var(--color-surface)] border border-[var(--color-border)]
-                          rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1"
-                   style="display: none">
-                <template x-for="m in [0, 15, 30, 45]" :key="m">
-                  <button type="button" @click="minute = m; tOpen = null"
-                          :class="minute === m ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)] text-[var(--color-ink)]'"
-                          class="w-full text-left px-3 py-1.5 text-sm rounded-[var(--radius-sm)] tabular-nums">
-                    <span x-text="String(m).padStart(2,'0')"></span>
-                  </button>
-                </template>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {{-- Ethiopian-time hint under the time picker --}}
-        <div x-show="needsTime" class="sm:col-span-3 text-[11px] text-[var(--color-ink-subtle)] mt-1">
-          <span x-text="ethTime(hour24) + ' (' + String(hour12).padStart(2,'0') + ':' + String(minute).padStart(2,'0') + ' ' + period + ')'"></span>
-        </div>
-
-        <div class="sm:col-span-3 text-[11px] text-[var(--color-ink-subtle)]">
-          {{ __('ann.compose.dateHint') }}
-        </div>
+      {{-- EC date + time picker — shared <x-ec-date-picker> component.
+           Future-only mode hides past months/days. The component handles
+           year/month/day plus optional hour/minute (when type='event').
+           Server converts to Gregorian via Andegna before storage. --}}
+      <x-ec-date-picker
+        show="needsDate"
+        show-time="needsTime"
+        with-time
+        name="ec"
+        :initial-y="$initEcY"
+        :initial-m="$initEcM"
+        :initial-d="$initEcD"
+        :initial-hour="$initHour24"
+        :initial-minute="$initMinute"
+        :ec-months="$ecMonths"
+        :ec-years="$ecYears"
+      />
+      <div x-show="needsDate" class="text-[11px] text-[var(--color-ink-subtle)]">
+        {{ __('ann.compose.dateHint') }}
       </div>
     </div>
   </x-card>
