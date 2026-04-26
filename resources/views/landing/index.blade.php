@@ -47,6 +47,7 @@
   @if ($verification)
     <meta name="google-site-verification" content="{{ $verification }}">
   @endif
+  <meta name="msvalidate.01" content="07AD2CD7977B3312B939F4E5D8B80090">
 
   {{-- Open Graph + Twitter ─────────────────────────────── --}}
   <meta property="og:type" content="website">
