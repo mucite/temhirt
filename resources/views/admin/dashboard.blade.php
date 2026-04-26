@@ -152,6 +152,125 @@
   </x-card>
 </section>
 
+{{-- Profit curve: last 6 months. Inline SVG line chart, no JS deps.
+     Three lines: revenue (green), total cost (red), net (blue). The
+     zero line is dashed — when the blue line crosses above it, you
+     started being profitable that month. --}}
+<section class="mb-6">
+  @php
+    // Build SVG geometry. Width is a viewBox unit (the chart fluidly
+    // scales). Compute scale from the max of revenue/cost over the
+    // whole window, so all three series use the same y-axis.
+    $W = 600; $H = 200; $padX = 40; $padY = 24;
+    $innerW = $W - 2 * $padX; $innerH = $H - 2 * $padY;
+
+    $maxVal = max(1, ...array_merge(
+        array_column($curve, 'revenue'),
+        array_column($curve, 'totalCost'),
+        array_column($curve, 'net'),
+        [0]
+    ));
+    $minVal = min(0, ...array_column($curve, 'net'));
+    $range  = max(1, $maxVal - $minVal);
+    $count  = max(1, count($curve) - 1);
+
+    $xAt = fn ($i) => $padX + ($i * $innerW / $count);
+    $yAt = fn ($v) => $padY + $innerH - (($v - $minVal) / $range) * $innerH;
+    $zeroY = $yAt(0);
+
+    $linePath = function (array $values) use ($curve, $xAt, $yAt) {
+        $pts = [];
+        foreach ($values as $i => $v) $pts[] = $xAt($i) . ',' . $yAt($v);
+        return 'M ' . implode(' L ', $pts);
+    };
+  @endphp
+
+  <x-card padding="lg">
+    <div class="flex items-start justify-between gap-3 mb-4 flex-wrap">
+      <div>
+        <h2 class="font-serif text-lg text-[var(--color-ink)]">{{ __('admin.dashboard.curve.title') }}</h2>
+        <p class="text-sm text-[var(--color-ink-muted)] mt-1">
+          {{ __('admin.dashboard.curve.subtitle', ['count' => $breakEvenSchools]) }}
+        </p>
+      </div>
+      <div class="flex gap-4 text-xs flex-wrap">
+        <div class="flex items-center gap-1.5">
+          <span class="w-3 h-0.5 bg-[var(--color-success)]"></span>
+          <span class="text-[var(--color-ink-muted)]">{{ __('admin.dashboard.curve.revenue') }}</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-3 h-0.5 bg-[var(--color-danger)]"></span>
+          <span class="text-[var(--color-ink-muted)]">{{ __('admin.dashboard.curve.cost') }}</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-3 h-0.5 bg-[var(--color-accent)]"></span>
+          <span class="text-[var(--color-ink-muted)]">{{ __('admin.dashboard.curve.net') }}</span>
+        </div>
+      </div>
+    </div>
+
+    <svg viewBox="0 0 {{ $W }} {{ $H }}" class="w-full h-auto" preserveAspectRatio="none">
+      {{-- Zero line (break-even) --}}
+      <line x1="{{ $padX }}" y1="{{ $zeroY }}" x2="{{ $W - $padX }}" y2="{{ $zeroY }}"
+            stroke="var(--color-border)" stroke-width="1" stroke-dasharray="4 4" />
+
+      {{-- Total cost (red, behind) --}}
+      <path d="{{ $linePath(array_column($curve, 'totalCost')) }}"
+            fill="none" stroke="var(--color-danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+
+      {{-- Revenue (green) --}}
+      <path d="{{ $linePath(array_column($curve, 'revenue')) }}"
+            fill="none" stroke="var(--color-success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+
+      {{-- Net (accent, on top — what the founder watches) --}}
+      <path d="{{ $linePath(array_column($curve, 'net')) }}"
+            fill="none" stroke="var(--color-accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+
+      {{-- Month labels along the bottom --}}
+      @foreach ($curve as $i => $row)
+        <text x="{{ $xAt($i) }}" y="{{ $H - 4 }}" font-size="10" fill="var(--color-ink-subtle)"
+              text-anchor="middle" font-family="ui-monospace, monospace">{{ $row['label'] }}</text>
+        @if ($row['net'] !== 0.0)
+          <circle cx="{{ $xAt($i) }}" cy="{{ $yAt($row['net']) }}" r="3"
+                  fill="var(--color-accent)" />
+        @endif
+      @endforeach
+    </svg>
+
+    {{-- Break-even tile --}}
+    <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mt-5 pt-5 border-t border-[var(--color-border)]">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.curve.breakEven') }}</div>
+        <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">
+          {{ $breakEvenSchools }} <span class="text-base text-[var(--color-ink-muted)]">{{ __('admin.dashboard.curve.schools') }}</span>
+        </div>
+        <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5">
+          {{ __('admin.dashboard.curve.breakEvenHint', [
+            'have'   => $paidActive,
+            'need'   => max(0, $breakEvenSchools - $paidActive),
+          ]) }}
+        </div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.curve.fixedCost') }}</div>
+        <div class="font-serif text-2xl tabular-nums text-[var(--color-danger)] leading-none">
+          {{ $etb($planFeeWithVat + $hostingFee) }} <span class="text-sm text-[var(--color-ink-muted)]">ETB</span>
+        </div>
+        <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5">
+          {{ __('admin.dashboard.curve.fixedHint', ['plan' => $etb($planFeeWithVat), 'host' => $etb($hostingFee)]) }}
+        </div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.curve.contribution') }}</div>
+        <div class="font-serif text-2xl tabular-nums text-[var(--color-success)] leading-none">
+          {{ $etb($contributionPerSchool) }} <span class="text-sm text-[var(--color-ink-muted)]">ETB</span>
+        </div>
+        <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5">{{ __('admin.dashboard.curve.contributionHint') }}</div>
+      </div>
+    </div>
+  </x-card>
+</section>
+
 {{-- Recent activity — two columns --}}
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
   <section>

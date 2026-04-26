@@ -83,9 +83,53 @@ class DashboardController extends Controller
         $paidCogsMonth    = round($smsThisMonthPaid * $smsUnit * $vat, 2);
 
         // Net margin (rough) for the month: revenue − AfroMessage SMS −
-        // AfroMessage plan fee. Excludes hosting, Chapa fees, your time.
+        // AfroMessage plan fee − hosting. Excludes Chapa fees and your time.
         $planFeeWithVat = round((float) config('services.sms.plan_fee_etb', 1999) * $vat, 2);
-        $netMarginMonth = round($revenueMonthNet - $afroSpendMonth - $planFeeWithVat, 2);
+        $hostingFee     = round((float) config('services.platform.hosting_fee_etb', 1500), 2);
+        $netMarginMonth = round($revenueMonthNet - $afroSpendMonth - $planFeeWithVat - $hostingFee, 2);
+
+        // ── Profitability curve: last 6 months ─────────────
+        // Per-month: revenue, SMS cost, fixed costs (plan + hosting), net.
+        // Six months is the right window — enough to see a trend, short
+        // enough to fit on screen as a small SVG chart.
+        $curve = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $monthStart = $now->copy()->subMonths($i)->startOfMonth();
+            $monthEnd   = $monthStart->copy()->endOfMonth();
+
+            $revGross = (float) Subscription::where('status', 'paid')
+                ->whereBetween('paid_at', [$monthStart, $monthEnd])
+                ->sum('amount');
+            $rev = round($revGross / $vat, 2);
+
+            $smsCount = (int) SmsMessage::whereBetween('created_at', [$monthStart, $monthEnd])
+                ->whereIn('status', ['sent', 'delivered'])
+                ->count();
+            $smsCost  = round($smsCount * $smsUnit * $vat, 2);
+
+            $fixed = $planFeeWithVat + $hostingFee;
+            $net   = round($rev - $smsCost - $fixed, 2);
+
+            $curve[] = [
+                'label'     => $monthStart->format('M'),
+                'date'      => $monthStart->format('Y-m'),
+                'revenue'   => $rev,
+                'smsCost'   => $smsCost,
+                'fixed'     => $fixed,
+                'totalCost' => round($smsCost + $fixed, 2),
+                'net'       => $net,
+            ];
+        }
+
+        // Schools-to-break-even: how many paying schools cover the fixed
+        // costs (AfroMessage plan + hosting) plus their own variable SMS
+        // cost. ~2K SMS/school/month is the volume estimate from the
+        // retention comment in routes/console.php.
+        $perSchoolMrr          = $plan['price'] / max(1, $plan['cadenceMonths']);
+        $perSchoolSmsCost      = 2000 * $smsUnit * $vat;
+        $contributionPerSchool = max(1, $perSchoolMrr - $perSchoolSmsCost);
+        $fixedTotal            = $planFeeWithVat + $hostingFee;
+        $breakEvenSchools      = (int) ceil($fixedTotal / $contributionPerSchool);
 
         // ── Recent activity ────────────────────────────────
         $recentSignups = School::where('id', '!=', 'platform-admin')
@@ -99,7 +143,8 @@ class DashboardController extends Controller
             'mrr', 'plan',
             'smsThisMonthAll', 'smsThisMonthTrial', 'smsThisMonthPaid',
             'afroSpendMonth', 'trialBurnMonth', 'paidCogsMonth',
-            'planFeeWithVat', 'netMarginMonth',
+            'planFeeWithVat', 'hostingFee', 'netMarginMonth',
+            'curve', 'breakEvenSchools', 'contributionPerSchool',
             'recentSignups', 'recentPaid'
         ));
     }

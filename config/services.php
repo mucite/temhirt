@@ -62,6 +62,13 @@ return [
         'tick_token' => env('CRON_TICK_TOKEN', ''),
     ],
 
+    // Platform-wide costs the admin P&L curve subtracts from revenue.
+    // Hosting is a guess until you actually pay for VPS/Plesk; tune via
+    // env when the bill arrives. Set to 0 if your hosting is free.
+    'platform' => [
+        'hosting_fee_etb' => (float) env('HOSTING_FEE_ETB', 1500),
+    ],
+
     // Stub used by Laravel's mailer config. We don't send email; SMS is the
     // only channel. Keep here to satisfy framework defaults.
     'postmark' => ['token' => env('POSTMARK_TOKEN')],
