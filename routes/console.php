@@ -212,6 +212,21 @@ Schedule::call(function () {
     );
 })->everyMinute()->name('heartbeat')->onOneServer();
 
+// Drain the queue every minute. We can't run a daemon `queue:work` on
+// the Plesk shared host (no shell, no supervisor), so we lean on the
+// same `schedule:run` cron that's already firing every minute. The job
+// runs until the queue is empty or the time cap hits, then exits — the
+// next minute's tick picks up where it left off.
+//
+// --max-time guards against a runaway worker stretching past the next
+// tick (Laravel's default schedule lock is 1 minute on `onOneServer`).
+// --tries=3 + backoff matches the BroadcastAnnouncementSms expectation.
+Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3 --backoff=10')
+    ->everyMinute()
+    ->name('drain-queue')
+    ->withoutOverlapping(60)
+    ->onOneServer();
+
 // Failed jobs older than 30 days — Laravel's built-in command.
 Schedule::command('queue:prune-failed --hours=720')
     ->daily()
