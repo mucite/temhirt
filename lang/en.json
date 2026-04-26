@@ -740,6 +740,7 @@
   "admin.dashboard.trialBurnHint": ":count SMS sent by trial schools",
   "admin.dashboard.netMargin": "Net margin",
   "admin.dashboard.netMarginHint": "Revenue − AfroMessage cost (excludes hosting, your time)",
+  "admin.dashboard.netMargin.preLaunch": "Awaiting first paying school. Sign one up to break even.",
   "admin.dashboard.recentSignups": "Recent signups",
   "admin.dashboard.recentPaid": "Recent payments",
   "admin.dashboard.empty.signups": "No signups yet.",

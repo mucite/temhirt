@@ -151,7 +151,9 @@
   @endforeach
 </nav>
 
-{{-- User menu --}}
+{{-- User menu — clickable pill opens the dropdown for account / security
+     / language / theme. Sign-out lives BELOW outside the Alpine block
+     so it's always reachable even if JS fails to load. --}}
 <div class="p-3 border-t border-[var(--color-border)]" x-data="{ open: false }">
   <button
     @click="open = !open"
@@ -225,12 +227,18 @@
       <x-icon name="sun" class="w-4 h-4" /> {{ __('menu.theme') }}
     </button>
 
-    <div class="border-t border-[var(--color-border)] my-1"></div>
-    <form action="{{ route('logout') }}" method="POST">
-      @csrf
-      <button type="submit" class="w-full flex items-center gap-2 px-2.5 py-1.5 text-sm rounded-[var(--radius-sm)] hover:bg-[var(--color-danger-bg)] text-[var(--color-danger)]">
-        <x-icon name="logout" class="w-4 h-4" /> {{ __('menu.signOut') }}
-      </button>
-    </form>
   </div>
+
+  {{-- Always-visible sign-out (outside the Alpine dropdown). Works
+       even if JS fails to load — plain HTML form, no client deps.
+       Account/security/language/theme stay inside the dropdown above. --}}
+  <form action="{{ route('logout') }}" method="POST" class="mt-2">
+    @csrf
+    <button type="submit"
+            class="w-full flex items-center gap-2 px-2.5 py-1.5 text-sm rounded-[var(--radius-sm)]
+                   text-[var(--color-ink-muted)] hover:bg-[var(--color-danger-bg)] hover:text-[var(--color-danger)]
+                   transition-colors">
+      <x-icon name="logout" class="w-4 h-4" /> {{ __('menu.signOut') }}
+    </button>
+  </form>
 </div>
