@@ -134,8 +134,19 @@
       </div>
       <div>
         <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.netMargin') }}</div>
-        <div class="font-serif text-2xl tabular-nums leading-none {{ $netMarginMonth >= 0 ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]' }}">{{ $etb($netMarginMonth) }} <span class="text-sm text-[var(--color-ink-muted)]">ETB</span></div>
-        <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5">{{ __('admin.dashboard.netMarginHint') }}</div>
+        @php
+          // Pre-launch state — no revenue, no SMS sent. Showing
+          // "−2,298 ETB net margin" looks like a loss but you literally
+          // haven't started yet. Surface a friendlier label instead.
+          $preLaunch = $revenueMonthGross == 0 && $smsThisMonthAll == 0;
+        @endphp
+        @if ($preLaunch)
+          <div class="font-serif text-2xl tabular-nums leading-none text-[var(--color-ink-faint)]">—</div>
+          <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5">{{ __('admin.dashboard.netMargin.preLaunch') }}</div>
+        @else
+          <div class="font-serif text-2xl tabular-nums leading-none {{ $netMarginMonth >= 0 ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]' }}">{{ $etb($netMarginMonth) }} <span class="text-sm text-[var(--color-ink-muted)]">ETB</span></div>
+          <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5">{{ __('admin.dashboard.netMarginHint') }}</div>
+        @endif
       </div>
     </div>
   </x-card>
