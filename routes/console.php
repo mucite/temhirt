@@ -199,26 +199,31 @@ Schedule::call(function () {
     });
 })->hourly()->name('cancel-stale-checkouts')->onOneServer();
 
-// Drain the queue every minute. We can't run a daemon `queue:work` on
-// the Plesk shared host (no shell, no supervisor), so we lean on the
-// same `schedule:run` cron that's already firing every minute. The job
-// runs until the queue is empty or the time cap hits, then exits — the
-// next minute's tick picks up where it left off.
+// Drain the queue every minute. Runs IN-PROCESS via Artisan::call —
+// not Schedule::command — because the host (Plesk shared, no shell)
+// can't fork a child PHP process via Symfony\Process, which is what
+// Schedule::command would try to do (exit code 255). Artisan::call
+// stays inside the current PHP process, so no proc_open is needed.
 //
-// --max-time guards against a runaway worker stretching past the next
-// tick (Laravel's default schedule lock is 1 minute on `onOneServer`).
-// --tries=3 + backoff matches the BroadcastAnnouncementSms expectation.
-Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3 --backoff=10')
-    ->everyMinute()
-    ->name('drain-queue')
-    ->withoutOverlapping(60)
-    ->onOneServer();
+// We hit the same one-tick budget cron-job.org gives us via the public
+// /internal/cron-tick route, so --max-time stays comfortably under
+// PHP-FPM's default 30s execution cap with headroom.
+Schedule::call(function () {
+    \Illuminate\Support\Facades\Artisan::call('queue:work', [
+        '--stop-when-empty' => true,
+        '--max-time'        => 20,
+        '--tries'           => 3,
+        '--backoff'         => 10,
+    ]);
+})->everyMinute()->name('drain-queue')->withoutOverlapping(60)->onOneServer();
 
-// Failed jobs older than 30 days — Laravel's built-in command.
-Schedule::command('queue:prune-failed --hours=720')
-    ->daily()
-    ->name('prune-failed-jobs')
-    ->onOneServer();
+// Failed jobs older than 30 days. Same in-process pattern — calling
+// Schedule::command here would also try to fork and fail on this host.
+Schedule::call(function () {
+    \Illuminate\Support\Facades\Artisan::call('queue:prune-failed', [
+        '--hours' => 720,
+    ]);
+})->daily()->name('prune-failed-jobs')->onOneServer();
 
 /*
 |--------------------------------------------------------------------------
