@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <meta name="theme-color" content="#F7F9FC" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Sign in to Temhirt — the school-parent SMS bridge for Ethiopian schools. Send attendance, grades, and announcements to parents in Amharic or English.">
   <title>{{ __('auth.login.title') }} · Temhirt</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
