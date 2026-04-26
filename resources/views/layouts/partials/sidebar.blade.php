@@ -227,6 +227,20 @@
       <x-icon name="sun" class="w-4 h-4" /> {{ __('menu.theme') }}
     </button>
 
+    {{-- Install-as-app button. Reads the global Alpine store registered
+         by <x-install-prompt /> in the layout. Visible across mobile,
+         tablet, and desktop whenever the browser tells us the PWA is
+         installable; hidden once already installed. Clicking dispatches
+         the platform-correct flow (native prompt on Chromium, the
+         3-step sheet on iOS). --}}
+    <button type="button" x-show="$store.install && $store.install.installable"
+            @click="$store.install.show()"
+            class="w-full flex items-center gap-2 px-2.5 py-1.5 text-sm rounded-[var(--radius-sm)]
+                   hover:bg-[var(--color-elevated)] text-[var(--color-accent)]"
+            style="display: none">
+      <x-icon name="plus" class="w-4 h-4" /> {{ __('pwa.install.cta') }}
+    </button>
+
     <div class="border-t border-[var(--color-border)] my-1"></div>
     <form action="{{ route('logout') }}" method="POST">
       @csrf

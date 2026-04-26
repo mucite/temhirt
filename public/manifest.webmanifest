@@ -13,13 +13,13 @@
     {
       "src": "/icons/icon.svg",
       "type": "image/svg+xml",
-      "sizes": "any",
+      "sizes": "192x192 512x512 any",
       "purpose": "any"
     },
     {
       "src": "/icons/icon-maskable.svg",
       "type": "image/svg+xml",
-      "sizes": "any",
+      "sizes": "192x192 512x512 any",
       "purpose": "maskable"
     }
   ]

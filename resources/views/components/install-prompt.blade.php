@@ -1,34 +1,32 @@
-{{-- Install-Temhirt prompt.
+{{-- Install-Temhirt prompt + global Alpine store.
 
-     Two paths because the platforms diverge:
+     Two surfaces here:
+       1. The store (window-level, registered before Alpine.start()) holds
+          `canPrompt`, `isIos`, `isInstalled`, plus actions. Anything in the
+          app that needs to show / hide / trigger an install reads
+          `$store.install.*` and gets reactive updates for free.
+       2. A bottom-banner / iOS sheet rendered from the same store. The
+          banner auto-shows once the install criteria fire; the sheet
+          opens on demand from anywhere via `$store.install.show()`.
 
-       Android Chrome / Edge: fires `beforeinstallprompt`. We capture the
-         event, show a small bottom-of-screen banner with an "Install"
-         button. Tapping calls `prompt()` and the native install sheet
-         opens. One tap, no thinking.
-
-       iOS Safari: no install API, no banner. The user has to do the
-         "Share → Add to Home Screen" dance manually. We show a single
-         pill at first that opens a small sheet with three illustrated
-         steps when tapped. We never show a fullscreen takeover.
-
-     Dismissed (or already installed) → hidden for 14 days via localStorage
-     so we don't nag anyone. Already-installed is detected via the standalone
-     display-mode media query (`display-mode: standalone` is true once the
-     PWA is launched from the home screen).
+     UX rules:
+       - Already-installed (display-mode: standalone, navigator.standalone)
+         → store.isInstalled = true → all surfaces hide.
+       - Dismissed → 14 days of silence in localStorage → all surfaces hide.
+       - Manual button (sidebar, etc.) shows whenever installable AND not
+         dismissed AND not already installed — explicit user action ignores
+         the dismiss timer.
 --}}
-<div
-  x-data="installPrompt()"
-  x-init="init()"
-  x-cloak
->
-  {{-- ── Android / desktop Chromium banner ─────────────────────── --}}
+
+{{-- Auto-banner / iOS sheet, both reading the global store. --}}
+<div x-data x-cloak>
+  {{-- Android / desktop Chromium banner — auto-appears when Chrome fires
+       beforeinstallprompt. Honors the dismiss cookie. --}}
   <div
-    x-show="canPromptNative && !dismissed"
+    x-show="$store.install.canPrompt && !$store.install.dismissed && !$store.install.isInstalled"
     x-transition.duration.300ms
     class="fixed bottom-0 inset-x-0 z-40 px-3 pb-3 pointer-events-none"
-    style="display: none"
-  >
+    style="display: none">
     <div class="mx-auto max-w-md pointer-events-auto
                 bg-[var(--color-surface)] border border-[var(--color-border)]
                 rounded-[var(--radius-lg)] shadow-[var(--shadow-lg)] p-3
@@ -43,12 +41,12 @@
           {{ __('pwa.install.subtitle') }}
         </div>
       </div>
-      <button type="button" @click="installNative()"
+      <button type="button" @click="$store.install.installNative()"
               class="px-3 py-1.5 text-xs font-medium rounded-[var(--radius-sm)]
                      bg-[var(--color-accent)] text-white hover:opacity-90 transition-opacity shrink-0">
         {{ __('pwa.install.cta') }}
       </button>
-      <button type="button" @click="dismiss()"
+      <button type="button" @click="$store.install.dismiss()"
               aria-label="{{ __('btn.dismiss') }}"
               class="w-8 h-8 rounded-[var(--radius-sm)] text-[var(--color-ink-subtle)]
                      hover:bg-[var(--color-elevated)] flex items-center justify-center shrink-0">
@@ -59,30 +57,14 @@
     </div>
   </div>
 
-  {{-- ── iOS pill that opens the steps sheet on tap ────────────── --}}
-  <button type="button"
-          x-show="isIos && !dismissed && !iosSheetOpen"
-          x-transition.duration.300ms
-          @click="iosSheetOpen = true"
-          class="fixed bottom-3 right-3 z-40
-                 inline-flex items-center gap-2 px-3 py-2 rounded-full
-                 bg-[var(--color-accent)] text-white text-xs font-medium shadow-[var(--shadow-md)]
-                 hover:opacity-90 transition-opacity"
-          style="display: none">
-    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-    </svg>
-    {{ __('pwa.install.iosPillCta') }}
-  </button>
-
-  {{-- ── iOS install steps sheet ───────────────────────────────── --}}
+  {{-- iOS install steps sheet — opened by the manual button, never auto. --}}
   <div
-    x-show="isIos && iosSheetOpen"
+    x-show="$store.install.iosSheetOpen"
     x-transition.opacity.duration.200ms
-    @keydown.escape.window="iosSheetOpen = false"
+    @keydown.escape.window="$store.install.iosSheetOpen = false"
     class="fixed inset-0 z-50 flex items-end justify-center"
     style="display: none">
-    <div @click="iosSheetOpen = false"
+    <div @click="$store.install.iosSheetOpen = false"
          class="absolute inset-0 bg-black/40 backdrop-blur-[2px]"></div>
     <div @click.stop
          x-transition:enter="transition ease-out duration-200"
@@ -100,7 +82,7 @@
           </div>
           <p class="text-xs text-[var(--color-ink-muted)] mt-1">{{ __('pwa.install.iosSubtitle') }}</p>
         </div>
-        <button type="button" @click="iosSheetOpen = false; dismiss()"
+        <button type="button" @click="$store.install.iosSheetOpen = false"
                 aria-label="{{ __('btn.dismiss') }}"
                 class="w-8 h-8 rounded-[var(--radius-sm)] text-[var(--color-ink-subtle)]
                        hover:bg-[var(--color-elevated)] flex items-center justify-center shrink-0">
@@ -119,7 +101,6 @@
             <div class="mt-1 inline-flex items-center gap-1.5 text-xs text-[var(--color-ink-muted)]
                         bg-[var(--color-elevated)] border border-[var(--color-border)]
                         rounded-[var(--radius-sm)] px-2 py-1">
-              {{-- iOS share icon --}}
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7M16 6l-4-4-4 4M12 2v13"/>
               </svg>
@@ -152,7 +133,7 @@
         </li>
       </ol>
 
-      <button type="button" @click="iosSheetOpen = false; dismiss()"
+      <button type="button" @click="$store.install.iosSheetOpen = false"
               class="w-full py-2.5 text-sm font-medium rounded-[var(--radius-md)]
                      bg-[var(--color-accent)] text-white hover:opacity-90 transition-opacity">
         {{ __('pwa.install.iosGotIt') }}
@@ -162,56 +143,57 @@
 </div>
 
 <script>
-  function installPrompt() {
-    return {
-      // Native install API state.
+  // Register the store BEFORE Alpine starts so x-show / $store calls
+  // never see an undefined store on first paint.
+  document.addEventListener('alpine:init', () => {
+    Alpine.store('install', {
       deferredPrompt: null,
-      canPromptNative: false,
-
-      // iOS state — no native API, sheet is opt-in.
-      isIos: false,
-      iosSheetOpen: false,
-
-      dismissed: false,
+      canPrompt: false,        // Chromium beforeinstallprompt fired
+      isIos: false,            // iPhone/iPad Safari
+      isInstalled: false,      // running as installed PWA already
+      dismissed: false,        // 14-day cookie set by Dismiss button
+      iosSheetOpen: false,     // the bottom sheet visibility
 
       DISMISS_KEY: 'tmh-pwa-dismissed-until',
       DISMISS_DAYS: 14,
 
       init() {
-        // If we're already running as an installed PWA, hide everything —
-        // standalone display-mode is the canonical "the user already
-        // installed me" signal across browsers.
         if (window.matchMedia('(display-mode: standalone)').matches
             || window.navigator.standalone === true) {
-          this.dismissed = true;
+          this.isInstalled = true;
           return;
         }
-
-        // Honour an earlier "not now" tap for 14 days. We don't nag.
         const until = parseInt(localStorage.getItem(this.DISMISS_KEY) || '0', 10);
-        if (until && Date.now() < until) {
-          this.dismissed = true;
-          return;
-        }
+        if (until && Date.now() < until) this.dismissed = true;
 
-        // Sniff iOS Safari (Chrome on iOS uses WebKit too — same path).
-        this.isIos = /iPad|iPhone|iPod/.test(navigator.userAgent)
-                  && !window.MSStream;
+        this.isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
 
-        // Capture the Chromium install event when it fires. Holding the
-        // event lets us call .prompt() later in response to a real click,
-        // which is the only context Chrome accepts.
         window.addEventListener('beforeinstallprompt', (e) => {
           e.preventDefault();
           this.deferredPrompt = e;
-          this.canPromptNative = true;
+          this.canPrompt = true;
         });
-
-        // If install completes, hide the prompt for good.
         window.addEventListener('appinstalled', () => {
-          this.canPromptNative = false;
-          this.dismissed = true;
+          this.canPrompt = false;
+          this.isInstalled = true;
         });
+      },
+
+      // Public: triggered by manual buttons. Routes to native or iOS.
+      show() {
+        if (this.isInstalled) return;
+        if (this.canPrompt) { this.installNative(); return; }
+        if (this.isIos)     { this.iosSheetOpen = true; return; }
+        // Desktop browsers Chrome hasn't deemed installable yet:
+        // surface a hint pointing them at the address-bar install icon.
+        // Falls back to the iOS sheet copy as a generic "how to install".
+        this.iosSheetOpen = true;
+      },
+
+      // Whether ANY surface should expose an install affordance now.
+      get installable() {
+        if (this.isInstalled) return false;
+        return this.canPrompt || this.isIos;
       },
 
       async installNative() {
@@ -220,9 +202,9 @@
         try {
           const { outcome } = await this.deferredPrompt.userChoice;
           if (outcome !== 'accepted') this.dismiss();
-        } catch (_) { /* user closed sheet, treat as not-now */ }
+        } catch (_) { /* user closed sheet */ }
         this.deferredPrompt = null;
-        this.canPromptNative = false;
+        this.canPrompt = false;
       },
 
       dismiss() {
@@ -230,6 +212,10 @@
         localStorage.setItem(this.DISMISS_KEY,
           String(Date.now() + this.DISMISS_DAYS * 24 * 60 * 60 * 1000));
       },
-    };
-  }
+    });
+
+    // Run init once Alpine boots so display-mode + UA sniff happen on
+    // the first paint, before any x-show evaluates.
+    Alpine.store('install').init();
+  });
 </script>
