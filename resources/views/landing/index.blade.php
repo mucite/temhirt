@@ -216,7 +216,8 @@
         <a href="{{ $altUrl }}"
            hreflang="{{ $isAm ? 'en' : 'am' }}"
            rel="alternate"
-           class="text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] px-2 py-1 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)] hidden sm:inline">
+           aria-label="{{ $isAm ? 'Switch to English' : 'ወደ አማርኛ ቀይር' }}"
+           class="inline-flex items-center text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] px-2 py-1 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)] border border-[var(--color-border)]/60">
           {{ $isAm ? 'EN' : 'አማ' }}
         </a>
 
