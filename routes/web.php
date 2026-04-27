@@ -133,6 +133,12 @@ Route::middleware('auth.school')->group(function () {
     Route::post('/verify-phone/skip',   [AuthController::class, 'skipVerifyPhone'])->name('verify.phone.skip');
 
     Route::get('/dashboard', [DashboardController::class, 'show'])->name('dashboard');
+    // Self-send a test SMS to the principal's own phone — used live during
+    // sales demos so the principal sees the SMS land on their own device.
+    // Throttle prevents button-spamming the AfroMessage tier.
+    Route::post('/dashboard/test-sms', [DashboardController::class, 'sendTestSms'])
+        ->middleware('throttle:3,5')
+        ->name('dashboard.testSms');
 
     Route::post('/scope/class', [ClassScopeController::class, 'set'])->name('class.set');
 
@@ -215,6 +221,8 @@ Route::middleware('auth.school')->group(function () {
 
         Route::get('/settings/billing',  [BillingController::class, 'show'])->name('settings.billing');
         Route::post('/settings/billing/checkout', [BillingController::class, 'startCheckout']);
+        Route::post('/settings/billing/topup', [BillingController::class, 'startTopup'])
+            ->name('settings.billing.topup');
         Route::post('/settings/billing/cancel-pending', [BillingController::class, 'cancelPending'])
             ->name('settings.billing.cancel-pending');
     });
@@ -231,6 +239,13 @@ Route::middleware(['auth.school', 'super.admin'])->prefix('admin')->name('admin.
     Route::get('/schools/{school}',        [AdminSchoolsController::class, 'show'])->name('schools.show');
     Route::post('/schools/{school}/verify',[AdminSchoolsController::class, 'verify'])->name('schools.verify');
     Route::post('/schools/{school}/reject',[AdminSchoolsController::class, 'reject'])->name('schools.reject');
+    // Operational levers — comp top-ups, trial/period extensions, suspend/unsuspend.
+    // All write to admin_actions for the audit trail.
+    Route::post('/schools/{school}/comp-topup',     [AdminSchoolsController::class, 'compTopup'])    ->name('schools.compTopup');
+    Route::post('/schools/{school}/extend-trial',   [AdminSchoolsController::class, 'extendTrial'])  ->name('schools.extendTrial');
+    Route::post('/schools/{school}/extend-period',  [AdminSchoolsController::class, 'extendPeriod']) ->name('schools.extendPeriod');
+    Route::post('/schools/{school}/suspend',        [AdminSchoolsController::class, 'suspend'])      ->name('schools.suspend');
+    Route::post('/schools/{school}/unsuspend',      [AdminSchoolsController::class, 'unsuspend'])    ->name('schools.unsuspend');
 
     // 2FA setup + management for the super-admin themselves.
     Route::get('/security',                 [\App\Http\Controllers\TwoFactorController::class, 'showSetup'])->name('security');

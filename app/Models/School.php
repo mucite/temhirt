@@ -21,6 +21,8 @@ class School extends Model
         'kyc_status', 'kyc_verified_at', 'kyc_verified_by', 'kyc_notes',
         'subjects', 'grade_levels', 'sections', 'class_days',
         'plan', 'trial_ends_at', 'current_period_end', 'created_at',
+        'sms_topup_balance', 'topup_purchased_at',
+        'suspended_at', 'suspended_reason', 'suspended_by', 'admin_notes',
     ];
 
     protected $casts = [
@@ -28,6 +30,9 @@ class School extends Model
         'current_period_end' => 'datetime',
         'kyc_verified_at'    => 'datetime',
         'created_at'         => 'datetime',
+        'topup_purchased_at' => 'datetime',
+        'sms_topup_balance'  => 'integer',
+        'suspended_at'       => 'datetime',
         'subjects'           => 'array',
         'grade_levels'       => 'array',
         'sections'           => 'array',

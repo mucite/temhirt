@@ -110,10 +110,17 @@
               <x-icon name="alert" class="w-3.5 h-3.5" />
               {{ __('att.readonly.notPrimary') }}
             </div>
+          @elseif ($isAfterNoonToday)
+            <div class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--color-warning)]
+                        bg-[var(--color-warning-bg)] border border-[var(--color-warning)]/20
+                        rounded-[var(--radius-sm)] px-2 py-1">
+              <x-icon name="alert" class="w-3.5 h-3.5" />
+              {{ __('att.readonly.afterNoon') }}
+            </div>
           @endif
         </div>
 
-        @if ($isToday && $isPrimaryTeacher && $isClassDay)
+        @if ($isToday && $isPrimaryTeacher && $isClassDay && ! $isAfterNoonToday)
           <form
             method="POST" action="{{ route('attendance') }}"
             @submit="$refs.recordsField.value = JSON.stringify(Object.entries(records).map(([id, status]) => ({ id, status })))"
@@ -177,11 +184,11 @@
                   x-text="records[s.id] === 'present' ? '{{ __('att.filter.present') }}' : '{{ __('att.filter.absent') }}'"></span>
             <button type="button"
                     @click="records[s.id] = records[s.id] === 'present' ? 'absent' : 'present'"
-                    @if (! $isToday || ! $isPrimaryTeacher || ! $isClassDay) disabled @endif
+                    @if (! $isToday || ! $isPrimaryTeacher || ! $isClassDay || $isAfterNoonToday) disabled @endif
                     :class="records[s.id] === 'present' ? 'bg-[var(--color-success)]' : 'bg-[var(--color-border)]'"
                     @class([
                       'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
-                      'opacity-50 cursor-not-allowed' => ! $isToday || ! $isPrimaryTeacher || ! $isClassDay,
+                      'opacity-50 cursor-not-allowed' => ! $isToday || ! $isPrimaryTeacher || ! $isClassDay || $isAfterNoonToday,
                     ])>
               <span :class="records[s.id] === 'present' ? 'translate-x-5' : 'translate-x-1'"
                     class="inline-block h-3 w-3 rounded-full bg-white transition-transform"></span>

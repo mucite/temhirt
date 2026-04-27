@@ -18,7 +18,18 @@
   </x-card>
 @endif
 
-@if ($justPaid && $justPaid->status === 'paid')
+@if ($justPaid && $justPaid->status === 'paid' && $justPaid->plan === 'topup_1k')
+  {{-- Top-up specifically — period_end is null for these (they don't
+       extend the subscription), so we show the credited count instead
+       of a date. --}}
+  <x-card class="mb-4 border-[var(--color-success)]/30 bg-[var(--color-success-bg)]">
+    <div class="text-sm text-[var(--color-success)]">
+      ✓ {{ __('bill.topup.justCredited', [
+        'credits' => number_format(\App\Services\ChapaService::PLANS['topup_1k']['smsCredits'] ?? 0),
+      ]) }}
+    </div>
+  </x-card>
+@elseif ($justPaid && $justPaid->status === 'paid')
   <x-card class="mb-4 border-[var(--color-success)]/30 bg-[var(--color-success-bg)]">
     <div class="text-sm text-[var(--color-success)]">
       ✓ Payment received — your school is active
@@ -68,6 +79,59 @@
   @endif
 </x-card>
 
+@php
+  // Hoisted above both cards because the top-up card now needs $checkoutOk
+  // too. Same KYC + Chapa-key gates apply to subscription and top-up paths.
+  $chapaConfigured = (bool) config('services.chapa.secret_key');
+  $kycVerified     = $me->school?->isKycVerified() ?? false;
+  $checkoutOk      = $chapaConfigured && $kycVerified;
+@endphp
+
+{{-- SMS top-up card. Visible only on paid plans (trial schools have a
+     hard cap on purpose). Pulled out as its own card so the CTA stands
+     on its own — buying SMS is a different mental model from renewing
+     the subscription, and bundling them confuses principals. --}}
+@if (! empty($topupPlan) && in_array($status['state'] ?? '', ['paid_active', 'paid_monthly_exhausted', 'paid_grace']))
+  @php
+    $monthlyUsed = (int) ($status['monthlyUsed'] ?? 0);
+    $monthlyCap  = (int) ($status['monthlyCap'] ?? 0);
+    $balance     = (int) ($status['topupBalance'] ?? 0);
+    $usagePct    = $monthlyCap > 0 ? (int) round(($monthlyUsed / $monthlyCap) * 100) : 0;
+    $highUsage   = $usagePct >= 80 || $status['state'] === 'paid_monthly_exhausted';
+  @endphp
+  <x-card padding="lg" class="mb-4 {{ $highUsage ? 'border-[var(--color-warning)]/30' : '' }}">
+    <div class="flex items-baseline justify-between gap-3 flex-wrap">
+      <div class="font-serif text-xl text-[var(--color-ink)]">{{ __('bill.topup.title') }}</div>
+      <div class="text-sm text-[var(--color-ink-muted)]">
+        {{ __('bill.topup.balance') }}:
+        <strong class="text-[var(--color-ink)] tabular-nums">{{ __('bill.topup.balanceUnit', ['n' => number_format($balance)]) }}</strong>
+      </div>
+    </div>
+    <div class="text-sm text-[var(--color-ink-muted)] mt-1">{{ __('bill.topup.subtitle') }}</div>
+
+    <div class="text-xs text-[var(--color-ink-subtle)] mt-3 tabular-nums">
+      {{ __('bill.topup.usage', [
+        'used'    => number_format($monthlyUsed),
+        'cap'     => number_format($monthlyCap),
+        'percent' => $usagePct,
+        'balance' => number_format($balance),
+      ]) }}
+    </div>
+
+    <form method="POST" action="{{ route('settings.billing.topup') }}" class="mt-4">
+      @csrf
+      <x-button type="submit" full size="md"
+                :variant="$highUsage ? 'primary' : 'secondary'"
+                :disabled="! $checkoutOk">
+        {{ __('bill.topup.cta', [
+          'credits' => number_format($topupPlan['smsCredits'] ?? 0),
+          'amount'  => number_format($topupPlan['price']),
+        ]) }}
+      </x-button>
+    </form>
+  </x-card>
+@endif
+
 <x-card padding="lg" class="mb-4">
   <div class="font-serif text-xl text-[var(--color-ink)]">{{ $plan['name'] }}</div>
   <div class="flex items-baseline gap-2 mt-1">
@@ -81,12 +145,6 @@
     <li class="flex items-start gap-2 text-sm"><span class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet3') }}</li>
     <li class="flex items-start gap-2 text-sm"><span class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet4') }}</li>
   </ul>
-
-  @php
-    $chapaConfigured = (bool) config('services.chapa.secret_key');
-    $kycVerified     = $me->school?->isKycVerified() ?? false;
-    $checkoutOk      = $chapaConfigured && $kycVerified;
-  @endphp
 
   @php
     // Pull the latest rejection reason from kyc_notes (last line of the
@@ -121,7 +179,7 @@
   @if (! empty($resumable) && (! $justPaid || $justPaid->status !== 'paid'))
     {{-- Resume-or-cancel: a payment is mid-flight. We do NOT show "Subscribe"
          while a Chapa session is still open — that would silently start a
-         second 9,000 ETB charge. The principal must finish or explicitly
+         second 11,500 ETB charge. The principal must finish or explicitly
          cancel this attempt before opening a new one. --}}
     <div class="mt-6 rounded-[var(--radius-md)] border border-[var(--color-accent)]/30
                 bg-[var(--color-accent)]/5 p-4">

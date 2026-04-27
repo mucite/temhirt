@@ -61,28 +61,42 @@
   </div>
 @endif
 
-{{-- Subscription lifecycle banner (principal-only). Four state-dependent
+{{-- Subscription lifecycle banner (principal-only). Six state-dependent
      surfaces: trial-active-soon-ending, trial-expired, paid-grace,
-     paid-expired. paid_active gets no banner — silence is success. --}}
+     paid-expired, monthly-high (≥80% used), monthly-exhausted.
+     paid_active with low usage gets no banner — silence is success. --}}
 @if (! empty($billing))
   @php
     $b = $billing;
     $needsBanner = false; $variant = 'warning'; $msgKey = null;
+    $monthlyPct = (isset($b['monthlyUsed'], $b['monthlyCap']) && $b['monthlyCap'] > 0)
+        ? (int) round(($b['monthlyUsed'] / $b['monthlyCap']) * 100)
+        : 0;
+
     if ($b['state'] === 'trial_active' && ($b['daysLeft'] ?? 99) <= 3) {
       $needsBanner = true; $variant = 'warning';
       $msgKey = 'dash.bill.trialEndingSoon';
     } elseif ($b['state'] === 'trial_expired') {
       $needsBanner = true; $variant = 'danger';
       $msgKey = 'dash.bill.trialExpired';
-    } elseif ($b['state'] === 'paid_active' && ($b['daysLeft'] ?? 99) <= 3) {
-      $needsBanner = true; $variant = 'warning';
-      $msgKey = 'dash.bill.paidEndingSoon';
+    } elseif ($b['state'] === 'paid_monthly_exhausted') {
+      $needsBanner = true; $variant = 'danger';
+      $msgKey = 'dash.bill.monthlyExhausted';
     } elseif ($b['state'] === 'paid_grace') {
       $needsBanner = true; $variant = 'danger';
       $msgKey = 'dash.bill.paidGrace';
     } elseif ($b['state'] === 'paid_expired') {
       $needsBanner = true; $variant = 'danger';
       $msgKey = 'dash.bill.paidExpired';
+    } elseif ($b['state'] === 'paid_active' && ($b['daysLeft'] ?? 99) <= 3) {
+      $needsBanner = true; $variant = 'warning';
+      $msgKey = 'dash.bill.paidEndingSoon';
+    } elseif ($b['state'] === 'paid_active' && $monthlyPct >= 80) {
+      // 80% threshold = principal still has time + budget options before
+      // the wall. Gives them a chance to slow down or buy a top-up before
+      // a Friday newsletter blocks at 100%.
+      $needsBanner = true; $variant = 'warning';
+      $msgKey = 'dash.bill.monthlyHigh';
     }
     $bg = $variant === 'danger' ? 'var(--color-danger-bg)' : 'var(--color-warning-bg)';
     $br = $variant === 'danger' ? 'var(--color-danger)'    : 'var(--color-warning)';
@@ -93,8 +107,11 @@
          style="background: {{ $bg }}; border: 1px solid {{ $br }}33;">
       <div class="text-sm" style="color: {{ $tx }};">
         {{ __($msgKey, [
-          'days' => $b['daysLeft'] ?? 0,
-          'date' => $b['expiresAt'] ? ec_date($b['expiresAt'], 'short') : '—',
+          'days'    => $b['daysLeft'] ?? 0,
+          'date'    => $b['expiresAt'] ? ec_date($b['expiresAt'], 'short') : '—',
+          'used'    => number_format($b['monthlyUsed'] ?? 0),
+          'cap'     => number_format($b['monthlyCap'] ?? 0),
+          'percent' => $monthlyPct,
         ]) }}
       </div>
       <a href="{{ route('settings.billing') }}"
@@ -103,6 +120,75 @@
       </a>
     </div>
   @endif
+@endif
+
+{{-- Principal SMS-usage card — paid plans only. Two bars (today, this
+     month), top-up line if any. Always visible when paid so the
+     principal sees the cap they're operating against; the dashboard
+     banner above only fires at warning/exhausted thresholds. --}}
+@if (! empty($billing) && in_array($billing['state'] ?? '', ['paid_active', 'paid_grace', 'paid_monthly_exhausted']))
+  @php
+    $dailyUsed = (int) ($billing['dailyUsed']   ?? 0);
+    $dailyCap  = (int) ($billing['dailyCap']    ?? 0);
+    $monthUsed = (int) ($billing['monthlyUsed'] ?? 0);
+    $monthCap  = (int) ($billing['monthlyCap']  ?? 0);
+    $topup     = (int) ($billing['topupBalance']?? 0);
+    $dailyPct  = $dailyCap  > 0 ? min(100, (int) round(($dailyUsed / $dailyCap)  * 100)) : 0;
+    $monthPct  = $monthCap  > 0 ? min(100, (int) round(($monthUsed / $monthCap)  * 100)) : 0;
+    $barColor  = fn ($pct) => $pct >= 80 ? 'var(--color-danger)'
+                            : ($pct >= 60 ? 'var(--color-warning)' : 'var(--color-accent)');
+  @endphp
+  <x-card padding="lg" class="mb-6">
+    <div class="flex items-baseline justify-between gap-3 flex-wrap mb-4">
+      <h2 class="font-serif text-lg text-[var(--color-ink)]">{{ __('dash.usage.title') }}</h2>
+      @if ($topup > 0)
+        <div class="text-xs text-[var(--color-ink-muted)]">
+          {{ __('dash.usage.topup') }}:
+          <strong class="text-[var(--color-ink)] tabular-nums">{{ number_format($topup) }} {{ __('dash.usage.unit') }}</strong>
+        </div>
+      @endif
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+      <div>
+        <div class="flex items-baseline justify-between text-sm mb-1.5">
+          <span class="text-[var(--color-ink-muted)]">{{ __('dash.usage.today') }}</span>
+          <span class="tabular-nums text-[var(--color-ink)]">{{ __('dash.usage.ofCap', ['used' => number_format($dailyUsed), 'cap' => number_format($dailyCap)]) }}</span>
+        </div>
+        <div class="h-1.5 rounded-full bg-[var(--color-elevated)] overflow-hidden">
+          <div class="h-full rounded-full transition-all" style="width: {{ $dailyPct }}%; background-color: {{ $barColor($dailyPct) }};"></div>
+        </div>
+      </div>
+      <div>
+        <div class="flex items-baseline justify-between text-sm mb-1.5">
+          <span class="text-[var(--color-ink-muted)]">{{ __('dash.usage.month') }}</span>
+          <span class="tabular-nums text-[var(--color-ink)]">{{ __('dash.usage.ofCap', ['used' => number_format($monthUsed), 'cap' => number_format($monthCap)]) }}</span>
+        </div>
+        <div class="h-1.5 rounded-full bg-[var(--color-elevated)] overflow-hidden">
+          <div class="h-full rounded-full transition-all" style="width: {{ $monthPct }}%; background-color: {{ $barColor($monthPct) }};"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="text-[11px] text-[var(--color-ink-subtle)] mt-3">{{ __('dash.usage.dailyResets') }}</div>
+
+    {{-- In-meeting demo trigger. Live SMS to the principal's own phone
+         so a salesperson can prove "this works" in 5 seconds. Counts
+         toward the monthly bucket like any other send. --}}
+    @if ($me->phone && $billing['active'])
+      <form method="POST" action="{{ route('dashboard.testSms') }}" class="mt-4 pt-4 border-t border-[var(--color-border)]">
+        @csrf
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div class="text-[11px] text-[var(--color-ink-muted)] flex-1 min-w-0">
+            {{ __('dash.testSms.hint', ['phone' => $me->phone]) }}
+          </div>
+          <x-button type="submit" variant="secondary" size="sm">
+            {{ __('dash.testSms.cta') }}
+          </x-button>
+        </div>
+      </form>
+    @endif
+  </x-card>
 @endif
 
 @if ($isClassDay && $metrics['absentToday'] > 0)

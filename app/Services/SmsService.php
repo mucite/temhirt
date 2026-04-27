@@ -265,7 +265,53 @@ final class SmsService
             'sent_at'       => $result['success'] ? now() : null,
         ]);
 
+        // If this single send landed past the monthly cap, deduct one
+        // credit from the top-up balance. Only paid plans have a topup
+        // ledger — trial sends never touch this path.
+        if ($result['success']
+            && ($plan['plan'] ?? null) !== 'trial'
+            && isset($plan['monthlyUsed'])) {
+            $this->chargeTopupOverage($schoolId, (int) $plan['monthlyUsed'], 1);
+        }
+
         return ['id' => $smsId, 'ok' => $result['success'], 'error' => $result['error'] ?? null];
+    }
+
+    /**
+     * After $succeeded billable sends complete for $schoolId, deduct any
+     * overage past MONTHLY_SMS_CAP from the school's sms_topup_balance.
+     *
+     * $priorUsed is the monthlyUsed snapshot taken from BillingGate at
+     * the top of the originating send call — we treat the new sends as
+     * having landed *immediately after* that snapshot, which is true
+     * within the lifetime of one HTTP request and good enough for
+     * billing. (A second concurrent request could double-deduct in
+     * theory; the GREATEST(...,0) floor keeps the column correct.)
+     *
+     * No-op when the new sends fit entirely inside the free monthly
+     * bucket (the common case for any healthy school).
+     */
+    private function chargeTopupOverage(string $schoolId, int $priorUsed, int $succeeded): void
+    {
+        if ($succeeded <= 0) return;
+
+        $cap = BillingGate::MONTHLY_SMS_CAP;
+        // How many of the new sends fell inside the free bucket vs past it.
+        $monthlyAddition = max(0, min($priorUsed + $succeeded, $cap) - min($priorUsed, $cap));
+        $topupDeduct     = $succeeded - $monthlyAddition;
+        if ($topupDeduct <= 0) return;
+
+        // Atomic, floored at 0. The broadcast gate refuses overshoots so
+        // we shouldn't underflow in normal operation, but a race between
+        // two concurrent requests could otherwise; GREATEST is the cheap
+        // safety net.
+        \Illuminate\Support\Facades\DB::table('schools')
+            ->where('id', $schoolId)
+            ->update([
+                'sms_topup_balance' => \Illuminate\Support\Facades\DB::raw(
+                    "GREATEST(sms_topup_balance - {$topupDeduct}, 0)"
+                ),
+            ]);
     }
 
     /**
@@ -321,22 +367,59 @@ final class SmsService
             return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
         }
 
-        // Plan gate — refuse before any gateway calls. Two refusal paths:
-        //   1. Plan is already inactive (trial expired, sub lapsed, cap hit)
+        // Plan gate — refuse before any gateway calls. Three refusal paths:
+        //   1. Plan is already inactive (trial expired, sub lapsed, monthly cap hit)
         //   2. Plan is active but this broadcast would push a TRIAL school
-        //      over the SMS cap. Without #2, a school at 250/300 used
-        //      could broadcast to 200 parents and end the day at 450 used,
-        //      blowing the founder's bounded-CAC promise.
+        //      over the trial SMS cap. Without #2, a school at 250/300 used
+        //      could broadcast to 200 parents and end the day at 450 used.
+        //   3. Plan is active but this broadcast would push a PAID school
+        //      past their monthly bucket. One announcement to 800 parents
+        //      from a school at 4,400/5,000 used would otherwise blow the
+        //      cap silently — much better to refuse and surface a top-up CTA.
         $plan = BillingGate::status($schoolId);
-        $wouldOvershoot = ($plan['plan'] ?? null) === 'trial'
+        $needed = $normalized->count();
+
+        $trialOvershoot = ($plan['plan'] ?? null) === 'trial'
             && isset($plan['smsUsed'], $plan['smsCap'])
-            && (($plan['smsUsed'] + $normalized->count()) > $plan['smsCap']);
+            && (($plan['smsUsed'] + $needed) > $plan['smsCap']);
+
+        // Paid overshoot uses *effectiveRemaining* (monthly bucket + top-up
+        // balance), not just the monthly bucket. A school at 4,800/5,000
+        // used with a 1,000-credit top-up has 1,200 effective sends left
+        // and should be allowed an 800-recipient broadcast.
+        $paidOvershoot = ($plan['plan'] ?? null) !== 'trial'
+            && ($plan['active'] ?? false)
+            && isset($plan['effectiveRemaining'])
+            && ($needed > $plan['effectiveRemaining']);
+
+        $wouldOvershoot = $trialOvershoot || $paidOvershoot;
         if (! $plan['active'] || $wouldOvershoot) {
-            $reason = $plan['reason']
-                ?? ($wouldOvershoot ? __('sms.gate.broadcastOverCap', [
-                        'remaining' => max(0, ($plan['smsCap'] ?? 0) - ($plan['smsUsed'] ?? 0)),
-                        'needed'    => $normalized->count(),
-                    ]) : 'Send blocked');
+            if ($trialOvershoot) {
+                $reason = __('sms.gate.broadcastOverCap', [
+                    'remaining' => max(0, ($plan['smsCap'] ?? 0) - ($plan['smsUsed'] ?? 0)),
+                    'needed'    => $needed,
+                ]);
+            } elseif ($paidOvershoot) {
+                // Two reasons effectiveRemaining can be the binding gate:
+                // today's hard daily ceiling, or the soft monthly bucket
+                // (plus top-up balance). Tell the principal which — the
+                // actions they can take are different (wait until tomorrow
+                // vs. buy a top-up).
+                $dailyBound = isset($plan['dailyRemaining'])
+                    && ($plan['dailyRemaining'] <= ($plan['monthlyRemaining'] + $plan['topupBalance']));
+                $reason = $dailyBound
+                    ? __('sms.gate.broadcastOverDaily', [
+                        'remaining' => $plan['dailyRemaining'],
+                        'needed'    => $needed,
+                        'cap'       => $plan['dailyCap'] ?? BillingGate::DAILY_SMS_CAP,
+                    ])
+                    : __('sms.gate.broadcastOverMonthly', [
+                        'remaining' => $plan['effectiveRemaining'],
+                        'needed'    => $needed,
+                    ]);
+            } else {
+                $reason = $plan['reason'] ?? 'Send blocked';
+            }
             $rows = $normalized->map(fn ($r) => [
                 'id'              => (string) Str::uuid(),
                 'school_id'       => $schoolId,
@@ -468,6 +551,16 @@ final class SmsService
         // Roll the anti-spam-blocked rows into the failed total so the
         // caller's toast accurately reflects "X sent, Y skipped".
         $blocked = count($blockedRows);
+
+        // Charge any overage past the monthly cap to the school's top-up
+        // balance. priorUsed is the monthlyUsed snapshot from the gate
+        // call at the top of this method — we billed N successful sends
+        // since then, so the helper figures out how many of those landed
+        // past the cap.
+        if (($plan['plan'] ?? null) !== 'trial' && isset($plan['monthlyUsed']) && $succeeded > 0) {
+            $this->chargeTopupOverage($schoolId, (int) $plan['monthlyUsed'], $succeeded);
+        }
+
         return [
             'total'     => count($rows) + $blocked,
             'succeeded' => $succeeded,

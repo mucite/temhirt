@@ -45,7 +45,8 @@ class BillingController extends Controller
         // verify call above will have already flipped the row to paid.
         $resumable = $chapa->findResumablePending($me->school_id, 'school');
 
-        $plan = ChapaService::PLANS['school'];
+        $plan      = ChapaService::PLANS['school'];
+        $topupPlan = ChapaService::PLANS['topup_1k'] ?? null;
 
         return view('settings.billing', [
             'status'     => $status,
@@ -53,6 +54,7 @@ class BillingController extends Controller
             'justPaid'   => $justPaid,
             'resumable'  => $resumable,
             'plan'       => $plan,
+            'topupPlan'  => $topupPlan,
         ]);
     }
 
@@ -68,7 +70,7 @@ class BillingController extends Controller
         }
 
         // If the principal already has a live pending checkout, do not
-        // silently start a second one — that would leave a 9,000 ETB row
+        // silently start a second one — that would leave an 11,500 ETB row
         // half-open while a fresh Chapa session ran in parallel. Bounce
         // back to the billing page; the "Continue payment / Cancel this
         // attempt" banner forces them to make an explicit choice.
@@ -120,5 +122,52 @@ class BillingController extends Controller
         $chapa->supersedePendings($me->school_id);
         return redirect()->route('settings.billing')
             ->with('toast', __('bill.pendingCancelled'));
+    }
+
+    /**
+     * Start a Chapa checkout for a one-time SMS top-up bundle. Same flow
+     * as startCheckout() but with plan='topup_1k' — the webhook routes
+     * the payment to ChapaService::creditTopup() instead of extending
+     * current_period_end.
+     *
+     * KYC-gated: a school that hasn't been verified can't buy top-ups
+     * (mirrors the subscription rule). Trial schools also can't buy —
+     * top-ups are paid-tier only since they exist to extend the paid
+     * monthly bucket, not to bypass the trial cap.
+     */
+    public function startTopup(Request $request, ChapaService $chapa)
+    {
+        $me = $request->attributes->get('me');
+
+        if (! $me->school || ! $me->school->isKycVerified()) {
+            return back()->with('error', __('bill.kycPending'));
+        }
+        if ($me->school->plan === 'trial') {
+            return back()->with('error', __('bill.topup.trialOnly'));
+        }
+
+        // Don't open a top-up checkout while a regular subscription
+        // checkout is mid-flight — two simultaneous Chapa sessions
+        // confuse principals and create messy billing history.
+        if ($chapa->findResumablePending($me->school_id, 'school')) {
+            return redirect()->route('settings.billing')
+                ->with('error', __('bill.pendingExists'));
+        }
+
+        $webhookBase = config('app.url') ?: $request->getSchemeAndHttpHost();
+        $returnBase  = $request->getSchemeAndHttpHost();
+        $r = $chapa->initialize($me->school_id, $me->id, 'topup_1k', $webhookBase, $returnBase);
+
+        if (! $r['ok']) {
+            return back()->with('error', $r['error'] ?? 'Top-up checkout failed');
+        }
+
+        if ($sessionId = $request->cookie(AuthSchool::SESSION_COOKIE)) {
+            SessionRow::where('id', $sessionId)->update([
+                'chapa_checkout_until' => now()->addMinutes(90),
+            ]);
+        }
+
+        return redirect()->away($r['checkoutUrl']);
     }
 }

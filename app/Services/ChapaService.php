@@ -23,9 +23,19 @@ final class ChapaService
 {
     private const API_BASE = 'https://api.chapa.co/v1';
 
-    /** @var array<string, array{name:string, price:int, cadenceMonths:int}> */
+    /**
+     * Plans Chapa can charge for.
+     *
+     * `cadenceMonths > 0` is a recurring subscription — paying extends
+     * `schools.current_period_end` by BILLING_PERIOD_DAYS. `cadenceMonths === 0`
+     * is a one-time SMS top-up — paying credits `schools.sms_topup_balance`
+     * by `smsCredits` and does NOT touch the subscription period.
+     *
+     * @var array<string, array{name:string, price:int, cadenceMonths:int, smsCredits?:int}>
+     */
     public const PLANS = [
-        'school' => ['name' => 'School Pass', 'price' => 9000, 'cadenceMonths' => 3],
+        'school'    => ['name' => 'School Pass',          'price' => 11500, 'cadenceMonths' => 3],
+        'topup_1k'  => ['name' => 'SMS Top-up · 1,000',   'price' => 800,   'cadenceMonths' => 0, 'smsCredits' => 1000],
     ];
 
     public const BILLING_PERIOD_DAYS = 90;
@@ -144,7 +154,7 @@ final class ChapaService
                 $checkoutUrl = $data['data']['checkout_url'];
                 // Persist the URL + its expiry so a distracted teacher can
                 // resume the same Chapa session instead of starting a new
-                // 9,000 ETB pending row from scratch.
+                // 11,500 ETB pending row from scratch.
                 Subscription::where('id', $txRef)->update([
                     'checkout_url'        => $checkoutUrl,
                     'checkout_expires_at' => now()->addMinutes(self::CHECKOUT_TTL_MINUTES),
@@ -172,7 +182,15 @@ final class ChapaService
         }
     }
 
-    /** Idempotent. Activate the school's plan + extend the period. */
+    /**
+     * Idempotent. Activate a paid Chapa transaction. Branches on the plan:
+     *   - cadenceMonths > 0  → subscription, extends current_period_end
+     *   - cadenceMonths === 0 → one-time top-up, credits sms_topup_balance
+     *
+     * The branch is keyed off the stored Subscription row's plan code so a
+     * webhook replay always lands the same way regardless of what's in
+     * PLANS today (price changes after the fact don't re-credit).
+     */
     public function activate(string $txRef, ?string $providerRef = null): array
     {
         $sub = Subscription::find($txRef);
@@ -183,6 +201,11 @@ final class ChapaService
 
         $school = School::find($sub->school_id);
         if (! $school) return ['ok' => false, 'error' => 'School not found'];
+
+        $def = self::PLANS[$sub->plan] ?? null;
+        if (($def['cadenceMonths'] ?? 0) === 0 && ! empty($def['smsCredits'])) {
+            return $this->creditTopup($sub, $school, $def, $providerRef);
+        }
 
         $now      = now();
         $existing = $school->current_period_end?->getTimestamp() ?? 0;
@@ -201,6 +224,42 @@ final class ChapaService
         ]);
 
         return ['ok' => true, 'alreadyApplied' => false, 'schoolId' => $sub->school_id, 'periodEnd' => $periodEnd];
+    }
+
+    /**
+     * Credit a one-time SMS top-up. Atomic increment so two concurrent
+     * webhook deliveries (Chapa retries) can't double-credit — the
+     * subscription row's status flip from 'pending' to 'paid' is the
+     * idempotency guard, but we still use a raw UPDATE on the balance
+     * to avoid the read-modify-write race if anyone ever calls this
+     * outside the webhook path.
+     *
+     * @param array{name:string,price:int,cadenceMonths:int,smsCredits?:int} $def
+     */
+    private function creditTopup(Subscription $sub, School $school, array $def, ?string $providerRef): array
+    {
+        $credits = (int) ($def['smsCredits'] ?? 0);
+        $now     = now();
+
+        $sub->update([
+            'status'       => 'paid',
+            'provider_ref' => $providerRef ?? $sub->provider_ref,
+            'paid_at'      => $now,
+        ]);
+
+        \Illuminate\Support\Facades\DB::table('schools')
+            ->where('id', $school->id)
+            ->update([
+                'sms_topup_balance'  => \Illuminate\Support\Facades\DB::raw('sms_topup_balance + '.$credits),
+                'topup_purchased_at' => $now,
+            ]);
+
+        return [
+            'ok'              => true,
+            'alreadyApplied'  => false,
+            'schoolId'        => $school->id,
+            'topupCredited'   => $credits,
+        ];
     }
 
     public function fail(string $txRef, string $reason): void

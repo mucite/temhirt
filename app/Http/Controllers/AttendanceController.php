@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AttendanceSaveRequest;
 use App\Models\Attendance;
 use App\Models\School;
 use App\Models\SchoolClass;
@@ -43,6 +44,16 @@ class AttendanceController extends Controller
         // hidden, and absent SMS won't fire on save.
         $isClassDay = $me->school->isClassDay(\Carbon\CarbonImmutable::parse($date));
 
+        // Noon cutoff for *today*. Attendance has to be marked in the
+        // morning so a parent's "is my kid in class?" question gets a
+        // useful answer before lunch — a 2pm absent SMS for a kid who
+        // didn't show that morning is just guilt-tripping the family
+        // about something they could have addressed hours earlier.
+        // Past dates are read-only via $isPast; this only locks today.
+        $todayLocal       = \Carbon\CarbonImmutable::now('Africa/Addis_Ababa');
+        $isToday          = $date === $todayDate;
+        $isAfterNoonToday = $isToday && $todayLocal->hour >= 12;
+
         // Pull existing rows for that day, then build the records map. On
         // a class day with no record yet, default to `absent` so the
         // teacher actively confirms presence. On a non-class-day we leave
@@ -80,39 +91,23 @@ class AttendanceController extends Controller
             'activeClass' => $active,
             'classes'     => $available,
             'date'        => $date,
-            'isToday'     => $date === $todayDate,
+            'isToday'     => $isToday,
             'isPast'      => $date < $todayDate,
             'isClassDay'  => $isClassDay,
+            'isAfterNoonToday' => $isAfterNoonToday,
             'isPrimaryTeacher' => $isPrimaryTeacher,
             'students'    => $students,
             'school'      => $me->school,
         ]);
     }
 
-    public function save(Request $request, SmsService $sms)
+    public function save(AttendanceSaveRequest $request, SmsService $sms)
     {
-        // Form submits `records` as a JSON string. Decode before validation.
-        if (is_string($request->input('records'))) {
-            $decoded = json_decode($request->input('records'), true);
-            $request->merge(['records' => is_array($decoded) ? $decoded : []]);
-        }
-
-        $data = $request->validate([
-            'class_id'         => 'required|string',
-            'date'             => 'required|date_format:Y-m-d',
-            'records'          => 'required|array',
-            'records.*.id'     => 'required|string',
-            'records.*.status' => 'required|in:present,absent',
-        ]);
-
-        // Attendance can only be recorded for TODAY. Past days are read-only
-        // (the day already happened) and future days are nonsensical. The UI
-        // disables the form for those cases — this is the server backstop.
-        if ($data['date'] !== now()->toDateString()) {
-            return back()->with('error', __('att.error.notToday'));
-        }
-
-        $me = $request->attributes->get('me');
+        // Structural validation, JSON-decode, same-day check, and noon
+        // cutoff are all handled in AttendanceSaveRequest. What remains
+        // here is tenant-scoped authorization and the actual write.
+        $data = $request->validated();
+        $me   = $request->attributes->get('me');
 
         // Class-day gate: refuse to save (and absent-SMS-blast) on a day
         // the school doesn't run. The UI hides the form, this is the

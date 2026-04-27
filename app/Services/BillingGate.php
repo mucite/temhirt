@@ -16,12 +16,14 @@ use App\Models\School;
  */
 final class BillingGate
 {
-    public const STATE_TRIAL_ACTIVE   = 'trial_active';
-    public const STATE_TRIAL_EXPIRED  = 'trial_expired';
-    public const STATE_PAID_ACTIVE    = 'paid_active';
-    public const STATE_PAID_GRACE     = 'paid_grace';
-    public const STATE_PAID_EXPIRED   = 'paid_expired';
-    public const STATE_MISSING        = 'missing';
+    public const STATE_TRIAL_ACTIVE             = 'trial_active';
+    public const STATE_TRIAL_EXPIRED            = 'trial_expired';
+    public const STATE_PAID_ACTIVE              = 'paid_active';
+    public const STATE_PAID_MONTHLY_EXHAUSTED   = 'paid_monthly_exhausted';
+    public const STATE_PAID_GRACE               = 'paid_grace';
+    public const STATE_PAID_EXPIRED             = 'paid_expired';
+    public const STATE_SUSPENDED                = 'suspended';
+    public const STATE_MISSING                  = 'missing';
 
     /**
      * Trial SMS cap. Schools in trial can send at most this many SMS
@@ -30,6 +32,36 @@ final class BillingGate
      * to a class) but not enough to free-ride at the founder's expense.
      */
     public const TRIAL_SMS_CAP = 300;
+
+    /**
+     * Monthly SMS cap for paid (non-trial) plans. Sized to cover daily
+     * attendance + grades + ~5 announcements/mo at any school size up to
+     * STUDENT_CAP (800). Schools that legitimately send more buy a top-up
+     * bundle — that's the upsell path, not a punishment.
+     *
+     * The cap is per *calendar* month. Resets at 00:00 on the 1st in
+     * Africa/Addis_Ababa (matches school-billing-cycle convention).
+     */
+    public const MONTHLY_SMS_CAP = 5000;
+
+    /**
+     * Daily SMS cap for paid plans — anti-runaway guard. The monthly
+     * average works out to ~227/day (5000/22 school days), but real
+     * usage is bursty: most days are quiet (just attendance, ~50 SMS)
+     * and announcement days spike to ~800 in a single click. A flat-
+     * average daily cap would refuse every broadcast.
+     *
+     * 1,000 = one full broadcast (800 parents) + a typical attendance
+     * day (~40 absent) + headroom for a grade burst or fee reminders.
+     * Stops a runaway day (somebody sending the same announcement four
+     * times by mistake) from eating 30% of the monthly bucket before
+     * support notices.
+     *
+     * Unlike the monthly cap, top-ups DO NOT extend this. The daily cap
+     * is a hard ceiling per calendar day in Africa/Addis_Ababa — its
+     * job is to bound damage, not to be a paywall.
+     */
+    public const DAILY_SMS_CAP = 1000;
 
     /**
      * Grace period after a paid plan's `current_period_end` during which
@@ -66,6 +98,24 @@ final class BillingGate
         }
 
         $now = now();
+
+        // Highest-priority gate: platform-admin suspension. Overrides any
+        // plan/cap state — a suspended school cannot send SMS no matter
+        // what tier they're on or how many top-ups they have. Cleared by
+        // the unsuspend admin action; admin_actions table holds the
+        // append-only audit trail for both directions.
+        if ($school->suspended_at !== null) {
+            return [
+                'active'    => false,
+                'state'     => self::STATE_SUSPENDED,
+                'plan'      => $school->plan,
+                'expiresAt' => null,
+                'daysLeft'  => 0,
+                'reason'    => $school->suspended_reason
+                    ? 'Suspended by platform admin: '.$school->suspended_reason
+                    : 'Suspended by platform admin.',
+            ];
+        }
 
         if ($school->plan === 'trial') {
             $ends    = $school->trial_ends_at;
@@ -115,14 +165,61 @@ final class BillingGate
         }
 
         if ($ends->isFuture()) {
+            // Monthly SMS bucket — counted within the current calendar month
+            // in Africa/Addis_Ababa so it lines up with how a principal
+            // thinks ("this month I sent…"). Counts only billable sends
+            // (sent + delivered); pending/failed/skipped don't bill so
+            // they don't deplete the bucket.
+            $localNow   = $now->copy()->setTimezone('Africa/Addis_Ababa');
+            $monthStart = $localNow->copy()->startOfMonth();
+            $dayStart   = $localNow->copy()->startOfDay();
+
+            // One query for both windows is cheaper than two on a hot path.
+            $sent = \App\Models\SmsMessage::where('school_id', $schoolId)
+                ->whereIn('status', ['sent', 'delivered'])
+                ->where('created_at', '>=', $monthStart)
+                ->get(['created_at']);
+            $monthlyUsed = $sent->count();
+            $dailyUsed   = $sent->filter(fn ($r) => $r->created_at >= $dayStart)->count();
+
+            $monthlyRemaining = max(0, self::MONTHLY_SMS_CAP - $monthlyUsed);
+            $dailyRemaining   = max(0, self::DAILY_SMS_CAP   - $dailyUsed);
+            $topupBalance     = (int) ($school->sms_topup_balance ?? 0);
+
+            // Effective remaining = (monthly bucket + top-up balance), but
+            // never more than what's left in today's hard daily ceiling.
+            // Top-ups can save a stretched month; they cannot break a
+            // runaway day.
+            $effectiveRemaining = min(
+                $dailyRemaining,
+                $monthlyRemaining + $topupBalance,
+            );
+            $exhausted = $effectiveRemaining === 0;
+            $dailyExhausted = $dailyRemaining === 0;
+            $monthlyAndTopupGone = ($monthlyRemaining + $topupBalance) === 0;
+
             return [
-                'active'    => true,
-                'state'     => self::STATE_PAID_ACTIVE,
-                'plan'      => $school->plan,
-                'expiresAt' => $ends,
-                'daysLeft'  => max(0, (int) ceil($now->diffInSeconds($ends, false) / 86400)),
-                'inGracePeriod' => false,
-                'reason'    => null,
+                'active'             => ! $exhausted,
+                'state'              => $exhausted
+                    ? self::STATE_PAID_MONTHLY_EXHAUSTED
+                    : self::STATE_PAID_ACTIVE,
+                'plan'               => $school->plan,
+                'expiresAt'          => $ends,
+                'daysLeft'           => max(0, (int) ceil($now->diffInSeconds($ends, false) / 86400)),
+                'inGracePeriod'      => false,
+                'monthlyUsed'        => $monthlyUsed,
+                'monthlyCap'         => self::MONTHLY_SMS_CAP,
+                'monthlyRemaining'   => $monthlyRemaining,
+                'dailyUsed'          => $dailyUsed,
+                'dailyCap'           => self::DAILY_SMS_CAP,
+                'dailyRemaining'     => $dailyRemaining,
+                'topupBalance'       => $topupBalance,
+                'effectiveRemaining' => $effectiveRemaining,
+                'reason'             => $exhausted
+                    ? ($dailyExhausted && ! $monthlyAndTopupGone
+                        ? 'Daily SMS limit reached. Sending resumes tomorrow morning.'
+                        : 'Monthly SMS limit reached and no top-up balance left. Buy a top-up bundle to keep sending.')
+                    : null,
             ];
         }
 
