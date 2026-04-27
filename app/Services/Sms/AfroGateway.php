@@ -9,9 +9,6 @@ use Illuminate\Support\Facades\Log;
  * AfroMessage implementation of the SmsGateway contract. The rest of the
  * app depends on the SmsGateway interface, so swapping providers is a
  * one-binding change in AppServiceProvider.
- *
- * In dev mode (no SMS_API_KEY) sends are mocked: the body is logged and a
- * fake providerRef returned so the rest of the pipeline can continue.
  */
 final class AfroGateway implements SmsGateway
 {
@@ -20,21 +17,16 @@ final class AfroGateway implements SmsGateway
 
     public function send(string $to, string $body, ?string $senderOverride = null): array
     {
-        $apiKey      = (string) config('services.sms.api_key', '');
-        $sender      = $senderOverride ?: (string) config('services.sms.sender', 'SCHOOL');
-        $identifier  = (string) config('services.sms.identifier_id', '');
-
-        if ($apiKey === '' || $identifier === '') {
-            Log::info('[SMS MOCK] '.$to.' — '.$body);
-            return ['success' => true, 'providerRef' => 'mock_'.now()->timestamp];
-        }
+        $apiKey = (string) config('services.sms.api_key', '');
+        $sender = $senderOverride ?: (string) config('services.sms.sender', 'SCHOOL');
 
         try {
             // GET form is the most reliable for Unicode (Amharic) bodies.
+            // The Bearer JWT already encodes the identifier — passing a
+            // `from` makes AfroMessage return 401-12.
             $res = Http::withToken($apiKey)
                 ->timeout(10)
                 ->get(self::ENDPOINT, [
-                    'from'    => $identifier,
                     'sender'  => $sender,
                     'to'      => $to,
                     'message' => $body,
@@ -47,7 +39,8 @@ final class AfroGateway implements SmsGateway
 
             $data = json_decode($raw, true);
             if (! is_array($data)) {
-                $snippet = mb_substr(preg_replace('/\s+/', ' ', $raw), 0, 140);
+                $snippet = mb_substr(preg_replace('/\s+/', ' ', $raw), 0, 200);
+                Log::warning('[SMS] provider returned non-JSON', ['status' => $res->status(), 'body' => $raw]);
                 return ['success' => false, 'error' => "SMS provider non-JSON ({$res->status()}): {$snippet}"];
             }
 
@@ -88,17 +81,12 @@ final class AfroGateway implements SmsGateway
             return ['success' => true, 'campaignId' => null];
         }
 
-        $apiKey      = (string) config('services.sms.api_key', '');
-        $sender      = $senderOverride ?: (string) config('services.sms.sender', 'SCHOOL');
-        $identifier  = (string) config('services.sms.identifier_id', '');
+        $apiKey = (string) config('services.sms.api_key', '');
+        $sender = $senderOverride ?: (string) config('services.sms.sender', 'SCHOOL');
 
-        if ($apiKey === '' || $identifier === '') {
-            Log::info("[SMS BULK MOCK] {$count} recipients via sender={$sender}");
-            return ['success' => true, 'campaignId' => 'mock_'.now()->timestamp];
-        }
-
+        // The Bearer JWT already encodes the identifier — passing a `from`
+        // makes AfroMessage return 401-12.
         $body = array_merge($payload, [
-            'from'     => $identifier,
             'sender'   => $sender,
             'campaign' => $campaignName ?: 'temhirt_'.now()->format('Ymd_His'),
         ]);
@@ -112,7 +100,8 @@ final class AfroGateway implements SmsGateway
 
             $data = $res->json();
             if (! is_array($data)) {
-                $snippet = mb_substr(preg_replace('/\s+/', ' ', $res->body() ?: ''), 0, 140);
+                $snippet = mb_substr(preg_replace('/\s+/', ' ', $res->body() ?: ''), 0, 200);
+                Log::warning('[SMS] provider returned non-JSON (bulk)', ['status' => $res->status(), 'body' => $res->body() ?: '']);
                 return ['success' => false, 'error' => "SMS provider bulk non-JSON ({$res->status()}): {$snippet}"];
             }
 

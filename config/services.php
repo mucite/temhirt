@@ -10,7 +10,6 @@ return [
         'driver'        => env('SMS_DRIVER', 'afromessage'),
         'api_key'       => env('SMS_API_KEY', env('AFRO_SMS_API_KEY')),
         'sender'        => env('SMS_SENDER', env('AFRO_SMS_SENDER', 'SCHOOL')),
-        'identifier_id' => env('SMS_IDENTIFIER_ID', env('AFRO_SMS_IDENTIFIER_ID')),
 
         // Cost + capacity book-keeping for the platform-side dashboard.
         // These come from the AfroMessage tier you're currently on; update

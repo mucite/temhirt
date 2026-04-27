@@ -67,7 +67,7 @@ php artisan test
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`
 - [ ] `php artisan key:generate`
 - [ ] Real `DB_*` credentials
-- [ ] `AFRO_SMS_API_KEY` + `AFRO_SMS_SENDER` + `AFRO_SMS_IDENTIFIER_ID`
+- [ ] `SMS_API_KEY` + `SMS_SENDER`
 - [ ] `CHAPA_SECRET_KEY` + `CHAPA_WEBHOOK_SECRET`
 - [ ] `APP_URL=https://your-domain.et`
 - [ ] Webhook URL set in Chapa dashboard → `https://your-domain.et/api/webhooks/chapa`

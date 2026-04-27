@@ -59,8 +59,7 @@ Critical ones:
 | `LOG_CHANNEL` | `daily` (rotates files) |
 | `DB_HOST` / `DB_PORT` / `DB_DATABASE` / `DB_USERNAME` / `DB_PASSWORD` | from step 1 |
 | `SMS_DRIVER` | `afromessage` |
-| `SMS_API_KEY` | live AfroMessage API key |
-| `SMS_IDENTIFIER_ID` | live AfroMessage identifier |
+| `SMS_API_KEY` | live AfroMessage API key (JWT — identifier is embedded) |
 | `SMS_SENDER` | your registered sender ID (e.g., `TEMHIRT`) |
 | `SMS_TIER` | `small` / `medium` / `enterprise` (current AfroMessage plan) |
 | `CHAPA_SECRET_KEY` | live Chapa secret (`CHASECK-...`, NOT `CHASECK_TEST-...`) |
