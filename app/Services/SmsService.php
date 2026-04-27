@@ -436,15 +436,23 @@ final class SmsService
         foreach ($byLang as $lang => $langRows) {
             $phones = array_column($langRows, 'recipient_phone');
             $body   = $bodyByLang[$lang];
-            $campaignName = "temhirt_{$type}_{$lang}_".now()->format('Ymd_His');
 
-            $result = $this->gateway->bulkSendSameBody($phones, $body, $sender, $campaignName);
+            // One recipient → /api/send. Two or more → /api/bulk_send.
+            // The bulk endpoint misbehaves on single-entry payloads.
+            if (count($phones) === 1) {
+                $result = $this->gateway->send($phones[0], $body, $sender);
+                $providerRef = $result['providerRef'] ?? null;
+            } else {
+                $campaignName = "temhirt_{$type}_{$lang}_".now()->format('Ymd_His');
+                $result = $this->gateway->bulkSendSameBody($phones, $body, $sender, $campaignName);
+                $providerRef = $result['campaignId'] ?? null;
+            }
 
             $ids = array_column($langRows, 'id');
             if ($result['success']) {
                 SmsMessage::whereIn('id', $ids)->update([
                     'status'       => 'sent',  // optimistic — real per-message status arrives via statusCallback
-                    'provider_ref' => $result['campaignId'] ?? null,
+                    'provider_ref' => $providerRef,
                     'sent_at'      => now(),
                 ]);
                 $succeeded += count($langRows);

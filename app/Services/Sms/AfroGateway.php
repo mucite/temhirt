@@ -62,40 +62,16 @@ final class AfroGateway implements SmsGateway
 
     public function bulkSendSameBody(array $phones, string $body, ?string $senderOverride = null, ?string $campaignName = null): array
     {
-        $phones = array_values($phones);
-        if (count($phones) === 1) {
-            return $this->oneAsBulk($phones[0], $body, $senderOverride);
-        }
         return $this->bulkPost([
-            'to'      => $phones,
+            'to'      => array_values($phones),
             'message' => $body,
         ], $senderOverride, $campaignName, count($phones));
     }
 
     public function bulkSendPersonalized(array $items, ?string $senderOverride = null, ?string $campaignName = null): array
     {
-        if (count($items) === 1) {
-            return $this->oneAsBulk($items[0]['phone'], $items[0]['body'], $senderOverride);
-        }
         $to = array_map(fn ($i) => ['to' => $i['phone'], 'message' => $i['body']], $items);
         return $this->bulkPost(['to' => $to], $senderOverride, $campaignName, count($items));
-    }
-
-    /**
-     * Single-recipient "bulk" — AfroMessage's /api/bulk_send misbehaves
-     * with one entry, so we go through the proven /api/send path and
-     * shape the result like a one-row campaign for the caller.
-     *
-     * @return array{success:bool, campaignId?:string, error?:string}
-     */
-    private function oneAsBulk(string $phone, string $body, ?string $senderOverride): array
-    {
-        $r = $this->send($phone, $body, $senderOverride);
-        return [
-            'success'    => $r['success'],
-            'campaignId' => $r['providerRef'] ?? null,
-            'error'      => $r['error'] ?? null,
-        ];
     }
 
     /** @return array{success:bool, campaignId?:string, error?:string} */
