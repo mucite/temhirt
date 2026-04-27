@@ -117,10 +117,49 @@ class AuthController extends Controller
             ]);
         });
 
+        // Real-time alert to the platform admin so a salesperson-driven
+        // signup doesn't sit unverified for a day. Sent from the
+        // platform-admin school context (TenantContext::runWithout) so
+        // it bills platform side, not the new school. Failures are
+        // swallowed — the signup itself must not depend on alerting
+        // working (e.g., quiet-hour or AfroMessage outage).
+        $this->notifyAdminOfSignup($user);
+
         // Land on phone verification (OTP) instead of the dashboard. The
         // ?send=1 flag tells the verify page to fire the SMS on first GET
         // so the user doesn't have to click a "send code" button first.
         return $this->beginSession($user, '/verify-phone?send=1');
+    }
+
+    /**
+     * Page the founder when a school signs up with KYC pending. Best
+     * effort — a delivery failure must not break the signup flow.
+     */
+    private function notifyAdminOfSignup(User $newPrincipal): void
+    {
+        $adminPhone = (string) config('services.support.phone', '');
+        if ($adminPhone === '') return;
+
+        try {
+            \App\Support\TenantContext::runWithout(function () use ($adminPhone, $newPrincipal) {
+                app(\App\Services\SmsService::class)->send(
+                    'platform-admin',
+                    'Platform Admin',
+                    $adminPhone,
+                    'admin_new_signup',
+                    [
+                        'schoolName'    => $newPrincipal->school?->name ?? 'New school',
+                        'principalName' => $newPrincipal->name,
+                        'phone'         => $newPrincipal->phone,
+                    ],
+                    'en',
+                    $newPrincipal->school_id,
+                    null,
+                );
+            });
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('[ADMIN ALERT] failed', ['err' => $e->getMessage()]);
+        }
     }
 
     /**

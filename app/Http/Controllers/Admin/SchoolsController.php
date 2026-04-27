@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminAction;
 use App\Models\School;
 use App\Models\SmsMessage;
 use App\Models\Student;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\BillingGate;
 use App\Services\SmsService;
 use App\Support\EthiopianPhone;
 use App\Support\TenantContext;
@@ -70,8 +72,8 @@ class SchoolsController extends Controller
 
         $schools = $base->paginate(15)->withQueryString();
 
-        // Decorate each row in one batch — student counts + principal phone.
-        // Avoids N+1 across the page.
+        // Decorate each row in one batch — student counts + principal phone
+        // + this-month SMS usage. Avoids N+1 across the page.
         $schoolIds = $schools->pluck('id');
         $studentCounts = \App\Models\Student::whereIn('school_id', $schoolIds)
             ->where('is_active', true)
@@ -86,12 +88,30 @@ class SchoolsController extends Controller
             ->get()
             ->keyBy('school_id');
 
-        $schools->getCollection()->each(function ($s) use ($studentCounts, $principalPhones) {
+        // Monthly SMS usage per school — same window as BillingGate uses
+        // (calendar month in Africa/Addis_Ababa). Cheap aggregate.
+        $monthStart = now()->setTimezone('Africa/Addis_Ababa')->startOfMonth();
+        $monthlyUsed = \App\Models\SmsMessage::whereIn('school_id', $schoolIds)
+            ->whereIn('status', ['sent', 'delivered'])
+            ->where('created_at', '>=', $monthStart)
+            ->selectRaw('school_id, count(*) as c')
+            ->groupBy('school_id')
+            ->pluck('c', 'school_id');
+
+        $schools->getCollection()->each(function ($s) use ($studentCounts, $principalPhones, $monthlyUsed) {
             $s->student_count = (int) ($studentCounts[$s->id] ?? 0);
             $p = $principalPhones[$s->id] ?? null;
             $s->principal_name  = $p->name  ?? null;
             $s->principal_phone = $p->phone ?? null;
             $s->principal_email = $p->email ?? null;
+
+            // Per-school SMS usage decoration. Only meaningful for paid
+            // schools (trial uses a different gate). Trial rows get null
+            // and the view skips the badge.
+            $cap = \App\Services\BillingGate::MONTHLY_SMS_CAP;
+            $s->monthly_sms_used = $s->plan === 'trial' ? null : (int) ($monthlyUsed[$s->id] ?? 0);
+            $s->monthly_sms_pct  = $s->plan === 'trial' ? null
+                : ($cap > 0 ? (int) round((($monthlyUsed[$s->id] ?? 0) / $cap) * 100) : 0);
 
             // Lifecycle state — same shape as BillingGate::status() returns
             // but cheap (no extra query, just compute from columns we have).
@@ -191,12 +211,22 @@ class SchoolsController extends Controller
                          sum(case when status = \'failed\' then 1 else 0 end) as failed')
             ->first();
 
+        // Recent admin actions on this school. Includes comps, extensions,
+        // suspensions — distinct from the kyc_notes audit which only covers
+        // verify/reject decisions.
+        $adminActions = AdminAction::where('school_id', $row->id)
+            ->with('admin:id,name')
+            ->orderByDesc('created_at')
+            ->limit(10)
+            ->get();
+
         return view('admin.schools.show', [
-            'school'      => $row,
-            'principal'   => $principal,
-            'studentCount'=> $studentCount,
-            'subs'        => $subs,
-            'smsTotals'   => $smsTotals,
+            'school'       => $row,
+            'principal'    => $principal,
+            'studentCount' => $studentCount,
+            'subs'         => $subs,
+            'smsTotals'    => $smsTotals,
+            'adminActions' => $adminActions,
         ]);
     }
 
@@ -375,5 +405,203 @@ class SchoolsController extends Controller
         $line  = "[{$stamp}] {$action} by {$actor->name}";
         if ($note) $line .= ': '.$note;
         return $existing ? trim($existing).PHP_EOL.$line : $line;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Platform-admin operational levers
+    |--------------------------------------------------------------------------
+    | Each of these writes one row to admin_actions so we have a permanent
+    | audit trail of "who comped/extended/suspended what, when, and why."
+    | The reason field is required for destructive actions (suspend,
+    | extend) and optional for additive ones (comp top-up).
+    */
+
+    /**
+     * Credit free SMS to a school's top-up balance. Used for support
+     * gestures, dispute resolution, or PR ("you had a bad week, here's
+     * 500 SMS on us"). Pure margin gift — no Chapa, no money moves.
+     *
+     * Idempotency: each form submit creates exactly one credit + one
+     * audit row. We don't dedupe across submits because gifting twice
+     * may be intentional ("yes, give them another 500 too").
+     */
+    public function compTopup(Request $request, string $school)
+    {
+        $row = School::findOrFail($school);
+        $me  = $request->attributes->get('me');
+
+        $data = $request->validate([
+            'credits' => 'required|integer|min:1|max:10000',
+            'reason'  => 'nullable|string|max:500',
+        ]);
+
+        DB::table('schools')->where('id', $row->id)->update([
+            'sms_topup_balance'  => DB::raw('sms_topup_balance + '.(int) $data['credits']),
+            'topup_purchased_at' => now(),
+        ]);
+
+        $this->logAdminAction($me, $row, 'comp_topup', [
+            'credits' => (int) $data['credits'],
+        ], $data['reason'] ?? null);
+
+        return back()->with('toast', __('admin.schools.toast.compTopup', [
+            'credits' => number_format((int) $data['credits']),
+            'name'    => $row->name,
+        ]));
+    }
+
+    /**
+     * Push trial_ends_at forward by N days. Doesn't reset the SMS-cap
+     * counter (BillingGate counts SMS lifetime in trial), so if the school
+     * is over the trial cap, this won't unblock SMS — extendPeriod is the
+     * right lever there.
+     */
+    public function extendTrial(Request $request, string $school)
+    {
+        $row = School::findOrFail($school);
+        $me  = $request->attributes->get('me');
+
+        if ($row->plan !== 'trial') {
+            return back()->with('error', __('admin.schools.error.notTrial'));
+        }
+
+        $data = $request->validate([
+            'days'   => 'required|integer|min:1|max:90',
+            'reason' => 'required|string|min:3|max:500',
+        ]);
+
+        $base = $row->trial_ends_at && $row->trial_ends_at->isFuture()
+            ? $row->trial_ends_at
+            : now();
+        $new  = $base->copy()->addDays((int) $data['days']);
+
+        $row->update(['trial_ends_at' => $new]);
+
+        $this->logAdminAction($me, $row, 'extend_trial', [
+            'days'         => (int) $data['days'],
+            'previous'     => optional($row->getOriginal('trial_ends_at'))->toIso8601String(),
+            'new'          => $new->toIso8601String(),
+        ], $data['reason']);
+
+        return back()->with('toast', __('admin.schools.toast.extendTrial', [
+            'days' => $data['days'],
+            'date' => $new->format('Y-m-d'),
+        ]));
+    }
+
+    /**
+     * Comp / extend a paid period. Sets plan='school' and pushes
+     * current_period_end out by N days. Used for refunds without going
+     * through Chapa, for honoring outage credits, or for granting paid
+     * access to schools that paid offline (cash). Forces plan to
+     * 'school' so a still-trial school becomes paid by this single
+     * action — common for "we did the in-person handshake."
+     */
+    public function extendPeriod(Request $request, string $school)
+    {
+        $row = School::findOrFail($school);
+        $me  = $request->attributes->get('me');
+
+        $data = $request->validate([
+            'days'   => 'required|integer|min:1|max:730',
+            'reason' => 'required|string|min:3|max:500',
+        ]);
+
+        $base = $row->current_period_end && $row->current_period_end->isFuture()
+            ? $row->current_period_end
+            : now();
+        $new  = $base->copy()->addDays((int) $data['days']);
+
+        $row->update([
+            'plan'               => 'school',
+            'current_period_end' => $new,
+        ]);
+
+        $this->logAdminAction($me, $row, 'extend_period', [
+            'days'     => (int) $data['days'],
+            'previous' => optional($row->getOriginal('current_period_end'))->toIso8601String(),
+            'new'      => $new->toIso8601String(),
+            'priorPlan'=> $row->getOriginal('plan'),
+        ], $data['reason']);
+
+        return back()->with('toast', __('admin.schools.toast.extendPeriod', [
+            'days' => $data['days'],
+            'date' => $new->format('Y-m-d'),
+        ]));
+    }
+
+    /**
+     * Suspend a school — refuses all SMS regardless of plan/cap.
+     * Reason is required and surfaced to the principal in the dashboard
+     * banner via BillingGate's 'reason' field. Idempotent.
+     */
+    public function suspend(Request $request, string $school)
+    {
+        $row = School::findOrFail($school);
+        $me  = $request->attributes->get('me');
+
+        $data = $request->validate([
+            'reason' => 'required|string|min:3|max:500',
+        ]);
+
+        if ($row->suspended_at !== null) {
+            return back()->with('error', __('admin.schools.error.alreadySuspended'));
+        }
+
+        $row->update([
+            'suspended_at'     => now(),
+            'suspended_reason' => $data['reason'],
+            'suspended_by'     => $me->id,
+        ]);
+
+        $this->logAdminAction($me, $row, 'suspend', [], $data['reason']);
+
+        return back()->with('toast', __('admin.schools.toast.suspended', ['name' => $row->name]));
+    }
+
+    /**
+     * Lift a suspension. Reason is optional but recommended — the audit
+     * trail benefits from "why we trusted them again."
+     */
+    public function unsuspend(Request $request, string $school)
+    {
+        $row = School::findOrFail($school);
+        $me  = $request->attributes->get('me');
+
+        $data = $request->validate([
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        if ($row->suspended_at === null) {
+            return back()->with('error', __('admin.schools.error.notSuspended'));
+        }
+
+        $priorReason = $row->suspended_reason;
+
+        $row->update([
+            'suspended_at'     => null,
+            'suspended_reason' => null,
+            'suspended_by'     => null,
+        ]);
+
+        $this->logAdminAction($me, $row, 'unsuspend', [
+            'priorSuspendedReason' => $priorReason,
+        ], $data['reason'] ?? null);
+
+        return back()->with('toast', __('admin.schools.toast.unsuspended', ['name' => $row->name]));
+    }
+
+    /** Single source of truth for writing audit rows. Keeps payloads consistent. */
+    private function logAdminAction(User $admin, School $school, string $action, array $payload, ?string $reason): void
+    {
+        AdminAction::create([
+            'admin_id'   => $admin->id,
+            'school_id'  => $school->id,
+            'action'     => $action,
+            'payload'    => $payload,
+            'reason'     => $reason ? mb_substr($reason, 0, 500) : null,
+            'created_at' => now(),
+        ]);
     }
 }

@@ -181,6 +181,19 @@
               <span>{{ __($s->region ?? '—') }}{{ $s->city ? ' · '.$s->city : '' }}</span>
               <span class="text-[var(--color-ink-faint)]">·</span>
               <span class="tabular-nums">{{ __('admin.schools.list.studentCount', ['count' => number_format($s->student_count)]) }}</span>
+              @if ($s->monthly_sms_used !== null)
+                <span class="text-[var(--color-ink-faint)]">·</span>
+                @php
+                  $smsColor = $s->monthly_sms_pct >= 100 ? 'text-[var(--color-danger)]'
+                            : ($s->monthly_sms_pct >= 80  ? 'text-[var(--color-warning)]' : '');
+                @endphp
+                <span class="tabular-nums {{ $smsColor }}">
+                  {{ number_format($s->monthly_sms_used) }}/{{ number_format(\App\Services\BillingGate::MONTHLY_SMS_CAP) }} SMS
+                  @if (($s->sms_topup_balance ?? 0) > 0)
+                    <span class="text-[var(--color-ink-faint)]">+ {{ number_format($s->sms_topup_balance) }} top-up</span>
+                  @endif
+                </span>
+              @endif
             </div>
           </div>
 

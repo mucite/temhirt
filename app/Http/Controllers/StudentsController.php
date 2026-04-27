@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StudentStoreRequest;
+use App\Http\Requests\StudentUpdateRequest;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Attendance;
@@ -72,24 +74,10 @@ class StudentsController extends Controller
         return view('students.show', compact('profile', 'grades', 'attendance', 'sms', 'canSendNote'));
     }
 
-    public function store(Request $request, SmsService $sms)
+    public function store(StudentStoreRequest $request, SmsService $sms)
     {
-        // Normalize the phone before validation so the form accepts any
-        // reasonable Ethiopian shape (0911..., 911..., +251 911...).
-        if ($raw = $request->input('parent_phone')) {
-            $normalized = EthiopianPhone::normalize($raw);
-            if ($normalized) $request->merge(['parent_phone' => $normalized]);
-        }
-
-        $data = $request->validate([
-            'name'             => 'required|string|min:2|max:100',
-            'parent_name'      => 'required|string|min:2|max:100',
-            'parent_phone'     => 'required|regex:/^0\d{9}$/',
-            'class_id'         => 'required|string',
-            'parent_language'  => 'nullable|in:am,en',
-        ]);
-
-        $me = $request->attributes->get('me');
+        $data = $request->validated();
+        $me   = $request->attributes->get('me');
 
         // Class must belong to this school. Teachers also need access to it.
         $classOk = SchoolClass::where('id', $data['class_id'])
@@ -160,23 +148,10 @@ class StudentsController extends Controller
         return back()->with('toast', __('stu.toast.added', ['name' => $data['name']]));
     }
 
-    public function update(Request $request, string $student)
+    public function update(StudentUpdateRequest $request, string $student)
     {
-        // Normalize phone before validation, same as store().
-        if ($raw = $request->input('parent_phone')) {
-            $normalized = EthiopianPhone::normalize($raw);
-            if ($normalized) $request->merge(['parent_phone' => $normalized]);
-        }
-
-        $data = $request->validate([
-            'name'             => 'sometimes|string|min:2|max:100',
-            'parent_name'      => 'sometimes|string|min:2|max:100',
-            'parent_phone'     => 'sometimes|regex:/^0\d{9}$/',
-            'class_id'         => 'sometimes|string',
-            'parent_language'  => 'sometimes|in:am,en',
-        ]);
-
-        $me = $request->attributes->get('me');
+        $data = $request->validated();
+        $me   = $request->attributes->get('me');
 
         // The student must belong to this school. firstOrFail covers
         // "doesn't exist" and "belongs to another school" identically.

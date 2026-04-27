@@ -9,6 +9,7 @@ use App\Models\Subscription;
 use App\Services\BillingGate;
 use App\Services\ChapaService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Platform-operator dashboard. The single screen the founder lands on
@@ -47,14 +48,26 @@ class DashboardController extends Controller
         // ── Sales ──────────────────────────────────────────
         // Revenue = paid subscriptions in window. Pre-VAT (what you keep
         // after remitting 15% VAT) so the number is "what's actually mine".
+        // Split subscription revenue from top-up revenue so MRR (recurring)
+        // vs one-time isn't muddled — top-ups are in 'topup_*' plan codes.
         $vat = 1 + ((float) config('services.sms.vat_pct', 15) / 100);
+
         $revenueQuarterGross = Subscription::where('status', 'paid')
             ->where('paid_at', '>=', $startOfQuarter)->sum('amount');
         $revenueMonthGross = Subscription::where('status', 'paid')
             ->where('paid_at', '>=', $startOfMonth)->sum('amount');
 
-        $revenueQuarterNet = round($revenueQuarterGross / $vat, 2);
-        $revenueMonthNet   = round($revenueMonthGross / $vat, 2);
+        $subRevenueMonthGross = Subscription::where('status', 'paid')
+            ->where('plan', 'not like', 'topup%')
+            ->where('paid_at', '>=', $startOfMonth)->sum('amount');
+        $topupRevenueMonthGross = Subscription::where('status', 'paid')
+            ->where('plan', 'like', 'topup%')
+            ->where('paid_at', '>=', $startOfMonth)->sum('amount');
+
+        $revenueQuarterNet      = round($revenueQuarterGross / $vat, 2);
+        $revenueMonthNet        = round($revenueMonthGross / $vat, 2);
+        $subRevenueMonthNet     = round($subRevenueMonthGross / $vat, 2);
+        $topupRevenueMonthNet   = round($topupRevenueMonthGross / $vat, 2);
 
         // MRR = active paid subs × monthly price. Plan price is stored as
         // a quarterly fee — divide by cadence months.
@@ -131,6 +144,97 @@ class DashboardController extends Controller
         $fixedTotal            = $planFeeWithVat + $hostingFee;
         $breakEvenSchools      = (int) ceil($fixedTotal / $contributionPerSchool);
 
+        // ── Cap pressure ───────────────────────────────────
+        // Per-school usage against the daily/monthly caps for paid schools
+        // only (trial schools have a different gate, no per-day quota).
+        // Two queries: one for monthly+daily SMS counts grouped by school,
+        // one for the school metadata. Joined in PHP — N is small (paying
+        // schools), so the round-trip cost is negligible vs a SQL CASE-WHEN.
+        $localNow = $now->copy()->setTimezone('Africa/Addis_Ababa');
+        $localMonthStart = $localNow->copy()->startOfMonth();
+        $localDayStart   = $localNow->copy()->startOfDay();
+
+        $paidSchoolIds = School::where('id', '!=', 'platform-admin')
+            ->where('plan', '!=', 'trial')
+            ->pluck('id');
+
+        // Single grouped query: monthlyUsed + dailyUsed per paid school.
+        // SUM(IF(...)) is cheaper than two separate aggregates.
+        $usageRows = SmsMessage::whereIn('school_id', $paidSchoolIds)
+            ->whereIn('status', ['sent', 'delivered'])
+            ->where('created_at', '>=', $localMonthStart)
+            ->selectRaw('school_id,
+                         count(*) as monthly_used,
+                         SUM(IF(created_at >= ?, 1, 0)) as daily_used',
+                [$localDayStart])
+            ->groupBy('school_id')
+            ->get()
+            ->keyBy('school_id');
+
+        $capPressure = School::whereIn('id', $paidSchoolIds)
+            ->select(['id', 'name', 'sms_topup_balance', 'topup_purchased_at', 'current_period_end'])
+            ->get()
+            ->map(function ($s) use ($usageRows) {
+                $r = $usageRows[$s->id] ?? null;
+                $monthlyUsed = (int) ($r->monthly_used ?? 0);
+                $dailyUsed   = (int) ($r->daily_used   ?? 0);
+                return [
+                    'id'              => $s->id,
+                    'name'            => $s->name,
+                    'monthlyUsed'     => $monthlyUsed,
+                    'monthlyCap'      => BillingGate::MONTHLY_SMS_CAP,
+                    'monthlyPct'      => (int) round(($monthlyUsed / BillingGate::MONTHLY_SMS_CAP) * 100),
+                    'dailyUsed'       => $dailyUsed,
+                    'dailyCap'        => BillingGate::DAILY_SMS_CAP,
+                    'dailyPct'        => (int) round(($dailyUsed / BillingGate::DAILY_SMS_CAP) * 100),
+                    'topupBalance'    => (int) ($s->sms_topup_balance ?? 0),
+                    'topupAt'         => $s->topup_purchased_at,
+                    'dailyExhausted'  => $dailyUsed   >= BillingGate::DAILY_SMS_CAP,
+                    'monthlyExhausted'=> $monthlyUsed >= BillingGate::MONTHLY_SMS_CAP,
+                ];
+            })
+            ->sortByDesc('monthlyPct')   // worst first — that's what needs eyes
+            ->values();
+
+        // Top-up activity (this month). Count + total SMS credits sold.
+        // Revenue is computed in the Sales block above (subRevenue +
+        // topupRevenue split) — referencing those here keeps one source
+        // of truth so the cap section and the sales tile can't drift.
+        $topupCountMonth   = Subscription::where('status', 'paid')
+            ->where('plan', 'like', 'topup%')
+            ->where('paid_at', '>=', $startOfMonth)
+            ->count();
+        $topupRevenueMonth = $topupRevenueMonthGross;     // alias for the view
+        $topupRevenueNet   = $topupRevenueMonthNet;       // alias for the view
+
+        // SMS credits *sold* via top-ups this month — pulls smsCredits
+        // out of ChapaService::PLANS by plan code so the math stays
+        // correct if you add topup_2k or topup_5k tiers later.
+        $topupSmsSoldMonth = (int) Subscription::where('status', 'paid')
+            ->where('plan', 'like', 'topup%')
+            ->where('paid_at', '>=', $startOfMonth)
+            ->get(['plan'])
+            ->sum(fn ($s) => (int) (ChapaService::PLANS[$s->plan]['smsCredits'] ?? 0));
+
+        $topupBalanceTotal = (int) School::where('id', '!=', 'platform-admin')
+            ->sum('sms_topup_balance');
+
+        // Schools that hit the daily cap today — direct count from the
+        // pressure list. Useful as a single number on the board.
+        $dailyHitsToday = $capPressure->where('dailyExhausted', true)->count();
+
+        // ── System health ─────────────────────────────────
+        // Operational glance for the founder. All cheap aggregate counts
+        // — no joins. Numbers turn red on the view when they cross
+        // attention thresholds.
+        $health = [
+            'failedJobs'        => (int) DB::table('failed_jobs')->count(),
+            'queueDepth'        => (int) DB::table('jobs')->count(),
+            'pendingSubs'       => (int) Subscription::where('status', 'pending')->count(),
+            'suspendedSchools'  => (int) School::where('id', '!=', 'platform-admin')
+                ->whereNotNull('suspended_at')->count(),
+        ];
+
         // ── Recent activity ────────────────────────────────
         $recentSignups = School::where('id', '!=', 'platform-admin')
             ->orderByDesc('created_at')->limit(5)->get();
@@ -140,12 +244,16 @@ class DashboardController extends Controller
         return view('admin.dashboard', compact(
             'totalSchools', 'trialSchools', 'paidActive', 'pastGrace', 'kycPending',
             'revenueQuarterGross', 'revenueQuarterNet', 'revenueMonthGross', 'revenueMonthNet',
+            'subRevenueMonthNet', 'topupRevenueMonthNet',
             'mrr', 'plan',
             'smsThisMonthAll', 'smsThisMonthTrial', 'smsThisMonthPaid',
             'afroSpendMonth', 'trialBurnMonth', 'paidCogsMonth',
             'planFeeWithVat', 'hostingFee', 'netMarginMonth',
             'curve', 'breakEvenSchools', 'contributionPerSchool',
-            'recentSignups', 'recentPaid'
+            'recentSignups', 'recentPaid',
+            'capPressure', 'topupCountMonth', 'topupRevenueMonth',
+            'topupRevenueNet', 'topupBalanceTotal', 'topupSmsSoldMonth', 'dailyHitsToday',
+            'health'
         ));
     }
 }

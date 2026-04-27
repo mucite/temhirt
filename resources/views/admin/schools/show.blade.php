@@ -164,4 +164,185 @@
     </form>
   </x-card>
 @endif
+
+{{-- Suspended banner — when set, the school can't send SMS regardless
+     of plan/cap. Keep this loud so the founder doesn't forget. --}}
+@if ($school->suspended_at)
+  <x-card padding="lg" class="mt-4 border-[var(--color-danger)]/40 bg-[var(--color-danger-bg)]">
+    <div class="flex items-start justify-between gap-4 flex-wrap">
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-[var(--color-danger)] mb-1">SUSPENDED</div>
+        <div class="text-sm text-[var(--color-ink)]">
+          {{ __('admin.schools.suspended.banner', ['reason' => $school->suspended_reason]) }}
+        </div>
+        <div class="text-[11px] text-[var(--color-ink-muted)] mt-1">
+          {{ ec_date($school->suspended_at, 'long') }}
+        </div>
+      </div>
+    </div>
+  </x-card>
+@endif
+
+{{-- Operational tools — comp top-ups, trial/period extensions, suspend.
+     Each form is collapsible to keep the page tidy; the actions are
+     deliberate, not idle clicks. --}}
+<x-card padding="lg" class="mt-6">
+  <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.schools.tools.title') }}</div>
+  <p class="text-sm text-[var(--color-ink-muted)] mb-4">{{ __('admin.schools.tools.subtitle') }}</p>
+
+  <div class="space-y-3">
+    {{-- Comp top-up SMS --}}
+    <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)]">
+      <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
+        <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('admin.schools.tools.compTopup.title') }}</span>
+        <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
+      </summary>
+      <div class="px-4 pb-4 pt-1">
+        <p class="text-xs text-[var(--color-ink-muted)] mb-3">{{ __('admin.schools.tools.compTopup.desc') }}</p>
+        <form method="POST" action="{{ route('admin.schools.compTopup', $school->id) }}" class="space-y-2">
+          @csrf
+          <label class="block text-xs text-[var(--color-ink-subtle)]">{{ __('admin.schools.tools.compTopup.credits') }}</label>
+          <input type="number" name="credits" min="1" max="10000" required value="500"
+                 class="w-32 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                        px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+          <textarea name="reason" rows="2" maxlength="500"
+                    placeholder="{{ __('admin.schools.tools.reasonPh') }}"
+                    class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                           px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+          <div class="flex justify-end">
+            <x-button type="submit">{{ __('admin.schools.tools.compTopup.cta') }}</x-button>
+          </div>
+        </form>
+      </div>
+    </details>
+
+    {{-- Extend trial (only meaningful while plan=trial) --}}
+    @if ($school->plan === 'trial')
+      <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)]">
+        <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
+          <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('admin.schools.tools.extendTrial.title') }}</span>
+          <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
+        </summary>
+        <div class="px-4 pb-4 pt-1">
+          <p class="text-xs text-[var(--color-ink-muted)] mb-3">{{ __('admin.schools.tools.extendTrial.desc') }}</p>
+          <form method="POST" action="{{ route('admin.schools.extendTrial', $school->id) }}" class="space-y-2">
+            @csrf
+            <label class="block text-xs text-[var(--color-ink-subtle)]">{{ __('admin.schools.tools.extendTrial.days') }}</label>
+            <input type="number" name="days" min="1" max="90" required value="7"
+                   class="w-24 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                          px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+            <textarea name="reason" rows="2" maxlength="500" required minlength="3"
+                      placeholder="{{ __('admin.schools.tools.reasonPh') }}"
+                      class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                             px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+            <div class="flex justify-end">
+              <x-button type="submit">{{ __('admin.schools.tools.extendTrial.cta') }}</x-button>
+            </div>
+          </form>
+        </div>
+      </details>
+    @endif
+
+    {{-- Extend / comp paid period --}}
+    <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)]">
+      <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
+        <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('admin.schools.tools.extendPeriod.title') }}</span>
+        <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
+      </summary>
+      <div class="px-4 pb-4 pt-1">
+        <p class="text-xs text-[var(--color-ink-muted)] mb-3">{{ __('admin.schools.tools.extendPeriod.desc') }}</p>
+        <form method="POST" action="{{ route('admin.schools.extendPeriod', $school->id) }}" class="space-y-2">
+          @csrf
+          <label class="block text-xs text-[var(--color-ink-subtle)]">{{ __('admin.schools.tools.extendPeriod.days') }}</label>
+          <input type="number" name="days" min="1" max="730" required value="90"
+                 class="w-24 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                        px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+          <textarea name="reason" rows="2" maxlength="500" required minlength="3"
+                    placeholder="{{ __('admin.schools.tools.reasonPh') }}"
+                    class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                           px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+          <div class="flex justify-end">
+            <x-button type="submit">{{ __('admin.schools.tools.extendPeriod.cta') }}</x-button>
+          </div>
+        </form>
+      </div>
+    </details>
+
+    {{-- Suspend / Unsuspend (mutually exclusive) --}}
+    @if ($school->suspended_at === null)
+      <details class="group bg-[var(--color-surface)] border border-[var(--color-danger)]/30 rounded-[var(--radius-md)]">
+        <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
+          <span class="text-sm font-medium text-[var(--color-danger)]">{{ __('admin.schools.tools.suspend.title') }}</span>
+          <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
+        </summary>
+        <div class="px-4 pb-4 pt-1">
+          <p class="text-xs text-[var(--color-ink-muted)] mb-3">{{ __('admin.schools.tools.suspend.desc') }}</p>
+          <form method="POST" action="{{ route('admin.schools.suspend', $school->id) }}" class="space-y-2"
+                onsubmit="return confirm('{{ __('admin.schools.tools.confirmDestructive') }}')">
+            @csrf
+            <textarea name="reason" rows="2" maxlength="500" required minlength="3"
+                      placeholder="{{ __('admin.schools.tools.reasonPh') }}"
+                      class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                             px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30"></textarea>
+            <div class="flex justify-end">
+              <x-button type="submit" variant="danger">{{ __('admin.schools.tools.suspend.cta') }}</x-button>
+            </div>
+          </form>
+        </div>
+      </details>
+    @else
+      <details class="group bg-[var(--color-surface)] border border-[var(--color-success)]/30 rounded-[var(--radius-md)]">
+        <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
+          <span class="text-sm font-medium text-[var(--color-success)]">{{ __('admin.schools.tools.unsuspend.title') }}</span>
+          <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
+        </summary>
+        <div class="px-4 pb-4 pt-1">
+          <p class="text-xs text-[var(--color-ink-muted)] mb-3">{{ __('admin.schools.tools.unsuspend.desc') }}</p>
+          <form method="POST" action="{{ route('admin.schools.unsuspend', $school->id) }}" class="space-y-2">
+            @csrf
+            <textarea name="reason" rows="2" maxlength="500"
+                      placeholder="{{ __('admin.schools.tools.reasonPh') }}"
+                      class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                             px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-success)]/30"></textarea>
+            <div class="flex justify-end">
+              <x-button type="submit">{{ __('admin.schools.tools.unsuspend.cta') }}</x-button>
+            </div>
+          </form>
+        </div>
+      </details>
+    @endif
+  </div>
+</x-card>
+
+{{-- Recent admin actions on this school. Last 10. --}}
+<x-card padding="lg" class="mt-4">
+  <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.schools.actionLog.title') }}</div>
+  @if ($adminActions->isEmpty())
+    <div class="text-sm text-[var(--color-ink-subtle)] text-center py-4">{{ __('admin.schools.actionLog.empty') }}</div>
+  @else
+    <ul class="space-y-3">
+      @foreach ($adminActions as $a)
+        <li class="text-sm">
+          <div class="flex items-baseline justify-between gap-3 flex-wrap">
+            <div>
+              <span class="font-medium text-[var(--color-ink)]">{{ __('admin.schools.actionLog.action.'.$a->action) }}</span>
+              @if (! empty($a->payload['credits']))
+                <span class="text-[var(--color-ink-muted)] tabular-nums">· +{{ number_format($a->payload['credits']) }} SMS</span>
+              @endif
+              @if (! empty($a->payload['days']))
+                <span class="text-[var(--color-ink-muted)] tabular-nums">· +{{ $a->payload['days'] }} days</span>
+              @endif
+              @if ($a->reason)
+                <div class="text-[11px] text-[var(--color-ink-muted)] mt-0.5">{{ $a->reason }}</div>
+              @endif
+            </div>
+            <div class="text-[11px] text-[var(--color-ink-subtle)] shrink-0 tabular-nums">
+              {{ optional($a->admin)->name ?? '—' }} · {{ ec_date($a->created_at, 'short') }} {{ $a->created_at->format('H:i') }}
+            </div>
+          </div>
+        </li>
+      @endforeach
+    </ul>
+  @endif
+</x-card>
 </x-layouts.app>

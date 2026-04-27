@@ -84,28 +84,73 @@
   </x-card>
 </section>
 
-{{-- Sales — what's coming in --}}
+{{-- System health — operational glance. Numbers turn red when they
+     warrant attention; quiet when everything's clean. --}}
+@php
+  $healthAlert = $health['failedJobs'] > 0
+              || $health['queueDepth'] > 50
+              || $health['suspendedSchools'] > 0;
+@endphp
+<section class="mb-6">
+  <h2 class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.dashboard.health.title') }}</h2>
+  <x-card padding="lg">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.health.failedJobs') }}</div>
+        <div class="font-serif text-2xl tabular-nums leading-none {{ $health['failedJobs'] > 0 ? 'text-[var(--color-danger)]' : 'text-[var(--color-ink-faint)]' }}">{{ number_format($health['failedJobs']) }}</div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.health.queueDepth') }}</div>
+        <div class="font-serif text-2xl tabular-nums leading-none {{ $health['queueDepth'] > 50 ? 'text-[var(--color-warning)]' : 'text-[var(--color-ink)]' }}">{{ number_format($health['queueDepth']) }}</div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.health.pendingSubs') }}</div>
+        <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ number_format($health['pendingSubs']) }}</div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.health.suspendedSchools') }}</div>
+        <div class="font-serif text-2xl tabular-nums leading-none {{ $health['suspendedSchools'] > 0 ? 'text-[var(--color-danger)]' : 'text-[var(--color-ink-faint)]' }}">{{ number_format($health['suspendedSchools']) }}</div>
+      </div>
+    </div>
+    @if (! $healthAlert)
+      <div class="text-[11px] text-[var(--color-success)] mt-3">✓ {{ __('admin.dashboard.health.healthy') }}</div>
+    @endif
+  </x-card>
+</section>
+
+{{-- Sales — what's coming in. Splits subscription (recurring) vs top-up
+     (one-time) so MRR isn't muddled with one-shots. --}}
 <section class="mb-6">
   <h2 class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.dashboard.sales') }}</h2>
   <x-card padding="lg">
-    <div class="grid grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-5">
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-x-6 gap-y-5">
       <div>
         <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.mrr') }}</div>
         <div class="font-serif text-3xl tabular-nums text-[var(--color-ink)] leading-none">{{ $etb($mrr) }} <span class="text-base text-[var(--color-ink-muted)]">ETB</span></div>
         <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5">{{ __('admin.dashboard.mrrHint') }}</div>
       </div>
       <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.subRevenue') }}</div>
+        <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ $etb($subRevenueMonthNet) }} <span class="text-sm text-[var(--color-ink-muted)]">ETB</span></div>
+        <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5">{{ __('admin.dashboard.subRevenueHint') }}</div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.topupRevenue') }}</div>
+        <div class="font-serif text-2xl tabular-nums {{ $topupRevenueMonthNet > 0 ? 'text-[var(--color-success)]' : 'text-[var(--color-ink-faint)]' }} leading-none">{{ $etb($topupRevenueMonthNet) }} <span class="text-sm text-[var(--color-ink-muted)]">ETB</span></div>
+        <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5">{{ __('admin.dashboard.topupRevenueHint') }}</div>
+      </div>
+      <div>
         <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.revenueMonth') }}</div>
-        <div class="font-serif text-3xl tabular-nums text-[var(--color-ink)] leading-none">{{ $etb($revenueMonthNet) }} <span class="text-base text-[var(--color-ink-muted)]">ETB</span></div>
+        <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ $etb($revenueMonthNet) }} <span class="text-sm text-[var(--color-ink-muted)]">ETB</span></div>
         <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5">
-          {{ __('admin.dashboard.netOfVat') }} · {{ __('admin.dashboard.gross', ['amt' => $etb($revenueMonthGross)]) }}
+          {{ __('admin.dashboard.netOfVat') }}
         </div>
       </div>
       <div>
         <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.revenueQuarter') }}</div>
-        <div class="font-serif text-3xl tabular-nums text-[var(--color-ink)] leading-none">{{ $etb($revenueQuarterNet) }} <span class="text-base text-[var(--color-ink-muted)]">ETB</span></div>
+        <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ $etb($revenueQuarterNet) }} <span class="text-sm text-[var(--color-ink-muted)]">ETB</span></div>
         <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5">
-          {{ __('admin.dashboard.netOfVat') }} · {{ __('admin.dashboard.gross', ['amt' => $etb($revenueQuarterGross)]) }}
+          {{ __('admin.dashboard.netOfVat') }}
         </div>
       </div>
     </div>
@@ -116,7 +161,7 @@
 <section class="mb-6">
   <h2 class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.dashboard.smsEconomics') }}</h2>
   <x-card padding="lg">
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-x-6 gap-y-5">
       <div>
         <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.smsSent') }}</div>
         <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ number_format($smsThisMonthAll) }}</div>
@@ -131,6 +176,11 @@
         <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.trialBurn') }}</div>
         <div class="font-serif text-2xl tabular-nums text-[var(--color-warning)] leading-none">{{ $etb($trialBurnMonth) }} <span class="text-sm text-[var(--color-ink-muted)]">ETB</span></div>
         <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5">{{ __('admin.dashboard.trialBurnHint', ['count' => number_format($smsThisMonthTrial)]) }}</div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.topupSmsSold') }}</div>
+        <div class="font-serif text-2xl tabular-nums {{ $topupSmsSoldMonth > 0 ? 'text-[var(--color-success)]' : 'text-[var(--color-ink-faint)]' }} leading-none">{{ number_format($topupSmsSoldMonth) }}</div>
+        <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5">{{ __('admin.dashboard.topupSmsSoldHint') }}</div>
       </div>
       <div>
         <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.netMargin') }}</div>
@@ -152,39 +202,100 @@
   </x-card>
 </section>
 
-{{-- Profit curve: last 6 months. Inline SVG line chart, no JS deps.
-     Three lines: revenue (green), total cost (red), net (blue). The
-     zero line is dashed — when the blue line crosses above it, you
-     started being profitable that month. --}}
+{{-- SMS caps & top-ups. Per-school view of who's pressing the 1,000/day
+     and 5,000/month limits. Sorted worst-first; rows with ≥ 80% monthly
+     are tinted red so the founder spots them at a glance. --}}
 <section class="mb-6">
-  @php
-    // Build SVG geometry. Width is a viewBox unit (the chart fluidly
-    // scales). Compute scale from the max of revenue/cost over the
-    // whole window, so all three series use the same y-axis.
-    $W = 600; $H = 200; $padX = 40; $padY = 24;
-    $innerW = $W - 2 * $padX; $innerH = $H - 2 * $padY;
+  <h2 class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.dashboard.caps.title') }}</h2>
 
-    $maxVal = max(1, ...array_merge(
-        array_column($curve, 'revenue'),
-        array_column($curve, 'totalCost'),
-        array_column($curve, 'net'),
-        [0]
-    ));
-    $minVal = min(0, ...array_column($curve, 'net'));
-    $range  = max(1, $maxVal - $minVal);
-    $count  = max(1, count($curve) - 1);
+  {{-- Top-up summary tiles --}}
+  <x-card padding="lg" class="mb-3">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.caps.dailyHitsToday') }}</div>
+        <div class="font-serif text-2xl tabular-nums leading-none {{ $dailyHitsToday > 0 ? 'text-[var(--color-danger)]' : 'text-[var(--color-ink)]' }}">{{ number_format($dailyHitsToday) }}</div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.caps.topupCount') }}</div>
+        <div class="font-serif text-2xl tabular-nums leading-none text-[var(--color-ink)]">{{ number_format($topupCountMonth) }}</div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.caps.topupRevenue') }}</div>
+        <div class="font-serif text-2xl tabular-nums leading-none text-[var(--color-success)]">{{ $etb($topupRevenueNet) }} <span class="text-sm text-[var(--color-ink-muted)]">ETB</span></div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.caps.topupBalanceTotal') }}</div>
+        <div class="font-serif text-2xl tabular-nums leading-none text-[var(--color-ink)]">{{ number_format($topupBalanceTotal) }} <span class="text-sm text-[var(--color-ink-muted)]">SMS</span></div>
+      </div>
+    </div>
+  </x-card>
 
-    $xAt = fn ($i) => $padX + ($i * $innerW / $count);
-    $yAt = fn ($v) => $padY + $innerH - (($v - $minVal) / $range) * $innerH;
-    $zeroY = $yAt(0);
+  {{-- Per-school cap pressure table --}}
+  <x-card>
+    <div class="px-5 pt-4 pb-2 text-xs text-[var(--color-ink-muted)]">
+      {{ __('admin.dashboard.caps.subtitle') }}
+    </div>
+    @if ($capPressure->isEmpty())
+      <div class="px-5 py-8 text-sm text-[var(--color-ink-subtle)] text-center">
+        {{ __('admin.dashboard.caps.empty') }}
+      </div>
+    @else
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] border-b border-[var(--color-border)]">
+              <th class="text-left  font-normal px-5 py-2.5">{{ __('admin.dashboard.caps.colSchool') }}</th>
+              <th class="text-right font-normal px-5 py-2.5">{{ __('admin.dashboard.caps.colDaily') }}</th>
+              <th class="text-right font-normal px-5 py-2.5">{{ __('admin.dashboard.caps.colMonthly') }}</th>
+              <th class="text-right font-normal px-5 py-2.5">{{ __('admin.dashboard.caps.colTopup') }}</th>
+              <th class="text-right font-normal px-5 py-2.5">{{ __('admin.dashboard.caps.colLastTopup') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach ($capPressure->take(10) as $row)
+              @php
+                $rowTint = $row['monthlyExhausted'] || $row['dailyExhausted']
+                    ? 'bg-[var(--color-danger-bg)]/40'
+                    : ($row['monthlyPct'] >= 80 ? 'bg-[var(--color-warning-bg)]/30' : '');
+                $monthlyColor = $row['monthlyPct'] >= 100 ? 'text-[var(--color-danger)]'
+                              : ($row['monthlyPct'] >= 80 ? 'text-[var(--color-warning)]' : 'text-[var(--color-ink)]');
+                $dailyColor   = $row['dailyExhausted'] ? 'text-[var(--color-danger)]'
+                              : ($row['dailyPct'] >= 80 ? 'text-[var(--color-warning)]' : 'text-[var(--color-ink)]');
+              @endphp
+              <tr class="border-b border-[var(--color-border)]/60 last:border-0 {{ $rowTint }}">
+                <td class="px-5 py-3 text-[var(--color-ink)]">
+                  <a href="{{ route('admin.schools.show', $row['id']) }}" class="hover:underline">{{ $row['name'] }}</a>
+                </td>
+                <td class="px-5 py-3 text-right tabular-nums {{ $dailyColor }}">
+                  {{ number_format($row['dailyUsed']) }}/{{ number_format($row['dailyCap']) }}
+                  @if ($row['dailyExhausted'])
+                    <span class="ml-1 text-[10px] uppercase tracking-wider">{{ __('admin.dashboard.caps.dailyExhausted') }}</span>
+                  @endif
+                </td>
+                <td class="px-5 py-3 text-right tabular-nums {{ $monthlyColor }}">
+                  {{ number_format($row['monthlyUsed']) }}/{{ number_format($row['monthlyCap']) }}
+                  <span class="text-[var(--color-ink-muted)]">({{ $row['monthlyPct'] }}%)</span>
+                </td>
+                <td class="px-5 py-3 text-right tabular-nums text-[var(--color-ink)]">
+                  {{ number_format($row['topupBalance']) }}
+                </td>
+                <td class="px-5 py-3 text-right text-[11px] text-[var(--color-ink-muted)]">
+                  {{ $row['topupAt'] ? ec_date($row['topupAt'], 'short') : __('admin.dashboard.caps.never') }}
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    @endif
+  </x-card>
+</section>
 
-    $linePath = function (array $values) use ($curve, $xAt, $yAt) {
-        $pts = [];
-        foreach ($values as $i => $v) $pts[] = $xAt($i) . ',' . $yAt($v);
-        return 'M ' . implode(' L ', $pts);
-    };
-  @endphp
-
+{{-- Profit curve: last 6 months. Chart.js line chart with hover
+     tooltips. Three series: revenue (green), total cost (red), net
+     (accent — the line the founder watches; filled green above zero,
+     red below). --}}
+<section class="mb-6">
   <x-card padding="lg">
     <div class="flex items-start justify-between gap-3 mb-4 flex-wrap">
       <div>
@@ -209,33 +320,22 @@
       </div>
     </div>
 
-    <svg viewBox="0 0 {{ $W }} {{ $H }}" class="w-full h-auto" preserveAspectRatio="none">
-      {{-- Zero line (break-even) --}}
-      <line x1="{{ $padX }}" y1="{{ $zeroY }}" x2="{{ $W - $padX }}" y2="{{ $zeroY }}"
-            stroke="var(--color-border)" stroke-width="1" stroke-dasharray="4 4" />
-
-      {{-- Total cost (red, behind) --}}
-      <path d="{{ $linePath(array_column($curve, 'totalCost')) }}"
-            fill="none" stroke="var(--color-danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-
-      {{-- Revenue (green) --}}
-      <path d="{{ $linePath(array_column($curve, 'revenue')) }}"
-            fill="none" stroke="var(--color-success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-
-      {{-- Net (accent, on top — what the founder watches) --}}
-      <path d="{{ $linePath(array_column($curve, 'net')) }}"
-            fill="none" stroke="var(--color-accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-
-      {{-- Month labels along the bottom --}}
-      @foreach ($curve as $i => $row)
-        <text x="{{ $xAt($i) }}" y="{{ $H - 4 }}" font-size="10" fill="var(--color-ink-subtle)"
-              text-anchor="middle" font-family="ui-monospace, monospace">{{ $row['label'] }}</text>
-        @if ($row['net'] !== 0.0)
-          <circle cx="{{ $xAt($i) }}" cy="{{ $yAt($row['net']) }}" r="3"
-                  fill="var(--color-accent)" />
-        @endif
-      @endforeach
-    </svg>
+    <div class="relative h-64">
+      <canvas id="tmh-profit-curve"></canvas>
+    </div>
+    <script>
+      // Defer until app.js (and its Chart.js import) finishes registering.
+      // tmhRenderProfitChart is set on window inside resources/js/app.js.
+      window.addEventListener('DOMContentLoaded', () => {
+        if (typeof window.tmhRenderProfitChart !== 'function') return;
+        window.tmhRenderProfitChart('tmh-profit-curve', {
+          labels:    @json(array_column($curve, 'label')),
+          revenue:   @json(array_column($curve, 'revenue')),
+          totalCost: @json(array_column($curve, 'totalCost')),
+          net:       @json(array_column($curve, 'net')),
+        });
+      });
+    </script>
 
     {{-- Break-even tile --}}
     <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mt-5 pt-5 border-t border-[var(--color-border)]">

@@ -84,13 +84,36 @@
     $schemas = [
       // SoftwareApplication — the "what is this product" record. Tells
       // Google this is an EducationalApplication priced in ETB for Ethiopia.
+      // Two offers: the free 14-day trial (price 0) and the paid School
+      // Pass at the live ChapaService price. Surfacing the paid price
+      // here lets Google render an "$X" badge on the SERP listing — a
+      // measurable CTR boost for search shoppers.
       [
         '@context' => 'https://schema.org', '@type' => 'SoftwareApplication',
         'name' => 'Temhirt', 'description' => $description, 'url' => $url,
         'inLanguage' => ['am', 'en'],
         'applicationCategory' => 'EducationalApplication', 'operatingSystem' => 'Web',
-        'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'ETB',
-                     'description' => __('landing.meta.trialOffer')],
+        'offers' => [
+          ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'ETB',
+           'description' => __('landing.meta.trialOffer')],
+          ['@type' => 'Offer',
+           'name'           => \App\Services\ChapaService::PLANS['school']['name'],
+           'price'          => (string) \App\Services\ChapaService::PLANS['school']['price'],
+           'priceCurrency'  => 'ETB',
+           'description'    => __('landing.pricing.subtitle'),
+           'availability'   => 'https://schema.org/InStock',
+           'category'       => 'Subscription',
+           // Quarterly billing — call out the cadence so price comparison
+           // tools don't mistake it for a monthly fee.
+           'eligibleQuantity' => ['@type' => 'QuantitativeValue', 'value' => 1, 'unitText' => 'school'],
+           'priceSpecification' => [
+             '@type' => 'UnitPriceSpecification',
+             'price' => (string) \App\Services\ChapaService::PLANS['school']['price'],
+             'priceCurrency' => 'ETB',
+             'billingDuration' => 'P3M',
+           ],
+          ],
+        ],
         'audience' => ['@type' => 'EducationalAudience', 'educationalRole' => 'school administrator',
                        'geographicArea' => ['@type' => 'Country', 'name' => 'Ethiopia']],
       ],
@@ -104,7 +127,7 @@
       // directly in SERPs, doubling CTR for question-shaped queries.
       [
         '@context' => 'https://schema.org', '@type' => 'FAQPage',
-        'mainEntity' => collect([1, 2, 3, 4, 5])->map(fn ($n) => [
+        'mainEntity' => collect([1, 2, 3, 4, 5, 6])->map(fn ($n) => [
           '@type' => 'Question',
           'name'  => __("landing.faq.q{$n}"),
           'acceptedAnswer' => ['@type' => 'Answer', 'text' => __("landing.faq.a{$n}")],
@@ -348,7 +371,7 @@
             {{ __('landing.demo.attendance.heading') }}
           </div>
           @foreach ([
-            ['name' => 'አበል በቀለ', 'present' => true],
+            ['name' => 'አቤል በቀለ', 'present' => true],
             ['name' => 'ሩት አለሙ', 'present' => false],
             ['name' => 'ዳንኤል ከበደ', 'present' => true],
             ['name' => 'ሃና በቀለ', 'present' => true],
@@ -520,7 +543,7 @@
     </div>
 
     <div class="space-y-3">
-      @foreach ([1, 2, 3, 4, 5] as $n)
+      @foreach ([1, 2, 3, 4, 5, 6] as $n)
         <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] open:bg-[var(--color-elevated)]/50 transition-colors">
           <summary class="cursor-pointer list-none px-5 py-4 flex items-center justify-between gap-4">
             <span class="font-serif text-base text-[var(--color-ink)]">{{ __("landing.faq.q{$n}") }}</span>

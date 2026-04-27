@@ -164,4 +164,41 @@ class DashboardController extends Controller
             ];
         });
     }
+
+    /**
+     * Self-send a test SMS to the logged-in user's own phone. Used as
+     * the live demo during sales calls — principal sees the SMS land
+     * on their own device, no fake students needed.
+     *
+     * Counts toward the school's monthly SMS bucket like any other send;
+     * the route-level throttle prevents button-spam blowing the bucket.
+     * Restricted to the user's own phone (phones table is not exposed
+     * to free-text input here).
+     */
+    public function sendTestSms(Request $request, \App\Services\SmsService $sms)
+    {
+        $me = $request->attributes->get('me');
+
+        if (! $me->phone) {
+            return back()->with('error', __('dash.testSms.noPhone'));
+        }
+
+        $r = $sms->send(
+            $me->school_id,
+            $me->name,
+            $me->phone,
+            'dashboard_test',
+            ['schoolName' => $me->school->name],
+            app()->getLocale() === 'am' ? 'am' : 'en',
+            null,
+            $me->id,
+        );
+
+        return back()->with(
+            $r['ok'] ? 'toast' : 'error',
+            $r['ok']
+                ? __('dash.testSms.sent', ['phone' => $me->phone])
+                : ($r['error'] ?? __('dash.testSms.failed'))
+        );
+    }
 }
