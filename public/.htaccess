@@ -20,6 +20,17 @@
     RewriteRule ^ index.php [L]
 </IfModule>
 
+# Correct MIME types for PWA assets. Plesk's default Apache config doesn't
+# know `.webmanifest`, so it serves the file as application/octet-stream.
+# Chrome's install-prompt algorithm silently downgrades eligibility when
+# the manifest isn't application/manifest+json — which is the #1 cause of
+# "PWA installs locally but not on prod" symptoms.
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+    AddType text/cache-manifest         .appcache
+    AddType image/svg+xml               .svg
+</IfModule>
+
 # Gzip / Brotli compression for text-based assets. Plesk's SEO Toolkit
 # flags uncompressed JS bundles; this brings the Vite output down ~70%
 # on the wire. Brotli first (better ratio), gzip fallback for older
