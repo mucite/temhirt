@@ -19,7 +19,11 @@ return new class extends Migration {
     {
         Schema::create('admin_actions', function (Blueprint $t) {
             $t->bigIncrements('id');
-            $t->string('admin_id', 36);
+            // Nullable so the row survives the admin user being deleted
+            // (FK is ON DELETE SET NULL) — audit log must outlive any
+            // single staff member. NOT NULL + SET NULL is a contradiction
+            // that MySQL refuses with SQLSTATE 1830.
+            $t->string('admin_id', 36)->nullable();
             $t->string('school_id', 36);
 
             // The action discriminator. Kept as a string (not enum) so
