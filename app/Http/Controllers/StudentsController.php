@@ -107,6 +107,12 @@ class StudentsController extends Controller
             ->first();
         if ($existing) {
             if (! $existing->is_active) {
+                // Reactivation counts toward the active cap.
+                if ($me->school->isAtStudentCap()) {
+                    return back()
+                        ->with('error', __('stu.toast.capReached', ['cap' => \App\Models\School::STUDENT_CAP]))
+                        ->withInput();
+                }
                 $existing->update([
                     'is_active'   => true,
                     'class_id'    => $data['class_id'],
@@ -116,6 +122,15 @@ class StudentsController extends Controller
             }
             return back()
                 ->with('error', __('stu.toast.duplicate', ['name' => $data['name']]))
+                ->withInput();
+        }
+
+        // Active-roster cap. Sized to the largest school we onboard on this
+        // shared-hosting plan; raising it means revisiting attendance/grades
+        // /SMS volume against the host quota.
+        if ($me->school->isAtStudentCap()) {
+            return back()
+                ->with('error', __('stu.toast.capReached', ['cap' => \App\Models\School::STUDENT_CAP]))
                 ->withInput();
         }
 
@@ -327,6 +342,13 @@ class StudentsController extends Controller
         $created = 0;
         $skipped = []; // [['line' => 5, 'name' => 'Abel', 'reason' => 'invalid phone'], ...]
         $line = 1; // header was line 1
+        // Active-roster cap: compute remaining slots once, decrement per
+        // create/reactivate row, skip the rest with a clear reason. Counted
+        // up front so a 1000-row CSV doesn't run a count() per row.
+        $remainingSlots = max(
+            0,
+            \App\Models\School::STUDENT_CAP - $me->school->activeStudentCount()
+        );
         while (($r = fgetcsv($fh)) !== false) {
             $line++;
             // Strip leading apostrophe that Excel adds to text-formatted cells
@@ -370,15 +392,25 @@ class StudentsController extends Controller
                 // If the student was previously soft-deleted, re-activate them
                 // and move them to the chosen class. Otherwise just skip.
                 if (! $existing->is_active) {
+                    if ($remainingSlots <= 0) {
+                        $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.capReached', ['cap' => \App\Models\School::STUDENT_CAP])];
+                        continue;
+                    }
                     $existing->update([
                         'is_active'  => true,
                         'class_id'   => $request->input('class_id'),
                         'parent_name'=> $parentName,
                     ]);
                     $created++;
+                    $remainingSlots--;
                     continue;
                 }
                 $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.duplicate')];
+                continue;
+            }
+
+            if ($remainingSlots <= 0) {
+                $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.capReached', ['cap' => \App\Models\School::STUDENT_CAP])];
                 continue;
             }
 
@@ -397,6 +429,7 @@ class StudentsController extends Controller
                     'is_active'       => true,
                 ]);
                 $created++;
+                $remainingSlots--;
             } catch (\Throwable $e) {
                 $skipped[] = ['line' => $line, 'name' => $name, 'reason' => 'DB: '.$e->getMessage()];
             }

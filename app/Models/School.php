@@ -42,6 +42,27 @@ class School extends Model
      */
     public const DEFAULT_CLASS_DAYS = [1, 2, 3, 4, 5];
 
+    /**
+     * Hard upper bound on active students per school. Sized to the largest
+     * school we onboard on the current shared-hosting plan; lifting it
+     * means revisiting attendance/grades/SMS volume against the host quota.
+     */
+    public const STUDENT_CAP = 800;
+
+    /** Active student count for this school — what the cap is measured against. */
+    public function activeStudentCount(): int
+    {
+        return Student::where('school_id', $this->id)
+            ->where('is_active', true)
+            ->count();
+    }
+
+    /** True when adding (or reactivating) one more active student would exceed STUDENT_CAP. */
+    public function isAtStudentCap(): bool
+    {
+        return $this->activeStudentCount() >= self::STUDENT_CAP;
+    }
+
     public function effectiveClassDays(): array
     {
         $d = $this->class_days;

@@ -225,6 +225,36 @@ Schedule::call(function () {
     ]);
 })->daily()->name('prune-failed-jobs')->onOneServer();
 
+// `cache` + `cache_locks` — Laravel's database cache driver writes
+// expiration timestamps but never deletes expired rows itself (it just
+// returns a miss on read). On a host that uses CACHE_STORE=database
+// plus `throttle:` middleware on auth/OTP routes, this table grows
+// monotonically. Every login attempt, every OTP request, every
+// /api hit is a write that lingers as dead weight after expiry.
+//
+// Daily delete of expired rows keeps the table at active-key size
+// regardless of school count.
+Schedule::call(function () {
+    \Illuminate\Support\Facades\DB::table('cache')
+        ->where('expiration', '<', time())->delete();
+    \Illuminate\Support\Facades\DB::table('cache_locks')
+        ->where('expiration', '<', time())->delete();
+})->daily()->name('prune-expired-cache')->onOneServer();
+
+// File-session sweeper. SESSION_DRIVER=file means one file per visitor
+// in storage/framework/sessions/. Laravel's built-in GC fires
+// probabilistically per request — on a low-traffic shared host the
+// dice rarely roll for it, so files pile up forever. We sweep nightly
+// at session.lifetime + 1 day to be safe against clock skew.
+Schedule::call(function () {
+    $dir = storage_path('framework/sessions');
+    if (! is_dir($dir)) return;
+    $cutoff = now()->subMinutes((int) config('session.lifetime') + 1440)->timestamp;
+    foreach (glob($dir.'/*') as $f) {
+        if (is_file($f) && @filemtime($f) < $cutoff) @unlink($f);
+    }
+})->daily()->name('prune-file-sessions')->onOneServer();
+
 /*
 |--------------------------------------------------------------------------
 | KYC review — manual platform-admin commands
