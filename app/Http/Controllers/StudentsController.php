@@ -548,8 +548,17 @@ class StudentsController extends Controller
     }
 
     /** Download a starter CSV with the right headers + one example row. */
-    public function importTemplate()
+    public function importTemplate(Request $request)
     {
+        // Match the gate on showImport / import: import is principal-only,
+        // so its companion template download is too. Low-risk on its own
+        // (just column headers), but keeping the surface consistent means
+        // teachers don't see a download link they can't actually use.
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
+
         $csv = "name,parent_name,parent_phone,parent_language\n";
         $csv .= "Abel Bekele,Bekele Tadesse,0911000111,am\n";
 

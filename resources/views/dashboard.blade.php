@@ -60,7 +60,12 @@
   <x-setup-checklist :flavor="$checklist['flavor']" :items="$checklist['items']" />
 @endif
 
-@if (! $me->isPhoneVerified() && $me->isPrincipal())
+{{-- Hide the standalone verify-phone banner when the setup checklist is
+     showing — the checklist already surfaces the same phone-verify item
+     as its first row. Two banners, one CTA, on the same screen reads as
+     noise. The banner stays in place once the checklist self-hides
+     (i.e. after the principal completes setup but later un-verifies). --}}
+@if (! $me->isPhoneVerified() && $me->isPrincipal() && empty($checklist ?? []))
   <div class="bg-[var(--color-warning-bg)] border border-[var(--color-warning)]/20 rounded-lg p-4 mb-6 flex items-center justify-between gap-3 flex-wrap">
     <div class="text-sm text-[var(--color-ink)]">{{ __('dash.verifyPhoneBanner') }}</div>
     <a href="{{ route('verify.phone') }}"
