@@ -76,7 +76,9 @@
              inputmode="tel" pattern="0\d{9}" maxlength="10" autocomplete="tel-national"
              :hint="__('common.phoneHint')" required />
     <x-input name="email" type="email" :label="__('auth.login.email')" :value="old('email')" required />
-    <x-input name="password" type="password" :label="__('auth.login.password')" :hint="__('auth.signup.passwordHint')" required />
+    <x-password name="password" :label="__('auth.login.password')"
+                autocomplete="new-password" minlength="8"
+                :hint="__('auth.signup.passwordHint')" required />
 
     <div class="text-xs text-[var(--color-ink-subtle)] bg-[var(--color-elevated)] rounded-md px-3 py-2">
       {{ __('admin.schools.createNote') }}

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-  <meta name="description" content="Reset your Temhirt password. Enter the email tied to your school account and we'll send a recovery link so you can get back to managing your classes.">
+  <meta name="description" content="Reset your Temhirt password. Enter the email tied to your school account and we'll text a reset code to the phone on file.">
   <title>{{ __('auth.forgot.title') }} · Temhirt</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">

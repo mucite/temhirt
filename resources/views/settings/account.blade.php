@@ -38,8 +38,13 @@
     <div class="border-t border-[var(--color-border)] pt-4">
       <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('common.optional') }}</div>
       <div class="space-y-3">
-        <x-input name="current_password" type="password" :label="__('auth.login.password')" />
-        <x-input name="new_password" type="password" :label="__('auth.reset.newPassword')" :hint="__('auth.signup.subtitle')" />
+        <x-password name="current_password" :label="__('auth.login.password')"
+                    autocomplete="current-password" />
+        <x-password name="new_password" :label="__('auth.reset.newPassword')"
+                    autocomplete="new-password" minlength="8"
+                    :hint="__('auth.signup.passwordHint')" />
+        <x-password name="new_password_confirmation" :label="__('auth.reset.confirm')"
+                    autocomplete="new-password" minlength="8" />
       </div>
     </div>
 

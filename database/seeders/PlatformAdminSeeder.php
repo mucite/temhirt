@@ -10,11 +10,16 @@ use Illuminate\Support\Facades\Hash;
 /**
  * Seeds the platform super-admin. Always safe to run — production OR dev.
  *
- * Honors two env vars to avoid baking a known-default credential into prod:
+ * Honors three env vars to avoid baking known-default credentials into prod:
  *   INITIAL_ADMIN_EMAIL    — defaults to admin@temhirt.et
  *   INITIAL_ADMIN_PASSWORD — defaults to "changeme123" but should be set
  *                            in .env on first deploy so the founder logs in
  *                            with a strong password from the very first day.
+ *   INITIAL_ADMIN_PHONE    — phone number stamped on the platform-admin user
+ *                            and the synthetic platform school (used for
+ *                            password-reset SMS to this account). Falls
+ *                            back to SUPPORT_PHONE so a single value works
+ *                            for the alert-recipient + admin-account roles.
  *
  * Idempotent: re-running this seeder won't overwrite an existing super-admin
  * (it uses updateOrCreate keyed on the platform-admin row id).
@@ -23,12 +28,20 @@ class PlatformAdminSeeder extends Seeder
 {
     public function run(): void
     {
+        // Phone resolution order: INITIAL_ADMIN_PHONE → SUPPORT_PHONE → a
+        // safe placeholder. The placeholder isn't a working number — if it
+        // ever ships to prod the operator sees it on the admin account
+        // page and notices to fix it.
+        $phone = (string) (env('INITIAL_ADMIN_PHONE')
+            ?: env('SUPPORT_PHONE')
+            ?: '0911000000');
+
         // Dedicated platform-only school row so the FK on users stays
         // NOT NULL without polluting any real school's tenant scope.
         $platformSchoolId = 'platform-admin';
         School::updateOrCreate(['id' => $platformSchoolId], [
             'name' => 'Temhirt Platform',
-            'phone' => '0913988297',
+            'phone' => $phone,
             'address' => '—',
             'plan' => 'trial',
             // The platform-admin school is synthetic — super-admins
@@ -49,7 +62,7 @@ class PlatformAdminSeeder extends Seeder
             'school_id' => $platformSchoolId,
             'name' => 'Platform Admin',
             'email' => $email,
-            'phone' => '0913988297',
+            'phone' => $phone,
             'role' => 'super_admin',
             'phone_verified_at' => now(),
             'email_verified_at' => now(),

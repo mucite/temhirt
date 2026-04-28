@@ -28,7 +28,10 @@ class AccountController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'current_password' => 'nullable|string',
-            'new_password' => ['nullable', 'string', Password::defaults()],
+            // `confirmed` pairs with `new_password_confirmation` field —
+            // typo protection so a single mistype on the change-password
+            // form can't lock the super-admin out.
+            'new_password' => ['nullable', 'string', 'confirmed', Password::defaults()],
         ]);
 
         $patch = ['name' => $data['name']];
@@ -36,6 +39,9 @@ class AccountController extends Controller
         if (! empty($data['new_password'])) {
             if (! $data['current_password'] || ! Hash::check($data['current_password'], $me->password_hash)) {
                 return back()->with('error', __('set.account.wrongPw'));
+            }
+            if (Hash::check($data['new_password'], $me->password_hash)) {
+                return back()->with('error', __('set.account.pwSame'));
             }
             $patch['password_hash'] = Hash::make($data['new_password']);
         }

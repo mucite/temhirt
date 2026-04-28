@@ -215,15 +215,23 @@ class AuthController extends Controller
     public function sendReset(Request $request, SmsService $sms)
     {
         $data = $request->validate(['email' => 'required|email']);
-        $user = User::with('school')->where('email', strtolower($data['email']))->first();
+        $email = strtolower($data['email']);
+        $user = User::with('school')->where('email', $email)->first();
 
-        // Always pretend success — no account enumeration.
+        // Always pretend success — no account enumeration. Always redirect
+        // to the code-entry page with the email pre-filled, whether or not
+        // the email exists. If it doesn't, the code they got (none) won't
+        // match — same UX as a wrong code.
         if ($user && $user->school) {
             $phone = $user->phone ?? $user->school->phone;
             if ($phone) {
-                $token = Str::random(48);
+                // Token == the code shown in SMS. 8 chars from a 31-char
+                // alphabet (no 0/O/1/I/L to avoid copy-typo confusion) gives
+                // ~8.5×10^11 keyspace; with the 5/min POST throttle and the
+                // 30-min expiry, brute-force budget is ~150 guesses → safe.
+                $code = self::generateResetCode();
                 PasswordResetToken::create([
-                    'id' => $token,
+                    'id' => $code,
                     'user_id' => $user->id,
                     'expires_at' => now()->addMinutes(30),
                 ]);
@@ -235,7 +243,7 @@ class AuthController extends Controller
                     'password_reset',
                     [
                         'name' => explode(' ', $user->name)[0] ?? $user->name,
-                        'code' => strtoupper(substr($token, 0, 8)),
+                        'code' => $code,
                         'schoolName' => $user->school->name,
                     ],
                     'am',
@@ -244,44 +252,48 @@ class AuthController extends Controller
                 );
 
                 if (! env('SMS_API_KEY') && ! env('AFRO_SMS_API_KEY')) {
-                    \Log::info('[RESET LINK] '.url('/reset-password/'.$token));
+                    Log::info('[RESET CODE] '.$code.' for '.$email);
                 }
             }
         }
 
-        return back()->with('toast', __('auth.forgot.sentToast'));
+        return redirect()->route('password.reset', ['email' => $email])
+            ->with('toast', __('auth.forgot.sentToast'));
     }
 
     /** ── Reset password ────────────────────────────────── */
-    public function showReset(string $token)
-    {
-        $row = PasswordResetToken::where('id', $token)->with('user')->first();
-        $invalid = null;
-        if (! $row) {
-            return view('auth.reset-password', ['result' => null, 'token' => $token]);
-        }
-        if ($row->used_at) {
-            $invalid = 'used';
-        } elseif ($row->expires_at->isPast()) {
-            $invalid = 'expired';
-        }
 
+    /**
+     * Code-entry form. Email comes from the query string (set by sendReset)
+     * and is shown as a read-only chip so the user can confirm they're
+     * resetting the right account. The code field is the only thing they
+     * actually need to type from the SMS.
+     */
+    public function showResetForm(Request $request)
+    {
         return view('auth.reset-password', [
-            'result' => $invalid ? ['invalid' => $invalid] : ['name' => $row->user->name, 'email' => $row->user->email],
-            'token' => $token,
+            'email' => $request->query('email', ''),
         ]);
     }
 
     public function resetPassword(Request $request)
     {
         $data = $request->validate([
-            'token' => 'required|string',
-            'new_password' => ['required', 'string', Password::defaults()],
+            'email' => 'required|email',
+            'code' => 'required|string|max:32',
+            'new_password' => ['required', 'string', 'confirmed', Password::defaults()],
         ]);
 
-        $row = PasswordResetToken::where('id', $data['token'])->first();
+        $code = strtoupper(trim((string) $data['code']));
+        $user = User::where('email', strtolower($data['email']))->first();
+        $row = $user
+            ? PasswordResetToken::where('id', $code)->where('user_id', $user->id)->first()
+            : null;
+
         if (! $row || $row->used_at || $row->expires_at->isPast()) {
-            return back()->with('error', __('auth.reset.linkInvalid'));
+            return back()
+                ->with('error', __('auth.reset.codeInvalid'))
+                ->withInput($request->only('email'));
         }
 
         DB::transaction(function () use ($row, $data) {
@@ -291,9 +303,24 @@ class AuthController extends Controller
             SessionRow::where('user_id', $row->user_id)->delete();
         });
 
-        $user = User::find($row->user_id);
-
         return $this->beginSession($user, '/dashboard');
+    }
+
+    /**
+     * 8-char uppercase code from an unambiguous alphabet — `0 O 1 I L` are
+     * stripped because they're easy to mis-read on a phone screen and
+     * Amharic-speaking users typing into a Latin field shouldn't have to
+     * guess "is that a one or an L". 31 chars × 8 positions ≈ 8.5×10^11.
+     */
+    private static function generateResetCode(): string
+    {
+        $alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+        $code = '';
+        for ($i = 0; $i < 8; $i++) {
+            $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
+
+        return $code;
     }
 
     /** ── Accept teacher invite ─────────────────────────── */

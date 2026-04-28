@@ -102,7 +102,9 @@
           <x-input name="principal_phone" :label="__('auth.signup.principalPhone')" :hint="__('auth.signup.principalPhone.hint')" placeholder="0911000111" :value="old('principal_phone')"
                    inputmode="tel" pattern="0\d{9}" maxlength="10" autocomplete="tel-national" required />
           <x-input name="email" type="email" :label="__('auth.login.email')" placeholder="you@school.et" :value="old('email')" required />
-          <x-input name="password" type="password" :label="__('auth.login.password')" required />
+          <x-password name="password" :label="__('auth.login.password')"
+                      autocomplete="new-password" minlength="8"
+                      :hint="__('auth.signup.passwordHint')" required />
 
           @if (session('error'))
             <div class="text-xs text-[var(--color-danger)] bg-[var(--color-danger-bg)]

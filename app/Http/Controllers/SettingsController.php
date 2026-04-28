@@ -52,7 +52,10 @@ class SettingsController extends Controller
         //   - "teacher renames to look like the principal" (name)
         $rules = [
             'current_password' => 'nullable|string',
-            'new_password' => ['nullable', 'string', Password::defaults()],
+            // `confirmed` pairs with `new_password_confirmation` field — typo
+            // protection. Without it a single mistype on a password change
+            // bricks the account until the user runs the SMS reset flow.
+            'new_password' => ['nullable', 'string', 'confirmed', Password::defaults()],
         ];
         if ($me->isPrincipal()) {
             $rules['name'] = 'required|string|max:255';
@@ -87,6 +90,11 @@ class SettingsController extends Controller
         if (! empty($data['new_password'])) {
             if (! $data['current_password'] || ! Hash::check($data['current_password'], $me->password_hash)) {
                 return back()->with('error', __('set.account.wrongPw'));
+            }
+            // Reject "new == current" so the form doesn't silently no-op
+            // when the user leaves the same password in both fields.
+            if (Hash::check($data['new_password'], $me->password_hash)) {
+                return back()->with('error', __('set.account.pwSame'));
             }
             $patch['password_hash'] = Hash::make($data['new_password']);
         }

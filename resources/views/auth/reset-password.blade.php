@@ -18,44 +18,45 @@
         <div class="font-serif text-2xl text-[var(--color-ink)]">{{ __('common.appName') }}</div>
       </div>
 
-      @if (! $result)
-        <x-card padding="lg">
-          <h1 class="font-serif text-2xl text-[var(--color-ink)]">Link not found</h1>
-          <p class="text-sm text-[var(--color-ink-muted)] mt-2">This reset link is invalid.</p>
-          <div class="mt-6">
-            <a href="{{ route('password.request') }}" class="text-sm text-[var(--color-accent)] hover:underline">Request a new one</a>
-          </div>
-        </x-card>
-      @elseif (isset($result['invalid']))
-        <x-card padding="lg">
-          <h1 class="font-serif text-2xl text-[var(--color-ink)]">
-            {{ $result['invalid'] === 'used' ? 'Link already used' : 'Link expired' }}
-          </h1>
-          <p class="text-sm text-[var(--color-ink-muted)] mt-2">
-            {{ $result['invalid'] === 'used' ? 'This reset link has already been used.' : 'This reset link has expired.' }}
-          </p>
-          <div class="mt-6">
-            <a href="{{ route('password.request') }}" class="text-sm text-[var(--color-accent)] hover:underline">Request a new one</a>
-          </div>
-        </x-card>
-      @else
-        <x-card padding="lg">
-          <h1 class="font-serif text-2xl text-[var(--color-ink)]">{{ __('auth.reset.title') }}</h1>
-          <p class="text-sm text-[var(--color-ink-muted)] mt-2">
-            Hello {{ $result['name'] }} <span class="font-mono text-xs">({{ $result['email'] }})</span>.
-          </p>
+      <x-card padding="lg">
+        <h1 class="font-serif text-2xl text-[var(--color-ink)]">{{ __('auth.reset.title') }}</h1>
+        <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('auth.reset.codeBody') }}</p>
 
-          <form method="POST" action="{{ url('/reset-password') }}" class="space-y-4 mt-6">
-            @csrf
-            <input type="hidden" name="token" value="{{ $token }}">
-            <x-input name="new_password" type="password" :label="__('auth.reset.newPassword')" required />
-            @if (session('error'))
-              <div class="text-xs text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3 py-2">{{ session('error') }}</div>
-            @endif
-            <x-button type="submit" full>{{ __('btn.save') }}</x-button>
-          </form>
-        </x-card>
-      @endif
+        <form method="POST" action="{{ url('/reset-password') }}" class="space-y-4 mt-6">
+          @csrf
+          <x-input name="email" type="email" :label="__('auth.login.email')"
+                   :value="old('email', $email)" placeholder="you@school.et" required />
+          <x-input name="code" :label="__('auth.reset.code')"
+                   :hint="__('auth.reset.codeHint')"
+                   placeholder="ABCD1234"
+                   maxlength="8" autocomplete="one-time-code"
+                   class="font-mono tracking-[0.18em] uppercase" required />
+          <x-password name="new_password" :label="__('auth.reset.newPassword')"
+                      autocomplete="new-password" minlength="8"
+                      :hint="__('auth.signup.passwordHint')" required />
+          <x-password name="new_password_confirmation" :label="__('auth.reset.confirm')"
+                      autocomplete="new-password" minlength="8" required />
+
+          @if (session('error'))
+            <div class="text-xs text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3 py-2">{{ session('error') }}</div>
+          @endif
+          @if (session('toast'))
+            <div class="text-xs text-[var(--color-success)] bg-[var(--color-success-bg)] border border-[var(--color-success)]/20 rounded-md px-3 py-2">{{ session('toast') }}</div>
+          @endif
+
+          <x-button type="submit" full>{{ __('auth.reset.cta') }}</x-button>
+        </form>
+
+        <div class="text-center mt-4">
+          <a href="{{ route('password.request') }}" class="text-xs text-[var(--color-ink-subtle)] hover:text-[var(--color-accent)] hover:underline">
+            {{ __('auth.reset.requestNew') }}
+          </a>
+        </div>
+      </x-card>
+
+      <p class="font-sans text-sm text-[var(--color-ink-muted)] text-center mt-6">
+        <a href="{{ route('login') }}" class="text-[var(--color-accent)] hover:underline">← {{ __('btn.signIn') }}</a>
+      </p>
     </div>
   </div>
 </body>

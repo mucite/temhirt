@@ -24,7 +24,9 @@
         <form method="POST" action="{{ url('/join/'.$token) }}" class="space-y-4 mt-5">
           @csrf
           <x-input name="email" :label="__('auth.login.email')" :value="$email" disabled />
-          <x-input name="password" type="password" :label="__('auth.reset.newPassword')" required :hint="__('auth.signup.passwordHint')" />
+          <x-password name="password" :label="__('auth.reset.newPassword')"
+                      autocomplete="new-password" minlength="8"
+                      :hint="__('auth.signup.passwordHint')" required />
           @if (session('error'))
             <div class="text-xs text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3 py-2">{{ session('error') }}</div>
           @endif

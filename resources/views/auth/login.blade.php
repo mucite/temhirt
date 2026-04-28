@@ -55,21 +55,8 @@
             @enderror
           </div>
 
-          <div>
-            <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">
-              {{ __('auth.login.password') }}
-            </label>
-            <input
-              type="password" name="password" required autocomplete="current-password"
-              class="w-full bg-[var(--color-surface)] border border-[var(--color-border)]
-                     rounded-[var(--radius-md)] px-3 py-2.5 text-sm
-                     hover:border-[var(--color-ink-faint)]
-                     focus:border-[var(--color-accent)] focus:outline-none"
-            >
-            @error('password')
-              <p class="mt-1 text-xs text-[var(--color-danger)]">{{ $message }}</p>
-            @enderror
-          </div>
+          <x-password name="password" :label="__('auth.login.password')"
+                      autocomplete="current-password" required />
 
           @if (session('error'))
             <div class="text-xs text-[var(--color-danger)] bg-[var(--color-danger-bg)]
