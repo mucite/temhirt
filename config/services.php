@@ -45,6 +45,12 @@ return [
     'billing' => [
         'school_price_etb' => (int) env('BILLING_SCHOOL_PRICE_ETB', 11500),
         'topup_1k_price_etb' => (int) env('BILLING_TOPUP_1K_PRICE_ETB', 800),
+        // Trial length in days. New schools (signup, admin-created,
+        // demo-seeded) get this many days of trial. Change in .env to
+        // run a longer-trial promo or tighten the founder's exposure.
+        // Note: some marketing copy ("14-day free trial") is hardcoded
+        // in lang/landing — update those manually if you change this.
+        'trial_days' => (int) env('BILLING_TRIAL_DAYS', 14),
     ],
 
     // Platform support contact — shown to schools wherever we tell them to

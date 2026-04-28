@@ -73,7 +73,12 @@
         ? (int) round(($b['monthlyUsed'] / $b['monthlyCap']) * 100)
         : 0;
 
-    if ($b['state'] === 'trial_active' && ($b['daysLeft'] ?? 99) <= 3) {
+    // Defensive: only fire "ending soon" banners when there's actually
+    // an expiry date to count down to. A school whose trial_ends_at is
+    // unset (legacy seed data, manual DB edit) used to render
+    // "Trial ends in 0 day(s) (—)" on day one — visually identical to
+    // an actually-expiring trial, but factually wrong.
+    if ($b['state'] === 'trial_active' && ! empty($b['expiresAt']) && ($b['daysLeft'] ?? 99) <= 3) {
       $needsBanner = true; $variant = 'warning';
       $msgKey = 'dash.bill.trialEndingSoon';
     } elseif ($b['state'] === 'trial_expired') {
@@ -88,7 +93,7 @@
     } elseif ($b['state'] === 'paid_expired') {
       $needsBanner = true; $variant = 'danger';
       $msgKey = 'dash.bill.paidExpired';
-    } elseif ($b['state'] === 'paid_active' && ($b['daysLeft'] ?? 99) <= 3) {
+    } elseif ($b['state'] === 'paid_active' && ! empty($b['expiresAt']) && ($b['daysLeft'] ?? 99) <= 3) {
       $needsBanner = true; $variant = 'warning';
       $msgKey = 'dash.bill.paidEndingSoon';
     } elseif ($b['state'] === 'paid_active' && $monthlyPct >= 80) {

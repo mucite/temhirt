@@ -107,7 +107,7 @@ class AuthController extends Controller
                 // sms_sender intentionally omitted — new schools use the
                 // platform sender until/unless they register their own.
                 'plan' => 'trial',
-                'trial_ends_at' => now()->addDays(14),
+                'trial_ends_at' => now()->addDays((int) config('services.billing.trial_days', 14)),
             ]);
 
             return User::create([

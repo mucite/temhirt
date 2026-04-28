@@ -386,7 +386,7 @@ class SchoolsController extends Controller
                 'kyc_notes' => '['.now()->format('Y-m-d H:i').'] created + verified by '
                                      .$me->name.' (white-glove onboarding)',
                 'plan' => 'trial',
-                'trial_ends_at' => now()->addDays(14),
+                'trial_ends_at' => now()->addDays((int) config('services.billing.trial_days', 14)),
             ]);
 
             User::create([

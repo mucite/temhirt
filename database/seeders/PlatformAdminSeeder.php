@@ -31,6 +31,11 @@ class PlatformAdminSeeder extends Seeder
             'phone' => '0913988297',
             'address' => '—',
             'plan' => 'trial',
+            // The platform-admin school is synthetic — super-admins
+            // never visit /dashboard for it — but a non-null
+            // trial_ends_at keeps BillingGate's invariants clean
+            // (state='trial_active' implies a real countdown).
+            'trial_ends_at' => now()->addYears(99),
             'kyc_status' => 'verified',
         ]);
 

@@ -40,6 +40,12 @@ class DemoSeeder extends Seeder
             'kyc_verified_at' => now(),
             'sms_sender' => 'BOLEPRIM',
             'plan' => 'trial',
+            // Same trial window the signup flow uses, so a freshly seeded
+            // demo school behaves identically to a real signup. Without
+            // this the BillingGate sees trial_ends_at=null and the
+            // dashboard's "trial ending soon" banner mis-fires showing
+            // 0 days left on day one.
+            'trial_ends_at' => now()->addDays((int) config('services.billing.trial_days', 14)),
         ]);
 
         User::updateOrCreate(['id' => $userId], [
