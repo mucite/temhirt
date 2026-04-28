@@ -20,7 +20,7 @@
   </x-card>
 @endif
 
-@include('layouts.partials.sms-quiet-banner')
+<x-delivery-window-hint />
 
 {{-- Compose summary — what's about to be sent and to whom --}}
 <x-card padding="lg" class="mb-4">

@@ -92,12 +92,15 @@ class AttendanceSaveTest extends TestCase
         });
     }
 
-    public function test_save_toast_tells_when_sms_will_deliver_when_outside_send_window(): void
+    public function test_save_blocked_before_school_day_starts(): void
     {
         Bus::fake();
-        // 01:00 UTC = 04:00 Addis Ababa, before the 06:00 send-window
-        // start. Quiet, but on a class day before noon — save itself is
-        // allowed, just deferred for SMS delivery.
+        // 01:00 UTC = 04:00 Addis Ababa, before the 06:00 SMS window —
+        // also before the school day. The save validator now refuses
+        // pre-06:00 attempts so we never end up with the awkward
+        // "saved at midnight, SMS goes out tomorrow morning" path. The
+        // form UI also hides the submit button before 06:00; this is
+        // the server backstop.
         Carbon::setTestNow('2026-04-15 01:00:00');
 
         $ctx = $this->actingAsPrincipal([
@@ -112,18 +115,12 @@ class AttendanceSaveTest extends TestCase
                 ['id' => $students[0]->id, 'status' => 'absent'],
                 ['id' => $students[1]->id, 'status' => 'absent'],
             ]),
-        ])->assertSessionHasNoErrors();
+        ])->assertSessionHasErrors('date');
 
-        // Engaging-UX rule: the toast tells the teacher when SMS will go
-        // out, not that it's "paused" / "won't be sent". Anchor on the
-        // unambiguous "ይደርሳል" ("will arrive") in the AM copy — present
-        // only in the deferred-toast variant, not in the "queued for
-        // delivery in the SMS log" in-window variant.
-        $this->assertStringContainsString(
-            'ይደርሳል',
-            session('toast') ?? '',
-            'after-hours attendance save should toast "delivers at :time", not "paused"'
-        );
+        // a refused save must not dispatch any SMS job
+        Bus::assertNotDispatched(SendPerRecipientSms::class);
+        $this->assertSame(0, Attendance::where('class_id', $ctx['class']->id)->count(),
+            'no attendance rows must be written when the save is refused');
     }
 
     public function test_save_no_dispatch_when_everyone_present(): void

@@ -7,7 +7,7 @@
   <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('grades.subtitle') }}</p>
 </header>
 
-  @include('layouts.partials.sms-quiet-banner')
+  <x-delivery-window-hint />
 
 @if ($students->isEmpty())
   <x-card padding="lg">

@@ -47,14 +47,16 @@ class AttendanceSaveRequest extends FormRequest
     }
 
     /**
-     * After the structural rules pass, enforce the two domain rules
-     * the controller used to do inline:
+     * After the structural rules pass, enforce the domain rules:
      *   1. The date must be today — past dates are read-only and future
      *      dates are nonsensical.
-     *   2. Today's attendance has to be marked before noon
-     *      (Africa/Addis_Ababa) — see AttendanceController::show for the
-     *      product reasoning. This is the server backstop; the UI
-     *      already greys out the controls after 12:00.
+     *   2. Save window matches the school day: 06:00–11:59 Addis Ababa.
+     *      Before 06:00 is "kids haven't arrived yet"; after 12:00 is
+     *      "school day's halfway done, an absent SMS now feels like
+     *      nagging". Aligning the save window with both the SMS send
+     *      window and the realistic take-roll moment also means
+     *      attendance SMS always fires immediately — no awkward
+     *      "save at midnight, parent gets it tomorrow morning" path.
      */
     public function withValidator(Validator $v): void
     {
@@ -70,6 +72,12 @@ class AttendanceSaveRequest extends FormRequest
             }
 
             $localNow = CarbonImmutable::now('Africa/Addis_Ababa');
+            $start = (string) config('services.sms.send_window_start', '06:00');
+            if ($localNow->format('H:i') < $start) {
+                $v->errors()->add('date', __('att.error.beforeSchoolDay', ['time' => $start]));
+
+                return;
+            }
             if ($localNow->hour >= 12) {
                 $v->errors()->add('date', __('att.error.afterNoon'));
             }

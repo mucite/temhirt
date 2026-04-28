@@ -57,7 +57,7 @@
          window so a 200-char note doesn't get composed only to bounce
          back with a quiet-hour skip toast. Same partial used by grades,
          attendance, announcements. --}}
-    @include('layouts.partials.sms-quiet-banner')
+    <x-delivery-window-hint />
 
     <x-card>
       @if (session('error'))

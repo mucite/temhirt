@@ -194,28 +194,6 @@ final class SmsService
     }
 
     /**
-     * Banner body text that matches the *actual* reason quiet hours are
-     * in effect right now. The pause-banner partial used to render a
-     * hardcoded "It's Sunday — …" string regardless of why the gate was
-     * active; once the daily 06:00–17:30 window was added, weekday
-     * after-hours visitors saw the wrong copy ("It's Sunday" on a
-     * Tuesday at 18:00). This method picks the right lang key so the
-     * banner stays accurate as the rules evolve.
-     */
-    public static function quietBannerBody(): string
-    {
-        $now = CarbonImmutable::now('Africa/Addis_Ababa');
-        if ($now->dayOfWeek === UnitValue::SUNDAY) {
-            return __('sms.quiet.body');
-        }
-
-        return __('sms.quiet.afterHoursBody', [
-            'start' => (string) config('services.sms.send_window_start', '06:00'),
-            'end' => (string) config('services.sms.send_window_end', '17:30'),
-        ]);
-    }
-
-    /**
      * Build the column dict that every sms_messages row shares — id, the
      * five identity columns, the audit pair, and a populated created_at
      * for batch insert() paths. Callers add `status`, `error_message`,

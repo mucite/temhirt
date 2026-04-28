@@ -57,6 +57,12 @@ class AttendanceController extends Controller
         $todayLocal = CarbonImmutable::now('Africa/Addis_Ababa');
         $isToday = $date === $todayDate;
         $isAfterNoonToday = $isToday && $todayLocal->hour >= 12;
+        // Don't open the form before kids are in class — defaults to 06:00
+        // (matches the SMS send window). Removes the awkward "I marked
+        // attendance at midnight, why does the toast say tomorrow morning?"
+        // edge case by simply not letting the save happen that early.
+        $smsWindowStart = (string) config('services.sms.send_window_start', '06:00');
+        $isBeforeSchoolDay = $isToday && $todayLocal->format('H:i') < $smsWindowStart;
 
         // Pull existing rows for that day, then build the records map. On
         // a class day with no record yet, default to `absent` so the
@@ -100,6 +106,8 @@ class AttendanceController extends Controller
             'isPast' => $date < $todayDate,
             'isClassDay' => $isClassDay,
             'isAfterNoonToday' => $isAfterNoonToday,
+            'isBeforeSchoolDay' => $isBeforeSchoolDay,
+            'smsWindowStart' => $smsWindowStart,
             'isPrimaryTeacher' => $isPrimaryTeacher,
             'students' => $students,
             'school' => $me->school,
