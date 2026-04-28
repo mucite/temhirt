@@ -32,7 +32,11 @@
     ];
   @endphp
 
-  @if (! $hasCustomSubjects)
+  {{-- Principal-only: subject configuration is admin work, and the link
+       targets a route teachers can't open (403). For teachers the school's
+       defaults already drive their grade form correctly, so the nudge
+       isn't actionable. --}}
+  @if (! $hasCustomSubjects && $me->isPrincipal())
     <x-card class="mb-4 bg-[var(--color-accent-soft)]/40 border-[var(--color-accent)]/20">
       <div class="flex items-start gap-3">
         <div class="w-8 h-8 rounded-[var(--radius-sm)] bg-[var(--color-accent-soft)] text-[var(--color-accent)] flex items-center justify-center shrink-0">

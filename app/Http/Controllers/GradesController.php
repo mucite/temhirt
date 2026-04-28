@@ -77,6 +77,7 @@ class GradesController extends Controller
         }
 
         return view('grades', [
+            'me' => $me,
             'students' => $students,
             'recentGrades' => $recent,
             'activeClass' => $active,

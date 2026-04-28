@@ -31,7 +31,7 @@
     </div>
 
     <div class="border-t border-[var(--color-border)] pt-4">
-      <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('common.optional') }}</div>
+      <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('acct.changePassword') }}</div>
       <div class="space-y-3">
         <x-password name="current_password" :label="__('auth.login.password')"
                     autocomplete="current-password" />
