@@ -112,21 +112,21 @@
               <x-icon name="alert" class="w-3.5 h-3.5" />
               {{ __('att.readonly.past') }}
             </div>
-          @elseif (! $isPrimaryTeacher)
-            <div class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--color-ink-muted)]
-                        bg-[var(--color-elevated)] border border-[var(--color-border)]
-                        rounded-[var(--radius-sm)] px-2 py-1">
-              <x-icon name="alert" class="w-3.5 h-3.5" />
-              {{ __('att.readonly.notPrimary') }}
-            </div>
-          @elseif ($isAfterNoonToday)
+          @elseif ($isPrimaryTeacher && $isAfterNoonToday)
+            {{-- After-noon and before-school banners are for the homeroom
+                 teacher / principal who *could* be saving today; subject
+                 teachers fall through with no banner (their disabled
+                 toggles already signal "view-only"). The "you're not the
+                 primary teacher" banner used to fire here for subject
+                 teachers; removed because the disabled UI says it without
+                 needing words. --}}
             <div class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--color-warning)]
                         bg-[var(--color-warning-bg)] border border-[var(--color-warning)]/20
                         rounded-[var(--radius-sm)] px-2 py-1">
               <x-icon name="alert" class="w-3.5 h-3.5" />
               {{ __('att.readonly.afterNoon') }}
             </div>
-          @elseif ($isBeforeSchoolDay)
+          @elseif ($isPrimaryTeacher && $isBeforeSchoolDay)
             <div class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--color-ink-muted)]
                         bg-[var(--color-elevated)] border border-[var(--color-border)]
                         rounded-[var(--radius-sm)] px-2 py-1">
