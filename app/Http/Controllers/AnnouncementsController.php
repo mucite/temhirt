@@ -12,6 +12,7 @@ use App\Sms\Templates;
 use App\Support\EthiopianDate;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class AnnouncementsController extends Controller
@@ -66,22 +67,31 @@ class AnnouncementsController extends Controller
         // Teachers can only compose announcements for classes they're the
         // PRIMARY (homeroom) teacher of. Subject teachers send per-student
         // notes via the student detail page instead.
+        //
+        // student_count comes from a correlated subquery on the same
+        // request — same pattern as AuthSchool::handle. Replaces the
+        // previous trio of queries (classes + total + per-class GROUP BY)
+        // with one. Total active students is then summed in PHP from the
+        // per-class counts; saves a third round-trip.
+        $studentCountSub = DB::table('students')
+            ->selectRaw('count(*)')
+            ->whereColumn('students.class_id', 'classes.id')
+            ->where('students.is_active', 1);
+
         $classList = $isPrincipal
-            ? SchoolClass::where('school_id', $me->school_id)->orderBy('name')->get()
-            : $me->classes()->wherePivot('is_primary', true)->orderBy('classes.name')->get();
+            ? SchoolClass::where('school_id', $me->school_id)
+                ->select('classes.*')
+                ->selectSub($studentCountSub, 'student_count')
+                ->orderBy('name')
+                ->get()
+            : $me->classes()
+                ->wherePivot('is_primary', true)
+                ->select('classes.*')
+                ->selectSub($studentCountSub, 'student_count')
+                ->orderBy('classes.name')
+                ->get();
 
-        $totalStudents = $isPrincipal
-            ? Student::where('school_id', $me->school_id)->where('is_active', true)->count()
-            : Student::whereIn('class_id', $classList->pluck('id'))->where('is_active', true)->count();
-
-        if ($classList->isNotEmpty()) {
-            $counts = Student::whereIn('class_id', $classList->pluck('id'))
-                ->where('is_active', true)
-                ->selectRaw('class_id, count(*) as c')
-                ->groupBy('class_id')
-                ->pluck('c', 'class_id');
-            $classList->each(fn ($c) => $c->student_count = (int) ($counts[$c->id] ?? 0));
-        }
+        $totalStudents = (int) $classList->sum('student_count');
 
         [$ecY, $ecM, $ecD] = EthiopianDate::nowEc();
         $ecMonths = EthiopianDate::monthNames(app()->getLocale());
