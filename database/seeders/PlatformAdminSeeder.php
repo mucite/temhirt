@@ -28,7 +28,7 @@ class PlatformAdminSeeder extends Seeder
         $platformSchoolId = 'platform-admin';
         School::updateOrCreate(['id' => $platformSchoolId], [
             'name' => 'Temhirt Platform',
-            'phone' => '0911000000',
+            'phone' => '0913988297',
             'address' => '—',
             'plan' => 'trial',
             'kyc_status' => 'verified',
@@ -44,7 +44,7 @@ class PlatformAdminSeeder extends Seeder
             'school_id' => $platformSchoolId,
             'name' => 'Platform Admin',
             'email' => $email,
-            'phone' => '0911000000',
+            'phone' => '0913988297',
             'role' => 'super_admin',
             'phone_verified_at' => now(),
             'email_verified_at' => now(),
