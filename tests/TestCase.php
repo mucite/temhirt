@@ -39,6 +39,15 @@ abstract class TestCase extends BaseTestCase
         // Clear it so each test starts neutral; helpers that exercise
         // tenant-scoped flows can call AuthSchool middleware to set it.
         TenantContext::clear();
+
+        // Swap @vite for a no-op so tests don't choke on a missing
+        // public/build/manifest.json. CI doesn't run `npm run build`
+        // (no JS/CSS testing happens here), and assertForbidden /
+        // assertOk on a route that renders an error page would
+        // otherwise fail with "Vite manifest not found" instead of the
+        // real assertion the test cares about. Production still uses
+        // the real Vite via deploy.sh:91 (`npm install && npm run build`).
+        $this->withoutVite();
     }
 
     /**
