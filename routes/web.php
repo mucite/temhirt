@@ -165,9 +165,14 @@ Route::middleware('auth.school')->group(function () {
 
     // /students/import must be declared BEFORE /students/{student} or Laravel
     // matches "import" as a {student} param and 404s on student-not-found.
-    Route::get('/students/import', [StudentsController::class, 'showImport'])->name('students.import');
-    Route::post('/students/import', [StudentsController::class, 'import']);
-    Route::get('/students/import/template', [StudentsController::class, 'importTemplate'])->name('students.import.template');
+    // Principal-only at the route level — defence-in-depth on top of the
+    // controllers' own abort(403) checks. A teacher can never reach the
+    // upload form, the upload POST, or the starter CSV.
+    Route::middleware('principal')->group(function () {
+        Route::get('/students/import', [StudentsController::class, 'showImport'])->name('students.import');
+        Route::post('/students/import', [StudentsController::class, 'import']);
+        Route::get('/students/import/template', [StudentsController::class, 'importTemplate'])->name('students.import.template');
+    });
 
     Route::get('/students/{student}', [StudentsController::class, 'show'])->name('students.show');
     Route::patch('/students/{student}', [StudentsController::class, 'update']);
