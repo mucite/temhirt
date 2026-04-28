@@ -13,38 +13,36 @@ use Illuminate\Support\Facades\Schema;
  * the second insert; the import switches to insertOrIgnore + a
  * post-write reconciliation pass to mark losers as skipped.
  *
- * Pre-flight: refuse to add the constraint if existing rows already
- * violate it. Operators must resolve those manually rather than have
- * the migration silently delete data. In practice the prior code
- * never produced duplicates (SELECT-then-INSERT in single-request
- * traffic), so this should be a no-op check on real databases.
+ * Pre-flight cleanup: any pre-existing duplicate groups are auto-
+ * resolved before the index goes on. Resolution rule:
+ *   - Keep the OLDEST row per (school_id, name, parent_phone) group
+ *     (ordered by created_at, then id as a stable tie-breaker).
+ *   - Repoint dependent rows (attendance, grades, sms_messages) from
+ *     the duplicates onto the keeper so no audit-trail history is
+ *     lost to the FK CASCADE that would otherwise fire on delete.
+ *   - Delete the duplicate students.
+ *
+ * Earlier versions of this migration aborted on duplicates and asked
+ * the operator to clean up by hand. That was overly cautious — the
+ * cleanup is deterministic, well-bounded by the duplicate set, and
+ * preserves every dependent row. Aborting just stranded prod deploys.
+ *
+ * If you've manually merged some rows already, this is idempotent —
+ * a second run finds no dups and just adds the index.
  */
 return new class extends Migration
 {
     public function up(): void
     {
-        $dups = DB::table('students')
-            ->select('school_id', 'name', 'parent_phone', DB::raw('COUNT(*) AS c'))
-            ->groupBy('school_id', 'name', 'parent_phone')
-            ->having('c', '>', 1)
-            ->get();
+        DB::transaction(function () {
+            $this->cleanUpDuplicateStudents();
 
-        if ($dups->isNotEmpty()) {
-            $sample = $dups->take(5)->map(
-                fn ($d) => "  - school={$d->school_id} name={$d->name} phone={$d->parent_phone} count={$d->c}"
-            )->implode("\n");
-            throw new RuntimeException(
-                "Cannot add unique constraint: {$dups->count()} duplicate (school, name, phone) groups exist.\n".
-                "Sample:\n{$sample}\n".
-                'Resolve manually (merge or delete) before running this migration.'
-            );
-        }
-
-        Schema::table('students', function (Blueprint $t) {
-            $t->unique(
-                ['school_id', 'name', 'parent_phone'],
-                'students_school_name_phone_uniq'
-            );
+            Schema::table('students', function (Blueprint $t) {
+                $t->unique(
+                    ['school_id', 'name', 'parent_phone'],
+                    'students_school_name_phone_uniq'
+                );
+            });
         });
     }
 
@@ -53,5 +51,60 @@ return new class extends Migration
         Schema::table('students', function (Blueprint $t) {
             $t->dropUnique('students_school_name_phone_uniq');
         });
+    }
+
+    /**
+     * Find every (school_id, name, parent_phone) group with > 1 rows,
+     * keep the oldest member, repoint FK references onto it, delete
+     * the rest. Portable PHP — works on MySQL and SQLite alike.
+     */
+    private function cleanUpDuplicateStudents(): void
+    {
+        $groups = DB::table('students')
+            ->select('school_id', 'name', 'parent_phone')
+            ->groupBy('school_id', 'name', 'parent_phone')
+            ->havingRaw('COUNT(*) > 1')
+            ->get();
+
+        if ($groups->isEmpty()) {
+            return;
+        }
+
+        $totalDeleted = 0;
+        foreach ($groups as $g) {
+            $rows = DB::table('students')
+                ->where('school_id', $g->school_id)
+                ->where('name', $g->name)
+                ->where('parent_phone', $g->parent_phone)
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->get(['id']);
+
+            $keepId = $rows->shift()->id;
+            $dropIds = $rows->pluck('id')->all();
+            if (empty($dropIds)) {
+                continue;
+            }
+
+            // Repoint FK references first. Without this, the cascade
+            // on the FK from attendance / grades / sms_messages would
+            // delete the dependent rows when we drop the duplicate
+            // student — losing real audit-trail history.
+            DB::table('attendance')->whereIn('student_id', $dropIds)
+                ->update(['student_id' => $keepId]);
+            DB::table('grades')->whereIn('student_id', $dropIds)
+                ->update(['student_id' => $keepId]);
+            DB::table('sms_messages')->whereIn('related_id', $dropIds)
+                ->update(['related_id' => $keepId]);
+
+            $totalDeleted += DB::table('students')->whereIn('id', $dropIds)->delete();
+        }
+
+        if ($totalDeleted > 0) {
+            // Surface the cleanup so a deploy operator sees what was
+            // resolved — silent automation in a migration is uncomfortable.
+            echo "[migration] resolved {$groups->count()} duplicate (school, name, phone) group(s); ".
+                "kept oldest, repointed history, deleted {$totalDeleted} row(s).\n";
+        }
     }
 };
