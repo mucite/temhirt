@@ -8,6 +8,7 @@ use App\Models\Attendance;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Services\SmsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -213,10 +214,25 @@ class AttendanceController extends Controller
             );
         }
 
-        return back()->with('toast',
-            $absentIds->isEmpty()
-                ? __('att.toast.allPresent')
-                : __('att.toast.savedSms', ['absent' => $absentIds->count()])
-        );
+        // Toast must match what actually happened to the SMS:
+        //   - 0 absent       → no SMS attempted, just saved.
+        //   - quiet hours    → job dispatches, but every per-recipient
+        //                      send hits SmsService's quiet gate and lands
+        //                      as status='skipped'. "Queued for SMS — track
+        //                      delivery in the SMS log" misleadingly implies
+        //                      they'll arrive on their own; they won't until
+        //                      the teacher re-saves in the send window.
+        //   - send window    → existing copy is correct.
+        // Same SmsService::isQuietNow() the button label checks, so toast
+        // and button can't disagree about the SMS state.
+        if ($absentIds->isEmpty()) {
+            $toast = __('att.toast.allPresent');
+        } elseif (SmsService::isQuietNow()) {
+            $toast = __('att.toast.savedSmsPaused', ['absent' => $absentIds->count()]);
+        } else {
+            $toast = __('att.toast.savedSms', ['absent' => $absentIds->count()]);
+        }
+
+        return back()->with('toast', $toast);
     }
 }

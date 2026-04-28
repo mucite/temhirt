@@ -8,6 +8,7 @@ use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\SmsService;
 use App\Sms\Templates;
 use App\Support\EthiopianDate;
 use Illuminate\Database\Eloquent\Collection;
@@ -381,8 +382,17 @@ class AnnouncementsController extends Controller
 
         session()->forget('ann.draft.'.$draft->id);
 
+        // Same SMS-state-aware toast as attendance saves: when we're
+        // outside the school's daily send window (or it's Sunday), every
+        // per-recipient send will land as status='skipped'. "Queued for
+        // :count parents" misleads the principal into thinking SMS will
+        // arrive — they'll discover the silence in the log later.
+        $toastKey = SmsService::isQuietNow()
+            ? 'ann.compose.toastQueuedPaused'
+            : 'ann.compose.toastQueued';
+
         return redirect()->route('announcements')->with('toast',
-            __('ann.compose.toastQueued', ['count' => $recipients->count()])
+            __($toastKey, ['count' => $recipients->count()])
         );
     }
 

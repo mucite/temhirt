@@ -92,6 +92,38 @@ class AttendanceSaveTest extends TestCase
         });
     }
 
+    public function test_save_toast_says_paused_when_outside_send_window(): void
+    {
+        Bus::fake();
+        // 01:00 UTC = 04:00 Addis Ababa, before the 06:00 send-window
+        // start — quiet, but still on a class day before noon, so the
+        // save itself is allowed.
+        Carbon::setTestNow('2026-04-15 01:00:00');
+
+        $ctx = $this->actingAsPrincipal([
+            'school' => ['class_days' => json_encode([1, 2, 3, 4, 5])],
+        ]);
+        $students = $this->makeStudents($ctx['class'], 2);
+
+        $this->post('/attendance', [
+            'class_id' => $ctx['class']->id,
+            'date' => now()->toDateString(),
+            'records' => json_encode([
+                ['id' => $students[0]->id, 'status' => 'absent'],
+                ['id' => $students[1]->id, 'status' => 'absent'],
+            ]),
+        ])->assertSessionHasNoErrors();
+
+        // Toast must say SMS is paused, not "queued for delivery". The
+        // job still dispatches (and will hit the per-recipient quiet
+        // gate) — that's fine; what matters is the user knows up-front.
+        $this->assertStringContainsString(
+            'SMS ቆሟል',
+            session('toast') ?? '',
+            'after-hours attendance save should toast that SMS is paused, not queued'
+        );
+    }
+
     public function test_save_no_dispatch_when_everyone_present(): void
     {
         Bus::fake();
