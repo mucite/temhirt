@@ -364,6 +364,7 @@
   "att.summary": ":present ተገኝቷል · :absent ቀርቷል · :rate% መጠን",
   "att.cta.notify": "አስቀምጥ እና ለ:count ወላጆች አሳውቅ",
   "att.cta.allPresent": "መገኘትን ያስቀምጡ",
+  "att.cta.savePaused": "መገኘት ብቻ ያስቀምጡ · SMS ቆሟል (:count ቀርቷል)",
   "att.cta.savedSms": "ተቀምጧል · SMS ተልኳል",
   "att.toast.savedSms": "መገኘት ተቀምጧል · ለ:absent ወላጅ(ዎች) SMS ተራ ላይ ቀርቧል — በSMS መዝገብ ይመልከቱ",
   "att.toast.allPresent": "መገኘት ተቀምጧል · ሁሉም ዛሬ ተገኝተዋል",

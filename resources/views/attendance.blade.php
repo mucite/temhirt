@@ -1,4 +1,7 @@
-@php use Carbon\Carbon; @endphp
+@php
+  use App\Services\SmsService;
+  use Carbon\Carbon;
+@endphp
 
 <x-layouts.app>
 <x-slot:title>{{ __('att.title') }}</x-slot:title>
@@ -121,6 +124,17 @@
         </div>
 
         @if ($isToday && $isPrimaryTeacher && $isClassDay && ! $isAfterNoonToday)
+          @php
+            // Reflect what the click will actually do, so the button text
+            // matches reality:
+            //   - 0 absent           → just saving, no SMS work either way
+            //   - 0 absent during quiet hours → same, label stays "save"
+            //   - N>0 during quiet hours → save attendance, but SMS is held
+            //     back by the quiet-hour gate (logged status='skipped').
+            //     "Save & notify" would be a lie here.
+            //   - N>0 in send window → "Save & notify N parents" (real send)
+            $isQuietNow = SmsService::isQuietNow();
+          @endphp
           <form
             method="POST" action="{{ route('attendance') }}"
             @submit="$refs.recordsField.value = JSON.stringify(Object.entries(records).map(([id, status]) => ({ id, status })))"
@@ -130,8 +144,15 @@
             <input type="hidden" name="date"     value="{{ $date }}">
             <input type="hidden" name="records"  x-ref="recordsField">
             <input type="hidden" x-ref="dirty" value="0">
-            <x-button type="submit" size="lg">
-              <span x-text="`{{ __('att.cta.notify', ['count' => '__N__']) }}`.replace('__N__', Object.values(records).filter(v => v === 'absent').length || '0')"></span>
+            <x-button type="submit" size="lg" :variant="$isQuietNow ? 'secondary' : 'primary'">
+              <span x-text="
+                (() => {
+                  const absent = Object.values(records).filter(v => v === 'absent').length;
+                  if (absent === 0) return @js(__('att.cta.allPresent'));
+                  if (@js($isQuietNow)) return @js(__('att.cta.savePaused', ['count' => '__N__'])).replace('__N__', absent);
+                  return @js(__('att.cta.notify', ['count' => '__N__'])).replace('__N__', absent);
+                })()
+              "></span>
             </x-button>
           </form>
         @endif

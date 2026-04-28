@@ -408,6 +408,7 @@
   "att.summary": ":present present · :absent absent · :rate% rate",
   "att.cta.notify": "Save & notify :count parent(s)",
   "att.cta.allPresent": "Save attendance",
+  "att.cta.savePaused": "Save attendance · SMS paused (:count absent)",
   "att.cta.savedSms": "Saved · SMS sent",
   "att.toast.savedSms": "Attendance saved · :absent parent(s) queued for SMS — track delivery in the SMS log",
   "att.toast.allPresent": "Attendance saved · all present today",
