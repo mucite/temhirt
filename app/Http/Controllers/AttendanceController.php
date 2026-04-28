@@ -197,13 +197,9 @@ class AttendanceController extends Controller
                 ->get(['id', 'name', 'parent_name', 'parent_phone', 'parent_language']);
             $school = School::find($me->school_id);
 
-            $recipients = $absentStudents->map(fn ($s) => [
-                'name' => $s->parent_name,
-                'phone' => $s->parent_phone,
-                'language' => $s->parent_language ?? 'am',
-                'vars' => ['childName' => $s->name],
-                'relatedId' => $s->id,
-            ])->all();
+            $recipients = $absentStudents
+                ->map(fn ($s) => $s->toSmsRecipient(['childName' => $s->name]))
+                ->all();
 
             SendPerRecipientSms::dispatch(
                 $me->school_id,

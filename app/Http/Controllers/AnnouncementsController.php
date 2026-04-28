@@ -358,13 +358,11 @@ class AnnouncementsController extends Controller
             'sent_at' => now(),
         ]);
 
+        // toSmsRecipient adds vars/relatedId keys broadcast() ignores;
+        // no per-recipient personalisation in announcement bodies.
         BroadcastAnnouncementSms::dispatch(
             $me->school_id,
-            $recipients->map(fn ($s) => [
-                'name' => $s->parent_name,
-                'phone' => $s->parent_phone,
-                'language' => $s->parent_language,
-            ])->all(),
+            $recipients->map(fn ($s) => $s->toSmsRecipient())->all(),
             $templateId,
             $vars,
             $draft->id,
@@ -414,6 +412,8 @@ class AnnouncementsController extends Controller
     /**
      * Recipient resolver — same query for confirm() preview and send()
      * dispatch so what you see is what gets messaged.
+     *
+     * @return Collection<int, Student>
      */
     private function buildRecipients(Announcement $a, string $schoolId): Collection
     {

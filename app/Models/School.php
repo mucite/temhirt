@@ -45,14 +45,18 @@ class School extends Model
     ];
 
     /**
-     * Default school week — Monday through Saturday in Carbon-day-of-week
-     * encoding (0=Sun … 6=Sat). Matches the typical Ethiopian-school week
-     * and lines up with the SMS quiet-hours rule (Sunday is the only day
-     * the gateway pauses entirely; Mon–Sat use the daily 06:00–17:30
-     * window). A school that's Mon–Fri only configures `class_days` in
-     * Settings → School to drop Saturday.
+     * Default school week — Monday through Friday in Carbon-day-of-week
+     * encoding (0=Sun … 6=Sat). Matches the standard Ethiopian primary
+     * school week: regular classes Mon–Fri, weekend off. Some schools
+     * add Saturday for extras / tutoring; they switch class_days to
+     * [1,2,3,4,5,6] in Settings → School.
+     *
+     * The SMS gate is intentionally *broader* — it pauses Sunday only,
+     * so a school that runs Saturday extras can still send SMS. Schools
+     * on the default Mon–Fri schedule simply don't generate Saturday
+     * traffic because attendance / class-day-gated flows skip those days.
      */
-    public const DEFAULT_CLASS_DAYS = [1, 2, 3, 4, 5, 6];
+    public const DEFAULT_CLASS_DAYS = [1, 2, 3, 4, 5];
 
     /**
      * Hard upper bound on active students per school. Sized to the largest

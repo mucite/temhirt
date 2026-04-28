@@ -50,4 +50,26 @@ class Student extends Model
     {
         return $this->hasMany(Grade::class);
     }
+
+    /**
+     * Build the recipient dict that SmsService::sendPerRecipient (and the
+     * broadcast path, which ignores the extra keys) expects. The mapping
+     * `parent_* → recipient_*` was previously written inline in three
+     * controllers (attendance absent_alert, tuition reminders,
+     * announcements). Co-locating it on the model means future schema
+     * changes (e.g. adding a recipient_role field) touch one place.
+     *
+     * @param  array<string,mixed>  $vars  per-recipient template vars
+     * @return array{name:string, phone:string, language:string, vars:array<string,mixed>, relatedId:string}
+     */
+    public function toSmsRecipient(array $vars = []): array
+    {
+        return [
+            'name' => $this->parent_name,
+            'phone' => $this->parent_phone,
+            'language' => $this->parent_language ?? 'am',
+            'vars' => $vars,
+            'relatedId' => $this->id,
+        ];
+    }
 }

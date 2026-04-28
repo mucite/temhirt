@@ -138,6 +138,39 @@ final class SmsService
     }
 
     /**
+     * Bulk-insert N skipped/failed rows and return the broadcast-shaped
+     * result. Used by both broadcast() and sendPerRecipient() when a
+     * whole-batch gate (quiet hours, plan inactive, plan overshoot)
+     * refuses the send up-front.
+     *
+     * @param  iterable<int, array{name:string, phone:string, body:string, relatedId?:?string}>  $recipients
+     *                                                                                                        Each must already carry a rendered body and a relatedId
+     *                                                                                                        (broadcast passes null for the latter; that's fine).
+     * @return array{total:int, succeeded:int, failed:int}
+     */
+    private static function bulkLogAndReturn(
+        iterable $recipients,
+        string $schoolId,
+        string $type,
+        ?string $sentBy,
+        string $status,
+        string $reason,
+    ): array {
+        $rows = [];
+        foreach ($recipients as $r) {
+            $rows[] = self::newSmsRow(
+                $schoolId, $r['name'], $r['phone'], $r['body'],
+                $type, $r['relatedId'] ?? null, $sentBy,
+            ) + ['status' => $status, 'error_message' => $reason];
+        }
+        if (! empty($rows)) {
+            SmsMessage::insert($rows);
+        }
+
+        return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
+    }
+
+    /**
      * Per-recipient daily cap. No matter the template, we won't push more
      * than this many SMS to the same phone in a 24h rolling window from
      * the same school. Sized so a normal day (1 absence + 2 grades +
@@ -418,13 +451,16 @@ final class SmsService
                 $lang = $r['language'];
                 $bodyByLang[$lang] ??= Templates::render($templateId, $variables, $lang);
             }
-            $rows = $normalized->map(fn ($r) => self::newSmsRow(
-                $schoolId, $r['name'], $r['phone'], $bodyByLang[$r['language']],
-                $type, $relatedId, $sentBy,
-            ) + ['status' => 'skipped', 'error_message' => $quiet])->all();
-            SmsMessage::insert($rows);
 
-            return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
+            return self::bulkLogAndReturn(
+                $normalized->map(fn ($r) => [
+                    'name' => $r['name'],
+                    'phone' => $r['phone'],
+                    'body' => $bodyByLang[$r['language']],
+                    'relatedId' => $relatedId,
+                ]),
+                $schoolId, $type, $sentBy, 'skipped', $quiet,
+            );
         }
 
         // Plan gate — refuse before any gateway calls. Three refusal paths:
@@ -480,14 +516,16 @@ final class SmsService
             } else {
                 $reason = $plan['reason'] ?? 'Send blocked';
             }
-            $rows = $normalized->map(fn ($r) => self::newSmsRow(
-                $schoolId, $r['name'], $r['phone'],
-                Templates::render($templateId, $variables, $r['language']),
-                $type, $relatedId, $sentBy,
-            ) + ['status' => 'failed', 'error_message' => $reason])->all();
-            SmsMessage::insert($rows);
 
-            return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
+            return self::bulkLogAndReturn(
+                $normalized->map(fn ($r) => [
+                    'name' => $r['name'],
+                    'phone' => $r['phone'],
+                    'body' => Templates::render($templateId, $variables, $r['language']),
+                    'relatedId' => $relatedId,
+                ]),
+                $schoolId, $type, $sentBy, 'failed', $reason,
+            );
         }
 
         $bodyByLang = [];
@@ -668,13 +706,7 @@ final class SmsService
         // Quiet-hour gate (Sunday + outside the daily send window in
         // Africa/Addis_Ababa).
         if ($quiet = self::quietReason($templateId)) {
-            $rows = $rendered->map(fn ($r) => self::newSmsRow(
-                $schoolId, $r['name'], $r['phone'], $r['body'],
-                $type, $r['relatedId'], $sentBy,
-            ) + ['status' => 'skipped', 'error_message' => $quiet])->all();
-            SmsMessage::insert($rows);
-
-            return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
+            return self::bulkLogAndReturn($rendered, $schoolId, $type, $sentBy, 'skipped', $quiet);
         }
 
         // Plan gate. Same shape as broadcast(): refuse the whole batch if
@@ -715,13 +747,8 @@ final class SmsService
             } else {
                 $reason = $plan['reason'] ?? 'Send blocked';
             }
-            $rows = $rendered->map(fn ($r) => self::newSmsRow(
-                $schoolId, $r['name'], $r['phone'], $r['body'],
-                $type, $r['relatedId'], $sentBy,
-            ) + ['status' => 'failed', 'error_message' => $reason])->all();
-            SmsMessage::insert($rows);
 
-            return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
+            return self::bulkLogAndReturn($rendered, $schoolId, $type, $sentBy, 'failed', $reason);
         }
 
         // Anti-spam (cooldown + per-recipient daily cap) — one batched

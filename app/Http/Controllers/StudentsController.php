@@ -668,16 +668,10 @@ class StudentsController extends Controller
         // principal's request. Per-recipient because tuition_overdue's
         // body has child-specific fields (childName, tuition_note), so
         // the shared-body broadcast() path doesn't apply.
-        $recipients = $rows->map(fn ($row) => [
-            'name' => $row->parent_name,
-            'phone' => $row->parent_phone,
-            'language' => $row->parent_language ?? 'am',
-            'vars' => [
-                'childName' => $row->name,
-                'note' => $row->tuition_note ?? '',
-            ],
-            'relatedId' => $row->id,
-        ])->all();
+        $recipients = $rows->map(fn ($row) => $row->toSmsRecipient([
+            'childName' => $row->name,
+            'note' => $row->tuition_note ?? '',
+        ]))->all();
 
         SendPerRecipientSms::dispatch(
             $me->school_id,
