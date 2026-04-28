@@ -34,15 +34,24 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // DML cleanup (atomic across the FK-repoint across three tables).
+        // Wrapped so the multi-table UPDATEs + DELETE either all land or
+        // none do — leaves no row pointing at a deleted student.
         DB::transaction(function () {
             $this->cleanUpDuplicateStudents();
+        });
 
-            Schema::table('students', function (Blueprint $t) {
-                $t->unique(
-                    ['school_id', 'name', 'parent_phone'],
-                    'students_school_name_phone_uniq'
-                );
-            });
+        // DDL must run OUTSIDE a transaction on MySQL: ALTER TABLE /
+        // CREATE INDEX implicitly commit, which then breaks
+        // DB::transaction's own commit attempt with "There is no active
+        // transaction". SQLite tolerated the inner DDL; MySQL doesn't.
+        // Idempotent on re-run: a second invocation finds no duplicates
+        // (the cleanup tx already committed) and just adds the index.
+        Schema::table('students', function (Blueprint $t) {
+            $t->unique(
+                ['school_id', 'name', 'parent_phone'],
+                'students_school_name_phone_uniq'
+            );
         });
     }
 
