@@ -8,12 +8,14 @@ This file walks through the *first* deploy on a fresh host.
 
 ## 0. Prereqs (one-time on the host)
 
-- PHP 8.3+ with extensions: `pdo_mysql`, `mbstring`, `intl`, `bcmath`, `xml`, `curl`, `zip`, `openssl`, `tokenizer`, `fileinfo`, `gd` *or* `imagick`
+- PHP 8.3+ with extensions: `pdo_mysql`, `mbstring`, `intl`, `bcmath`, `xml`, `curl`, `zip`, `openssl`, `tokenizer`, `fileinfo`
 - MySQL 8 or MariaDB 10.6+
 - Composer 2
 - Node 20 + npm
 - nginx (or Apache) + Certbot for SSL
 - Supervisor (queue worker) + cron (scheduler)
+
+The app does no image processing, so `gd`/`imagick` aren't required.
 
 ```bash
 php -v          # 8.3.x or higher
@@ -64,19 +66,28 @@ Critical ones:
 | `SMS_TIER` | `small` / `medium` / `enterprise` (current AfroMessage plan) |
 | `CHAPA_SECRET_KEY` | live Chapa secret (`CHASECK-...`, NOT `CHASECK_TEST-...`) |
 | `CHAPA_WEBHOOK_SECRET` | live Chapa webhook secret |
-| `SUPPORT_EMAIL` | a real inbox you check |
+| `SUPPORT_EMAIL` | a real inbox you check (default `admin@temhirt.et`) |
 | `SUPPORT_PHONE` | E.164 format, e.g., `+251911000000` |
 | `SESSION_DAYS` | `30` (or tighter for higher-stakes deploys) |
-| `IDLE_MINUTES` | `30` |
+| `IDLE_MINUTES` | `60` (humane for school admin; drop to `30` for tighter security) |
+| `BILLING_SCHOOL_PRICE_ETB` | `11500` — quarterly school plan price (whole birr) |
+| `BILLING_TOPUP_1K_PRICE_ETB` | `800` — one-time top-up bundle price |
+| `BILLING_TRIAL_DAYS` | `14` — free-trial length for new schools |
+| `SMS_SEND_START_TIME` | `06:00` — daily SMS window start (Addis Ababa) |
+| `SMS_SEND_END_TIME` | `17:30` — daily SMS window end |
+| `SMS_RETENTION_DAYS` | `90` — how long the SMS audit log keeps each row |
 
 Then:
 
 ```bash
-chmod 640 .env
+chmod 600 .env
 chown www-data:www-data .env
 ```
 
-`.env` should be readable by the web user only. Never commit `.env`.
+`.env` should be **owner-only** (`600`). On hosts where PHP-FPM runs as
+a different user than the file owner (some shared/Plesk setups), fall
+back to `chmod 640 .env` with the FPM group as group-owner. Never
+commit `.env` and never make it world-readable (`644`).
 
 ---
 
@@ -127,7 +138,7 @@ server {
     ssl_ciphers HIGH:!aNULL:!MD5;
     ssl_prefer_server_ciphers on;
 
-    client_max_body_size 8M;     # CSV uploads ≤ 4M, headroom for headers
+    client_max_body_size 16M;    # matches post_max_size in php.ini; CSV uploads ≤ 8M, headroom for headers
 
     add_header X-Robots-Tag "noindex" always;     # remove once you want public SEO
     location / { try_files $uri $uri/ /index.php?$query_string; }
@@ -198,16 +209,15 @@ Africa/Addis_Ababa), and `queue:prune-failed`.
 
 ## 6.5. Storage retention
 
-**SMS log auto-prunes after 365 days.** This matches the Privacy Policy
-commitment and is the single biggest space win — `sms_messages` is the
-fastest-growing table (one row per recipient per send). At 1,900
-SMS/school/month, 12 months × 10 schools is ~80 MB.
+**SMS log auto-prunes after 90 days by default.** `sms_messages` is
+the fastest-growing table (one row per recipient per send). At 1,900
+SMS/school/month, 90 days × 10 schools is ~570K rows ≈ 200 MB.
 
-Configurable via `SMS_RETENTION_DAYS` in `.env` (default 365). Tighten
-to 90 for stricter privacy windows; loosen only with a contractual
-reason. The prune runs daily at 03:00 Africa/Addis_Ababa and chunk-
-deletes (5,000 rows per pass) so a first run on a year of legacy data
-doesn't lock the table.
+Configurable via `SMS_RETENTION_DAYS` in `.env` (default 90). Bump to
+365 if your privacy policy or contracts require it (and you have the
+disk to back it). The prune runs daily at 03:00 Africa/Addis_Ababa
+and chunk-deletes (5,000 rows per pass) so a first run on a year of
+legacy data doesn't lock the table.
 
 **Other tables auto-prune already**:
 - `sessions` — daily, expired or idle past `IDLE_MINUTES`
