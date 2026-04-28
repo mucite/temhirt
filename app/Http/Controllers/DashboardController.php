@@ -6,6 +6,7 @@ use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\Grade;
 use App\Models\Invite;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\SmsMessage;
 use App\Models\Student;
@@ -187,7 +188,7 @@ class DashboardController extends Controller
                 'title' => __('dash.checklist.kyc'),
                 'desc' => __('dash.checklist.kycDesc'),
                 'route' => 'settings.school',
-                'done' => (bool) $me->school?->isKycVerified(),
+                'done' => $me->school instanceof School && $me->school->isKycVerified(),
             ],
             [
                 'key' => 'class',
