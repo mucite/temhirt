@@ -27,6 +27,7 @@ class DemoSeeder extends Seeder
         $schoolId = 'demo-school';
         $classId = 'demo-class';
         $userId = 'demo-user';
+        $teacherId = 'demo-teacher';
 
         School::updateOrCreate(['id' => $schoolId], [
             'name' => 'Bole Primary School',
@@ -70,6 +71,27 @@ class DemoSeeder extends Seeder
             ['is_primary' => 1, 'created_at' => now()],
         );
 
+        // Subject teacher — same class as Hiwot but `is_primary = false`,
+        // so demos and QA can see the teacher-flavoured dashboard checklist
+        // (Grades + Parent note only — homeroom-only items are correctly
+        // hidden) without manually editing the pivot. Also lets a sales
+        // demo show the teacher dashboard from a real teacher account
+        // rather than the principal pretending.
+        User::updateOrCreate(['id' => $teacherId], [
+            'school_id' => $schoolId,
+            'name' => 'Abebe Bekele',
+            'email' => 'teacher@boleprimary.et',
+            'phone' => '0911000222',
+            'password_hash' => Hash::make('changeme123'),
+            'role' => 'teacher',
+            'email_verified_at' => now(),
+        ]);
+
+        DB::table('teacher_classes')->updateOrInsert(
+            ['teacher_id' => $teacherId, 'class_id' => $classId],
+            ['is_primary' => 0, 'subjects' => json_encode(['Math', 'Science']), 'created_at' => now()],
+        );
+
         // The fourth element flags a couple of students as having
         // overdue tuition so the principal-side reminder UI has
         // something to demo against.
@@ -106,6 +128,7 @@ class DemoSeeder extends Seeder
             ]);
         }
 
-        $this->command?->info('Demo school login: hiwot@boleprimary.et / changeme123');
+        $this->command?->info('Demo principal: hiwot@boleprimary.et / changeme123');
+        $this->command?->info('Demo teacher:   teacher@boleprimary.et / changeme123');
     }
 }
