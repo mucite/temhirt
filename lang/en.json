@@ -612,7 +612,7 @@
   "stu.field.studentName.placeholder": "e.g., Abel Bekele or አቤል በቀለ",
   "stu.field.parentName": "Parent's name",
   "stu.field.parentName.placeholder": "e.g., Bekele Tadesse or በቀለ ታደሰ",
-  "stu.field.nameScript.hint": "Use the script your school's roster uses — Amharic is recommended. Whichever you pick, stay consistent across all students.",
+  "stu.field.nameScript.hint": "Use one script per student — Amharic is recommended for most schools; match your existing register. Stay consistent across all students.",
   "stu.field.parentPhone": "Parent's phone",
   "stu.field.parentPhone.hint": "10 digits starting with 0",
   "stu.field.class": "Class",

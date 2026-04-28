@@ -568,7 +568,7 @@
   "stu.field.studentName.placeholder": "ምሳሌ: አቤል በቀለ ወይም Abel Bekele",
   "stu.field.parentName": "የወላጅ ስም",
   "stu.field.parentName.placeholder": "ምሳሌ: በቀለ ታደሰ ወይም Bekele Tadesse",
-  "stu.field.nameScript.hint": "የትምህርት ቤትዎ መዝገብ የሚጠቀመውን ፊደል ይጠቀሙ — አማርኛ ይመከራል። ለሁሉም ተማሪዎች ተመሳሳይ ፊደል ይጠቀሙ።",
+  "stu.field.nameScript.hint": "በአንድ ተማሪ አንድ ፊደል ይጠቀሙ — ለአብዛኞቹ ትምህርት ቤቶች አማርኛ ይመከራል፣ ካለዎት መዝገብ ጋር ያዛምዱ። ለሁሉም ተማሪዎች ተመሳሳይ ይሁን።",
   "stu.field.parentPhone": "የወላጅ ስልክ",
   "stu.field.parentPhone.hint": "በ0 የሚጀምር 10 አሃዝ",
   "stu.field.class": "ክፍል",
