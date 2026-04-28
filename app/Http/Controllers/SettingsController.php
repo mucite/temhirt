@@ -8,6 +8,7 @@ use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Session as SessionRow;
 use App\Models\User;
+use App\Services\BillingGate;
 use App\Support\EthiopianDate;
 use App\Support\EthiopianPhone;
 use Illuminate\Http\Request;
@@ -20,7 +21,17 @@ class SettingsController extends Controller
 {
     public function index(Request $request)
     {
-        return view('settings.index');
+        $me = $request->attributes->get('me');
+
+        // Surface billing status on the Settings landing for principals,
+        // so a trial-ending or near-cap warning lands without forcing
+        // them to deep-click into settings/billing first. Teachers don't
+        // see it (no permission to act on it anyway).
+        $billing = $me->isPrincipal()
+            ? BillingGate::status($me->school_id)
+            : null;
+
+        return view('settings.index', compact('billing'));
     }
 
     /** Account ─────────────────────────────────────────── */

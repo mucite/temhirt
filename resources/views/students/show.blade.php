@@ -7,7 +7,7 @@
   <span class="text-[var(--color-ink)]">{{ $profile->name }}</span>
 </div>
 
-<header class="mb-6 flex items-start gap-4">
+<header class="mb-6 flex items-start gap-4 flex-wrap">
   <x-avatar :name="$profile->name" :size="64" />
   <div class="flex-1 min-w-0">
     <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ $profile->name }}</h1>
@@ -23,6 +23,16 @@
         @endif
       @endif
     </div>
+  </div>
+  {{-- Quick-action: jump to this student's class attendance for today.
+       Removes the "view profile → click sidebar → switch class →
+       attendance" backtrack that comes up daily when a teacher or
+       principal lands on a profile from the SMS log or a search. --}}
+  <div class="shrink-0">
+    <x-button variant="secondary" size="sm"
+              :href="route('attendance').'?class='.urlencode($profile->class_id)">
+      {{ __('stu.show.markAttendance', ['className' => $profile->class_->name ?? '']) }}
+    </x-button>
   </div>
 </header>
 

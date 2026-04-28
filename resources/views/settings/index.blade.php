@@ -25,6 +25,54 @@
   $isPrincipal = $me->isPrincipal();
 @endphp
 
+@if ($isPrincipal && ! empty($billing))
+  {{-- Billing-state-at-a-glance card. Same data principals already see
+       on the dashboard, surfaced again here so a principal who lands
+       directly on /settings (e.g. from a "configure your school" link
+       in onboarding) sees the trial countdown / SMS-cap urgency
+       without having to drill into /settings/billing. --}}
+  @php
+    $b = $billing;
+    $state = $b['state'] ?? 'missing';
+    $isTrial = str_starts_with($state, 'trial_');
+    $monthlyPct = (isset($b['monthlyUsed'], $b['monthlyCap']) && $b['monthlyCap'] > 0)
+        ? min(100, (int) round(($b['monthlyUsed'] / $b['monthlyCap']) * 100))
+        : null;
+    $accent = match (true) {
+      in_array($state, ['trial_expired', 'paid_grace', 'paid_expired', 'paid_monthly_exhausted'], true) => 'danger',
+      ($b['daysLeft'] ?? 99) <= 3                                                                       => 'warning',
+      ($monthlyPct ?? 0) >= 80                                                                          => 'warning',
+      default                                                                                          => 'accent',
+    };
+    $bg = $accent === 'danger'  ? 'var(--color-danger-bg)'
+        : ($accent === 'warning' ? 'var(--color-warning-bg)' : 'var(--color-accent-soft)');
+    $br = $accent === 'danger'  ? 'var(--color-danger)'
+        : ($accent === 'warning' ? 'var(--color-warning)'    : 'var(--color-accent)');
+  @endphp
+  <a href="{{ route('settings.billing') }}"
+     class="block mb-3 rounded-lg p-4 transition-colors hover:brightness-95"
+     style="background: {{ $bg }}; border: 1px solid {{ $br }}33;">
+    <div class="flex items-center justify-between gap-3 flex-wrap">
+      <div class="text-sm text-[var(--color-ink)]">
+        <span class="font-medium">{{ __('set.billing.statusLabel.'.$state) }}</span>
+        @if ($isTrial && isset($b['daysLeft']))
+          · {{ __('set.billing.daysLeft', ['days' => $b['daysLeft']]) }}
+        @elseif (! $isTrial && isset($b['expiresAt']) && $b['expiresAt'])
+          · {{ __('set.billing.paidUntil', ['date' => ec_date($b['expiresAt'], 'short')]) }}
+        @endif
+        @if ($monthlyPct !== null)
+          · {{ __('set.billing.smsThisMonth', [
+              'used' => number_format($b['monthlyUsed']),
+              'cap'  => number_format($b['monthlyCap']),
+              'pct'  => $monthlyPct,
+          ]) }}
+        @endif
+      </div>
+      <span class="text-sm font-medium text-[var(--color-accent)] shrink-0">{{ __('btn.viewDetails') }} →</span>
+    </div>
+  </a>
+@endif
+
 <div class="space-y-3">
   @foreach ($sections as $s)
     @continue ($s['principalOnly'] && ! $isPrincipal)

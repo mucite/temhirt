@@ -191,6 +191,29 @@
   </x-card>
 @endif
 
+{{-- Empty-roster onboarding nudge (principal-only). When a principal
+     has created a class but not imported any students yet, the rest of
+     the dashboard renders 0/0/0/0 — useless and demoralising. Surface
+     the next concrete step instead, with a single CTA. Once any student
+     exists in the active class, this card hides and the normal stats
+     take over. --}}
+@if ($me->isPrincipal() && $metrics['totalStudents'] === 0)
+  <div class="bg-[var(--color-accent-soft)] border border-[var(--color-accent)]/30 rounded-lg p-5 mb-6 flex items-center justify-between gap-4 flex-wrap">
+    <div>
+      <div class="text-[11px] uppercase tracking-wider text-[var(--color-accent-text)] mb-1">
+        {{ __('dash.empty.eyebrow') }}
+      </div>
+      <div class="font-serif text-lg text-[var(--color-ink)]">
+        {{ __('dash.empty.title', ['className' => $activeClass->name]) }}
+      </div>
+      <div class="font-sans text-sm text-[var(--color-ink-muted)] mt-1">
+        {{ __('dash.empty.desc') }}
+      </div>
+    </div>
+    <x-button :href="route('students.import')">{{ __('dash.empty.cta') }}</x-button>
+  </div>
+@endif
+
 @if ($isClassDay && $metrics['absentToday'] > 0)
   <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-lg p-5 mb-6 flex items-center justify-between gap-4 flex-wrap">
     <div>
