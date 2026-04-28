@@ -1128,6 +1128,8 @@
   "bill.badge.expired": "Expired",
   "bill.renewsOn": "Renews on :date",
   "bill.endedOn": "Ended on :date",
+  "bill.trialEndsOn": "Trial ends :date",
+  "bill.trialEndedOn": "Trial ended :date",
   "bill.paused": "SMS sending is paused. Tap below to resume.",
   "bill.justPaid": "Payment received — your school is active until :date.",
   "bill.processing": "Payment is processing. We'll activate as soon as Chapa confirms — refresh in a minute.",

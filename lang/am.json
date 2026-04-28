@@ -966,6 +966,8 @@
   "bill.badge.expired": "ጊዜው አልቋል",
   "bill.renewsOn": "በ:date ይታደሳል",
   "bill.endedOn": "በ:date አብቅቷል",
+  "bill.trialEndsOn": "ሙከራዎ :date ያበቃል",
+  "bill.trialEndedOn": "ሙከራዎ :date አብቅቷል",
   "bill.paused": "SMS መላክ ቆሟል። ለመቀጠል ከታች ይጫኑ።",
   "bill.justPaid": "ክፍያ ተቀብሏል — ትምህርት ቤትዎ እስከ :date ድረስ ንቁ ነው።",
   "bill.processing": "ክፍያ በመስራት ላይ። ቻፓ እንዳረጋገጠ ወዲያውኑ እናነቃዋለን — ከደቂቃ በኋላ ያድሱ።",

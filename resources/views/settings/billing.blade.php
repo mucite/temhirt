@@ -63,11 +63,17 @@
     </div>
     @if ($status['expiresAt'])
       <div class="text-sm text-[var(--color-ink-muted)] mt-1">
-        @if ($status['active'])
-          {{ __('bill.renewsOn', ['date' => ec_date($status['expiresAt'], 'long')]) }}
-        @else
-          {{ __('bill.endedOn', ['date' => ec_date($status['expiresAt'], 'long')]) }}
-        @endif
+        @php
+          // Trials end (one-shot, no auto-renew). Paid subs renew (school
+          // pays again at period_end). Wrong verb on a trial reads as if
+          // a card on file will auto-charge — alarming for first-time
+          // users who deliberately picked the free option.
+          $isTrial = ($status['plan'] ?? null) === 'trial';
+          $key = $status['active']
+              ? ($isTrial ? 'bill.trialEndsOn' : 'bill.renewsOn')
+              : ($isTrial ? 'bill.trialEndedOn' : 'bill.endedOn');
+        @endphp
+        {{ __($key, ['date' => ec_date($status['expiresAt'], 'long')]) }}
       </div>
     @endif
   </div>
