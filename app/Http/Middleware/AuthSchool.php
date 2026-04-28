@@ -102,29 +102,34 @@ class AuthSchool
             return $this->handleSuperAdmin($request, $session, $sessionId, $me, $next);
         }
 
-        // Available classes: principals see every class, teachers see assigned only.
+        // Available classes + student_count, in one round-trip.
+        // Previous version did two queries (classes + GROUP BY count); a
+        // correlated subselect collapses that to one. The MySQL planner
+        // resolves the subquery via the (class_id, is_active) composite
+        // index — fast even at 800 students/class. Saves ~one DB
+        // round-trip on every authed page hit.
+        //
+        // Principals see every class; teachers see only those they're
+        // assigned to via teacher_classes.
+        $studentCountSub = DB::table('students')
+            ->selectRaw('count(*)')
+            ->whereColumn('students.class_id', 'classes.id')
+            ->where('students.is_active', 1);
+
         $available = $me->isPrincipal()
             ? SchoolClass::where('school_id', $me->school_id)
+                ->select('classes.*')
+                ->selectSub($studentCountSub, 'student_count')
                 ->orderBy('name')
                 ->get()
             : SchoolClass::query()
                 ->join('teacher_classes', 'teacher_classes.class_id', '=', 'classes.id')
                 ->where('teacher_classes.teacher_id', $me->id)
                 ->where('classes.school_id', $me->school_id)
-                ->orderBy('classes.name')
                 ->select('classes.*', 'teacher_classes.is_primary')
+                ->selectSub($studentCountSub, 'student_count')
+                ->orderBy('classes.name')
                 ->get();
-
-        // Decorate with student_count via one batch query (avoids N+1).
-        if ($available->isNotEmpty()) {
-            $counts = DB::table('students')
-                ->whereIn('class_id', $available->pluck('id'))
-                ->where('is_active', 1)
-                ->selectRaw('class_id, count(*) as c')
-                ->groupBy('class_id')
-                ->pluck('c', 'class_id');
-            $available->each(fn ($c) => $c->student_count = (int) ($counts[$c->id] ?? 0));
-        }
 
         // Active class: cookie → primary (teachers) → first → null.
         $cookieClassId = $request->cookie(self::CLASS_COOKIE);
@@ -159,11 +164,14 @@ class AuthSchool
         // trait now auto-scopes reads and refuses cross-tenant writes.
         TenantContext::set($me->school_id);
 
-        // Refresh the idle-activity stamp, but only at most once per minute
-        // — every authed page hit otherwise would issue an UPDATE just to
-        // rewrite the same value, which is wasteful at scale.
+        // Refresh the idle-activity stamp at most once per 5 minutes. The
+        // idle-timeout window is 60 min (config/auth.php) — sub-minute
+        // precision on the activity stamp is meaningless when the kick-out
+        // resolution is 60 min. Loosening 1 → 5 means a clicky teacher
+        // costs at most 12 UPDATEs/hour instead of 60, with no user-
+        // visible behaviour change.
         if ($session->last_activity_at === null
-            || $session->last_activity_at->lt(now()->subMinute())) {
+            || $session->last_activity_at->lt(now()->subMinutes(5))) {
             SessionRow::where('id', $sessionId)->update(['last_activity_at' => now()]);
         }
 
@@ -226,7 +234,7 @@ class AuthSchool
         // global scope must stay disabled.
 
         if ($session->last_activity_at === null
-            || $session->last_activity_at->lt(now()->subMinute())) {
+            || $session->last_activity_at->lt(now()->subMinutes(5))) {
             SessionRow::where('id', $sessionId)->update(['last_activity_at' => now()]);
         }
 
