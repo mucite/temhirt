@@ -47,6 +47,13 @@
   <section id="note" class="mb-8 scroll-mt-20"
            x-data="{ tab: 'note', msg: '' }">
     <h2 class="font-serif text-xl text-[var(--color-ink)] mb-3">{{ __('stu.compose.title') }}</h2>
+
+    {{-- Tells the user up-front when we're outside the daily SMS send
+         window so a 200-char note doesn't get composed only to bounce
+         back with a quiet-hour skip toast. Same partial used by grades,
+         attendance, announcements. --}}
+    @include('layouts.partials.sms-quiet-banner')
+
     <x-card>
       @if (session('error'))
         <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 text-[var(--color-danger)]

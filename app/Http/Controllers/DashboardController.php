@@ -278,13 +278,18 @@ class DashboardController extends Controller
             'route' => 'grades',
             'done' => Grade::where('recorded_by', $me->id)->exists(),
         ];
+        // Note: filter on `type='note'`, not the template id. SmsMessage
+        // stores Templates::meta()[type], and the parent-note template is
+        // the only one carrying type='note', so this is precise. Counts
+        // attempts (status=skipped is included) — the goal is "have they
+        // discovered the feature", not "did the gateway succeed".
         $items[] = [
             'key' => 'parentNote',
             'title' => __('dash.checklist.parentNote'),
             'desc' => __('dash.checklist.parentNoteDesc'),
             'route' => 'students',
             'done' => SmsMessage::where('sent_by', $me->id)
-                ->where('type', 'teacher_note_to_parent')
+                ->where('type', 'note')
                 ->exists(),
         ];
 
