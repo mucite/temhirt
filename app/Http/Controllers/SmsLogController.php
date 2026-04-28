@@ -149,6 +149,12 @@ class SmsLogController extends Controller
 
         $messages = $base->with('sender:id,name,role')
             ->orderByDesc('created_at')
+            // Stable tie-break for millisecond-equal rows (a broadcast()
+            // can insert many rows at the same created_at). UUIDs aren't
+            // time-sortable, but `id` makes page-to-page order
+            // deterministic — without it, two reloads of the same page
+            // can shuffle the tied rows.
+            ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 

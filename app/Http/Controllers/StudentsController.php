@@ -71,6 +71,8 @@ class StudentsController extends Controller
                     ->orWhere('recipient_phone', $profile->parent_phone);
             })
             ->orderByDesc('created_at')
+            // Stable tie-break — see SmsLogController::show.
+            ->orderByDesc('id')
             ->limit(20)
             ->get();
 
