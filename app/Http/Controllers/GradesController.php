@@ -154,7 +154,6 @@ class GradesController extends Controller
         }
 
         $school = $me->school;
-        $rowIds = [];
 
         // Term suffix is appended to the SMS so parents know which term/period
         // a grade is for. Empty when no term was entered.
@@ -165,12 +164,10 @@ class GradesController extends Controller
                 ? " ({$termValue})"
                 : " ({$termValue})");
 
-        DB::transaction(function () use ($data, $me, &$rowIds) {
+        DB::transaction(function () use ($data, $me) {
             foreach ($data['grades'] as $g) {
-                $id = (string) Str::uuid();
-                $rowIds[] = $id;
                 Grade::create([
-                    'id' => $id,
+                    'id' => (string) Str::uuid(),
                     'student_id' => $data['student_id'],
                     'class_id' => $data['class_id'],
                     'subject' => $g['subject'],
@@ -218,7 +215,7 @@ class GradesController extends Controller
                     'schoolName' => $school->name,
                 ],
                 $student->parent_language,
-                $rowIds[0],
+                $student->id,
                 $me->id,
             );
 
@@ -263,7 +260,7 @@ class GradesController extends Controller
                 'schoolName' => $school->name,
             ],
             $student->parent_language,
-            $rowIds[0],
+            $student->id,
             $me->id,
         );
 
