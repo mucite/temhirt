@@ -52,7 +52,13 @@
       ])->all(),
     ];
   @endphp
-  <x-delivery-window-hint />
+  {{-- No <x-delivery-window-hint /> here on purpose. Attendance saves
+       are window-locked to 06:00–11:59 Addis (AttendanceSaveRequest),
+       which is always inside the SMS send window — so the hint's
+       "anything you save will be sent at :time" promise is never true
+       for this page. Outside the save window the form is disabled and
+       the header shows an inline "Attendance opens at 06:00" message
+       instead. --}}
   {{-- Interactive attendance form: Alpine handles toggles, submit posts to /attendance --}}
   <div
     x-data='@json($alpineState)'
