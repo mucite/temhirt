@@ -214,26 +214,21 @@ class AttendanceController extends Controller
             );
         }
 
-        // Toast tells the truth about when parents will hear from us.
-        // Three cases for absent_alert (a same-day-only template):
-        //   - in window:          "queued for SMS — track in the log"
-        //   - quiet, same-day:    "delivers at 06:00 today" (deferred)
-        //   - quiet, next-day:    "saved for record — too late to notify"
-        //                          (skipped — yesterday's absence isn't
-        //                          news at 6am tomorrow, the kid is home)
+        // Toast must match what SmsService will do for each absent_alert.
+        // Attendance dispatches a job (async), so we can't read the real
+        // send() result — predict via SmsService::previewOutcome.
+        // 'skip-stale' is rare in practice (AttendanceSaveRequest already
+        // refuses post-noon saves) but the toast covers it for the
+        // belt-and-suspenders case where the validator ever loosens.
         if ($absentIds->isEmpty()) {
             $toast = __('att.toast.allPresent');
-        } elseif (! SmsService::isQuietNow()) {
-            $toast = __('att.toast.savedSms', ['absent' => $absentIds->count()]);
         } else {
-            $when = SmsService::nextWindowOpen();
-            $sameDay = $when->toDateString() === CarbonImmutable::now('Africa/Addis_Ababa')->toDateString();
-            $toast = $sameDay
-                ? __('att.toast.savedSmsPaused', [
-                    'absent' => $absentIds->count(),
-                    'time' => SmsService::nextWindowOpenLabel(),
-                ])
-                : __('att.toast.savedSmsTooLate', ['absent' => $absentIds->count()]);
+            $params = ['absent' => $absentIds->count()];
+            $toast = match (SmsService::previewOutcome('absent')) {
+                'send' => __('att.toast.savedSms', $params),
+                'defer' => __('att.toast.savedSmsPaused', $params + ['time' => SmsService::nextWindowOpenLabel()]),
+                'skip-stale' => __('att.toast.savedSmsTooLate', $params),
+            };
         }
 
         return back()->with('toast', $toast);

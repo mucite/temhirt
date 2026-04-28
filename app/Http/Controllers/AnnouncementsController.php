@@ -382,15 +382,15 @@ class AnnouncementsController extends Controller
 
         session()->forget('ann.draft.'.$draft->id);
 
-        // SMS-state-aware toast. In-window we say "queued for delivery";
-        // out-of-window the platform has deferred each row to the next
-        // open window via SmsService — pass that human label as :time so
-        // the principal sees "delivers tomorrow at 06:00" instead of a
-        // bare "paused". Same helper attendance uses.
-        $key = SmsService::pausedAwareToastKey(
-            'ann.compose.toastQueued',
-            'ann.compose.toastQueuedPaused',
-        );
+        // SMS-state-aware toast. Same previewOutcome path attendance
+        // uses, but announcements aren't same-day-only — they defer
+        // freely across days (a "school closed Friday" sent Wed night
+        // is still useful Thu morning). Only two outcomes here:
+        //   send  → "queued for delivery in the SMS log"
+        //   defer → "delivers tomorrow at 06:00"
+        $key = SmsService::previewOutcome('announce') === 'send'
+            ? 'ann.compose.toastQueued'
+            : 'ann.compose.toastQueuedPaused';
 
         return redirect()->route('announcements')->with('toast',
             __($key, [

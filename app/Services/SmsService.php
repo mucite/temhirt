@@ -104,30 +104,36 @@ final class SmsService
     }
 
     /**
-     * Pick a translation key based on whether outbound SMS would actually
-     * fire right now. Centralises the "saved · queued" vs "saved · scheduled"
-     * pattern so attendance / announcements / grades / future write-paths
-     * can't drift apart on the message they show post-save.
+     * Predict what SmsService::send() would do for a fresh call of this
+     * template type, right now. Used by controllers that dispatch SMS via
+     * a queued job (attendance, announcements) and therefore can't read
+     * the actual return value of send() to pick a toast — they have to
+     * forecast.
      *
-     * Why a key, not a fully-rendered string: each call site interpolates
-     * different params (`:count`, `:absent`, `:reason`, `:time` …) so callers
-     * do the __() themselves. The helper just decides which key.
+     * Returns one of:
+     *   'send'         in send window, gateway will be hit
+     *   'defer'        quiet now, scheduled_for=next window
+     *   'skip-stale'   same-day-only type whose deferral would land on
+     *                  another calendar day — refused as stale (an
+     *                  absent_alert at 06:00 the next morning is news
+     *                  the parent has already learned through other
+     *                  channels)
+     *
+     * @return 'send'|'defer'|'skip-stale'
      */
-    public static function pausedAwareToastKey(string $sentKey, string $pausedKey): string
+    public static function previewOutcome(string $type): string
     {
-        return self::isQuietNow() ? $pausedKey : $sentKey;
-    }
+        if (! self::isQuietNow()) {
+            return 'send';
+        }
+        if (! Templates::isSameDayOnly($type)) {
+            return 'defer';
+        }
+        $when = self::nextWindowOpen();
 
-    /**
-     * Any quiet-hour reason defers to the next valid window. Sundays
-     * trickle out Monday at 06:00 in five-minute batches via the
-     * deliver-scheduled-sms scheduler, so parents don't get a
-     * Sunday-evening dump at one go. Engagement-first principle: the
-     * school's action always succeeds, the platform manages timing.
-     */
-    public static function isDeferableNow(): bool
-    {
-        return self::isQuietNow();
+        return $when->toDateString() === CarbonImmutable::now('Africa/Addis_Ababa')->toDateString()
+            ? 'defer'
+            : 'skip-stale';
     }
 
     /**
@@ -431,34 +437,36 @@ final class SmsService
         // to fees/announcements but doesn't to attendance. Once the
         // scheduler can cancel-on-write or supersede, we can revisit.
         if ($quiet = self::quietReasonForType($type, $templateId)) {
-            // Same-day-only types (absent_alert) lose meaning across the
-            // calendar boundary — sending "Liya was absent yesterday" at
-            // 06:00 the next morning is archaeology. If today's window has
-            // already closed for one of these, skip rather than schedule.
-            // Other types (announcements, grades, tuition) defer freely
-            // and trust the engaging-UX deferral path.
+            // Engagement-first: defer the row to the next valid window so
+            // the school's action succeeds and the platform manages timing.
+            // The deliver-scheduled-sms task picks it up at 06:00 the next
+            // open day. Storage is naïve DATETIME (no tz); the app runs UTC
+            // so we convert at the boundary or the worker's now() compare
+            // sees the Addis time 3h in the future and never picks the row.
+            //
+            // Carve-out: types in Templates::SAME_DAY_DEFERRAL_TYPES lose
+            // meaning across calendar days — sending "Liya was absent
+            // yesterday" at 06:00 the next morning is archaeology, not
+            // news. If today's window has already closed for one of these,
+            // skip instead of scheduling.
             $when = self::nextWindowOpen();
-            $sameDayOnly = Templates::isSameDayOnly($type);
-            $sameDay = $when->toDateString() === CarbonImmutable::now('Africa/Addis_Ababa')->toDateString();
+            $crossesDay = Templates::isSameDayOnly($type)
+                && $when->toDateString() !== CarbonImmutable::now('Africa/Addis_Ababa')->toDateString();
 
-            if (self::isDeferableNow() && (! $sameDayOnly || $sameDay)) {
-                // Storage is naïve (DATETIME w/o tz) and the app timezone
-                // is UTC, so convert at the boundary. The deliver-scheduled
-                // task compares against now() (also UTC) to find due rows;
-                // a Addis-stored timestamp would look 3h in the future and
-                // never get picked up.
-                SmsMessage::create($row('scheduled', $quiet, $when->setTimezone('UTC')));
+            if ($crossesDay) {
+                SmsMessage::create($row('skipped', $quiet));
 
-                return [
-                    'id' => $smsId,
-                    'ok' => true,
-                    'deferred' => true,
-                    'scheduledFor' => $when,
-                ];
+                return ['id' => $smsId, 'ok' => false, 'error' => $quiet];
             }
-            SmsMessage::create($row('skipped', $quiet));
 
-            return ['id' => $smsId, 'ok' => false, 'error' => $quiet];
+            SmsMessage::create($row('scheduled', $quiet, $when->setTimezone('UTC')));
+
+            return [
+                'id' => $smsId,
+                'ok' => true,
+                'deferred' => true,
+                'scheduledFor' => $when,
+            ];
         }
 
         // Anti-spam gates: per-type cooldown + per-recipient daily cap.
