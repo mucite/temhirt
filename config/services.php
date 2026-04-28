@@ -27,6 +27,19 @@ return [
         'webhook_secret' => env('CHAPA_WEBHOOK_SECRET'),
     ],
 
+    // Plan prices — single source of truth, read from .env so the published
+    // price can be updated everywhere (Chapa checkout amount, landing page,
+    // settings/billing, legal terms, SEO meta description) by editing one
+    // line and restarting the app. No code change required.
+    //
+    // Price is in *whole birr* (Chapa expects an integer ETB amount and
+    // we display the same number). Change the value in .env and rerun
+    // `php artisan config:cache` on the host (or just clear the cache).
+    'billing' => [
+        'school_price_etb' => (int) env('BILLING_SCHOOL_PRICE_ETB', 11500),
+        'topup_1k_price_etb' => (int) env('BILLING_TOPUP_1K_PRICE_ETB', 800),
+    ],
+
     // Platform support contact — shown to schools wherever we tell them to
     // "contact support" (SMS sender setup, billing issues, etc.). Both
     // channels because principals are more likely to call than email.

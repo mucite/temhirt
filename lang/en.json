@@ -18,7 +18,7 @@
   "legal.terms.s2.title": "Your responsibilities",
   "legal.terms.s2.body": "The school is responsible for: (a) the accuracy of student and parent records you upload, (b) obtaining each parent's consent to be contacted by SMS at the number you provided (Ethiopian Personal Data Protection Proclamation No. 1321/2024 makes this your obligation as the data controller), (c) keeping your login credentials and your principal's phone number safe, and (d) not using the service to send anything that's unlawful, harassing, fraudulent, or unrelated to the school's relationship with that parent.",
   "legal.terms.s3.title": "Pricing and payment",
-  "legal.terms.s3.body": "The published price (currently 11,500 ETB / 3 months) is for one school of up to 800 students and includes 5,000 SMS / month. Larger schools or higher SMS volume — contact us for custom pricing. We don't auto-renew. Each quarter you choose to renew or stop. Trial schools get 14 days and up to 300 SMS, free; if you stop after the trial, your data stays available for 30 days in case you change your mind, then is deleted.",
+  "legal.terms.s3.body": "The published price (currently :price ETB / 3 months) is for one school of up to 800 students and includes 5,000 SMS / month. Larger schools or higher SMS volume — contact us for custom pricing. We don't auto-renew. Each quarter you choose to renew or stop. Trial schools get 14 days and up to 300 SMS, free; if you stop after the trial, your data stays available for 30 days in case you change your mind, then is deleted.",
   "legal.terms.s4.title": "What we won't do",
   "legal.terms.s4.body": "We won't sell student or parent data to anyone, ever. We won't read message bodies for advertising or analytics — only for delivery, troubleshooting, and audit logs you can see yourself. We won't allow our SMS gateway to use your data for anything other than delivering the message you asked it to deliver.",
   "legal.terms.s5.title": "Service availability",
@@ -1182,7 +1182,7 @@
   "errors.503.body": "We're doing a quick maintenance pass. The site will be back in a few minutes.",
 
   "landing.meta.title": "Temhirt — School-to-parent SMS for Ethiopian schools",
-  "landing.meta.description": "School-to-parent SMS for Ethiopian schools. Attendance, grades, announcements in Amharic — no app required. 14-day free trial; 11,500 ETB / term, 5,000 SMS / month included.",
+  "landing.meta.description": "School-to-parent SMS for Ethiopian schools. Attendance, grades, announcements in Amharic — no app required. 14-day free trial; :price ETB / term, 5,000 SMS / month included.",
   "landing.meta.trialOffer": "Free 14-day trial",
 
   "landing.nav.features": "Features",
@@ -1259,7 +1259,7 @@
   "landing.pricing.badge": "14 days free",
   "landing.pricing.fineprint": "No auto-renew. Includes 5,000 SMS / month and 1,000 / day. Need more? Top-up bundle: 1,000 SMS for 800 ETB. Larger schools (800+ students) — contact us.",
   "landing.pricing.label": "School Pass",
-  "landing.pricing.amount": "11,500",
+  "landing.pricing.amount": ":price",
   "landing.pricing.unit": "ETB / 3 months",
   "landing.pricing.bullet1": "Up to 800 students",
   "landing.pricing.bullet2": "5,000 SMS / month included — Amharic + English, top-ups available",

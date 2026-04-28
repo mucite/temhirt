@@ -27,19 +27,34 @@ final class ChapaService
     private const API_BASE = 'https://api.chapa.co/v1';
 
     /**
-     * Plans Chapa can charge for.
+     * Plans Chapa can charge for. Prices come from .env (services.billing.*)
+     * so the published amount can be updated everywhere — Chapa checkout,
+     * landing page, settings/billing, legal terms, SEO meta — without a
+     * code change. See `.env.example` for the keys.
      *
      * `cadenceMonths > 0` is a recurring subscription — paying extends
      * `schools.current_period_end` by BILLING_PERIOD_DAYS. `cadenceMonths === 0`
      * is a one-time SMS top-up — paying credits `schools.sms_topup_balance`
      * by `smsCredits` and does NOT touch the subscription period.
      *
-     * @var array<string, array{name:string, price:int, cadenceMonths:int, smsCredits?:int}>
+     * @return array<string, array{name:string, price:int, cadenceMonths:int, smsCredits?:int}>
      */
-    public const PLANS = [
-        'school' => ['name' => 'School Pass',          'price' => 11500, 'cadenceMonths' => 3],
-        'topup_1k' => ['name' => 'SMS Top-up · 1,000',   'price' => 800,   'cadenceMonths' => 0, 'smsCredits' => 1000],
-    ];
+    public static function plans(): array
+    {
+        return [
+            'school' => [
+                'name' => 'School Pass',
+                'price' => (int) config('services.billing.school_price_etb', 11500),
+                'cadenceMonths' => 3,
+            ],
+            'topup_1k' => [
+                'name' => 'SMS Top-up · 1,000',
+                'price' => (int) config('services.billing.topup_1k_price_etb', 800),
+                'cadenceMonths' => 0,
+                'smsCredits' => 1000,
+            ],
+        ];
+    }
 
     public const BILLING_PERIOD_DAYS = 90;
 
@@ -67,7 +82,7 @@ final class ChapaService
     public function initialize(string $schoolId, string $userId, string $plan, string $webhookBase, ?string $returnBase = null): array
     {
         $returnBase = $returnBase ?? $webhookBase;
-        $def = self::PLANS[$plan] ?? null;
+        $def = self::plans()[$plan] ?? null;
         if (! $def) {
             return ['ok' => false, 'txRef' => '', 'error' => 'Unknown plan'];
         }
@@ -214,7 +229,7 @@ final class ChapaService
             return ['ok' => false, 'error' => 'School not found'];
         }
 
-        $def = self::PLANS[$sub->plan] ?? null;
+        $def = self::plans()[$sub->plan] ?? null;
         if (($def['cadenceMonths'] ?? 0) === 0 && ! empty($def['smsCredits'])) {
             return $this->creditTopup($sub, $school, $def, $providerRef);
         }
@@ -301,7 +316,7 @@ final class ChapaService
      */
     public function findResumablePending(string $schoolId, string $plan): ?Subscription
     {
-        $def = self::PLANS[$plan] ?? null;
+        $def = self::plans()[$plan] ?? null;
         if (! $def) {
             return null;
         }

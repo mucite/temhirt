@@ -25,7 +25,7 @@
   <x-card class="mb-4 border-[var(--color-success)]/30 bg-[var(--color-success-bg)]">
     <div class="text-sm text-[var(--color-success)]">
       ✓ {{ __('bill.topup.justCredited', [
-        'credits' => number_format(\App\Services\ChapaService::PLANS['topup_1k']['smsCredits'] ?? 0),
+        'credits' => number_format(\App\Services\ChapaService::plans()['topup_1k']['smsCredits'] ?? 0),
       ]) }}
     </div>
   </x-card>

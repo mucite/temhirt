@@ -4,7 +4,11 @@
   $locale       = app()->getLocale();
   $isAm         = $locale === 'am';
   $title        = __('landing.meta.title');
-  $description  = __('landing.meta.description');
+  // Single price source: services.billing.school_price_etb (.env-driven).
+  // Pre-format once so meta description, the pricing card, and the JSON-LD
+  // structured data all show identical comma-grouped digits.
+  $schoolPriceFormatted = number_format((int) config('services.billing.school_price_etb', 11500));
+  $description  = __('landing.meta.description', ['price' => $schoolPriceFormatted]);
   $base         = url('/');
   $urlAm        = $base.'/';
   $urlEn        = $base.'/en';
@@ -97,8 +101,8 @@
           ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'ETB',
            'description' => __('landing.meta.trialOffer')],
           ['@type' => 'Offer',
-           'name'           => \App\Services\ChapaService::PLANS['school']['name'],
-           'price'          => (string) \App\Services\ChapaService::PLANS['school']['price'],
+           'name'           => \App\Services\ChapaService::plans()['school']['name'],
+           'price'          => (string) \App\Services\ChapaService::plans()['school']['price'],
            'priceCurrency'  => 'ETB',
            'description'    => __('landing.pricing.subtitle'),
            'availability'   => 'https://schema.org/InStock',
@@ -108,7 +112,7 @@
            'eligibleQuantity' => ['@type' => 'QuantitativeValue', 'value' => 1, 'unitText' => 'school'],
            'priceSpecification' => [
              '@type' => 'UnitPriceSpecification',
-             'price' => (string) \App\Services\ChapaService::PLANS['school']['price'],
+             'price' => (string) \App\Services\ChapaService::plans()['school']['price'],
              'priceCurrency' => 'ETB',
              'billingDuration' => 'P3M',
            ],
@@ -509,7 +513,7 @@
           </div>
         </div>
         <div class="font-serif mt-2 mb-6 flex items-baseline gap-2">
-          <span class="text-5xl text-[var(--color-ink)] tabular-nums">{{ __('landing.pricing.amount') }}</span>
+          <span class="text-5xl text-[var(--color-ink)] tabular-nums">{{ __('landing.pricing.amount', ['price' => $schoolPriceFormatted]) }}</span>
           <span class="text-base text-[var(--color-ink-muted)]">{{ __('landing.pricing.unit') }}</span>
         </div>
 

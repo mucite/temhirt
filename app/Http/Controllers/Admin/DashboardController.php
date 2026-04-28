@@ -71,7 +71,7 @@ class DashboardController extends Controller
 
         // MRR = active paid subs × monthly price. Plan price is stored as
         // a quarterly fee — divide by cadence months.
-        $plan = ChapaService::PLANS['school'];
+        $plan = ChapaService::plans()['school'];
         $mrr = $paidActive * ($plan['price'] / max(1, $plan['cadenceMonths']));
 
         // ── SMS economics ──────────────────────────────────
@@ -215,7 +215,7 @@ class DashboardController extends Controller
             ->where('plan', 'like', 'topup%')
             ->where('paid_at', '>=', $startOfMonth)
             ->get(['plan'])
-            ->sum(fn ($s) => (int) (ChapaService::PLANS[$s->plan]['smsCredits'] ?? 0));
+            ->sum(fn ($s) => (int) (ChapaService::plans()[$s->plan]['smsCredits'] ?? 0));
 
         $topupBalanceTotal = (int) School::where('id', '!=', 'platform-admin')
             ->sum('sms_topup_balance');

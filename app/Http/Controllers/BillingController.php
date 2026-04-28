@@ -45,8 +45,8 @@ class BillingController extends Controller
         // verify call above will have already flipped the row to paid.
         $resumable = $chapa->findResumablePending($me->school_id, 'school');
 
-        $plan = ChapaService::PLANS['school'];
-        $topupPlan = ChapaService::PLANS['topup_1k'] ?? null;
+        $plan = ChapaService::plans()['school'];
+        $topupPlan = ChapaService::plans()['topup_1k'] ?? null;
 
         return view('settings.billing', [
             'status' => $status,
