@@ -339,6 +339,7 @@
   "sms.quiet.afternoon": "Attendance SMS not sent — only goes out before noon, the school day is more than half over.",
   "sms.quiet.title": "SMS pause today",
   "sms.quiet.body": "It's Sunday — outbound SMS is off. Anything you submit will be logged but not delivered until tomorrow.",
+  "sms.quiet.afterHoursBody": "Outbound SMS pauses outside :start–:end (Addis Ababa). Anything you submit will be logged but not delivered until the window reopens.",
   "sms.gate.broadcastOverCap": "Trial cap reached — only :remaining SMS left, broadcast needs :needed. Activate a plan to keep sending.",
   "sms.gate.broadcastOverMonthly": "Monthly limit reached — only :remaining SMS left this month, broadcast needs :needed. Buy a top-up bundle or wait until next month.",
   "sms.gate.broadcastOverDaily": "Today's limit reached — only :remaining SMS left today (:cap/day), broadcast needs :needed. Try again tomorrow morning.",
