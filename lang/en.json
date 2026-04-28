@@ -249,6 +249,7 @@
   "stu.show.noGrades": "No grades yet.",
   "stu.show.viewAllSms": "View all SMS to this parent",
   "log.filteredByRecipient": "Showing only SMS to :phone",
+  "log.filteredByStudent": "Showing all SMS for :name (:phone)",
   "stu.show.noAttendance": "No attendance yet.",
   "stu.show.attendanceTitle": ":title (last 60 days)",
   "auth.join.expired": "Invite expired",

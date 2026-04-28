@@ -205,6 +205,7 @@
   "stu.show.noGrades": "እስካሁን ውጤት የለም።",
   "stu.show.viewAllSms": "ለዚህ ወላጅ የተላኩ ሁሉንም SMS ይመልከቱ",
   "log.filteredByRecipient": "ለ:phone የተላኩ SMS ብቻ ይታያል",
+  "log.filteredByStudent": "ለ:name (:phone) የተላኩ ሁሉም SMS ይታያል",
   "stu.show.noAttendance": "እስካሁን የተገኘነት መረጃ የለም።",
   "stu.show.attendanceTitle": ":title (ያለፉት 60 ቀናት)",
   "auth.join.expired": "ግብዣ ጊዜው አልፎበታል",

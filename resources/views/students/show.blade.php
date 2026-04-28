@@ -234,7 +234,7 @@
          school year easily pass 100 messages — link to the full audit
          scoped to this phone number for the rest. --}}
     <div class="mt-3 text-right">
-      <a href="{{ route('sms-log') }}?recipient={{ urlencode($profile->parent_phone) }}"
+      <a href="{{ route('sms-log') }}?student={{ urlencode($profile->id) }}"
          class="text-sm text-[var(--color-accent)] hover:underline">
         {{ __('stu.show.viewAllSms') }} →
       </a>

@@ -122,7 +122,13 @@
   @endforeach
 </div>
 
-@if ($recipientFilter)
+@if ($studentFilter)
+  <div class="mb-3 inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-full
+              bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border border-[var(--color-accent)]">
+    {{ __('log.filteredByStudent', ['name' => $studentFilter->name, 'phone' => $studentFilter->parent_phone]) }}
+    <a href="{{ route('sms-log') }}" class="font-medium hover:underline">{{ __('btn.clear') }}</a>
+  </div>
+@elseif ($recipientFilter)
   <div class="mb-3 inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-full
               bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border border-[var(--color-accent)]">
     {{ __('log.filteredByRecipient', ['phone' => $recipientFilter]) }}

@@ -52,6 +52,23 @@ class SmsLogController extends Controller
             }
         }
 
+        // "All SMS for this student" filter — ?student=<uuid>. Anchors on
+        // the student's id rather than their parent's phone, so historic
+        // rows sent before a parent_phone edit (or with a different
+        // formatting variant) still appear. Matches the profile-page
+        // scope: rows where related_id = the student OR recipient_phone =
+        // the student's current parent_phone. Validates the id belongs to
+        // the current school so a crafted UUID can't cross tenants.
+        $studentFilter = null;
+        if ($s = $request->query('student')) {
+            $studentRow = Student::where('id', $s)
+                ->where('school_id', $me->school_id)
+                ->first(['id', 'parent_phone', 'name']);
+            if ($studentRow) {
+                $studentFilter = $studentRow;
+            }
+        }
+
         // Build the visibility/scope clauses once and apply them to both
         // the listing query and the per-status-count query. Keeping the
         // scope in one closure avoids the count and the list ever drifting.
@@ -108,6 +125,16 @@ class SmsLogController extends Controller
         if ($recipientFilter) {
             $base->where('recipient_phone', $recipientFilter);
         }
+        if ($studentFilter) {
+            // OR-match the way the student profile loads SMS: by the
+            // student's id OR by the parent's current phone. Picks up
+            // rows sent before/after a phone edit and any formatting
+            // drift (0911… vs +251911…) the profile already tolerates.
+            $base->where(function ($q) use ($studentFilter) {
+                $q->where('related_id', $studentFilter->id)
+                    ->orWhere('recipient_phone', $studentFilter->parent_phone);
+            });
+        }
 
         // Status totals reflect visibility/active-class scope only — they
         // don't change as the user toggles status/type chips, which keeps
@@ -161,6 +188,7 @@ class SmsLogController extends Controller
             'typeFilter' => $typeFilter,
             'senderFilter' => $senderFilter,
             'recipientFilter' => $recipientFilter,
+            'studentFilter' => $studentFilter,
             'topSenders' => $topSenders,
             'topRecipients' => $topRecipients,
         ]);
