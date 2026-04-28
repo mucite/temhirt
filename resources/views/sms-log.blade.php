@@ -164,17 +164,38 @@
               <span class="font-mono text-xs text-[var(--color-ink-subtle)]">{{ $m->recipient_phone }}</span>
               <x-badge>{{ __("ann.type.{$m->type}") }}</x-badge>
               @php
-                // Status badge: skipped is a policy refusal (quiet hours,
-                // anti-spam, daily cap), failed is a real gateway error.
-                // Both are real DB statuses now — no string derivation.
-                $badgeVariant = in_array($m->status, ['sent','delivered']) ? 'success'
-                    : ($m->status === 'skipped' ? 'neutral'
-                       : ($m->status === 'failed' ? 'danger' : 'warning'));
+                // Status badge: each status reads as a different signal,
+                // not just "did the gateway return success".
+                //   sent / delivered → handed to / confirmed by gateway
+                //   scheduled        → held for the next send window;
+                //                      the row carries scheduled_for and
+                //                      the deliver-scheduled-sms task
+                //                      will fire it
+                //   skipped          → policy refusal (anti-spam, cap,
+                //                      cross-day stale absentee)
+                //   failed           → real gateway / billing error
+                $badgeVariant = match (true) {
+                    in_array($m->status, ['sent', 'delivered'], true) => 'success',
+                    $m->status === 'scheduled' => 'accent',
+                    $m->status === 'skipped' => 'neutral',
+                    $m->status === 'failed' => 'danger',
+                    default => 'warning',
+                };
               @endphp
               <x-badge :variant="$badgeVariant">{{ $m->status }}</x-badge>
             </div>
             <div class="font-mono text-sm text-[var(--color-ink-muted)] bg-[var(--color-elevated)] rounded-md p-2.5 mt-2">{{ $m->body }}</div>
-            @if ($m->error_message)
+            @if ($m->status === 'scheduled' && $m->scheduled_for)
+              {{-- Forward-looking note for held rows. The deliver-scheduled-
+                   sms task picks them up at scheduled_for. error_message
+                   on a scheduled row is the quiet-hour reason ("Outside
+                   the daily SMS window (06:00–17:30)") — informational
+                   context, not a failure. --}}
+              <div class="text-xs text-[var(--color-accent-text)] mt-1.5 flex items-center gap-1.5">
+                <x-icon name="clock" class="w-3 h-3" />
+                {{ __('log.scheduledFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}
+              </div>
+            @elseif ($m->error_message)
               <div class="text-xs text-[var(--color-danger)] mt-1.5">{{ $m->error_message }}</div>
             @endif
           </div>
