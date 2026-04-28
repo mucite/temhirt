@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Announcement;
 use App\Models\Attendance;
+use App\Models\Grade;
+use App\Models\Invite;
 use App\Models\SchoolClass;
 use App\Models\SmsMessage;
 use App\Models\Student;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Services\BillingGate;
 use App\Services\SmsService;
@@ -36,6 +39,7 @@ class DashboardController extends Controller
                 'activeClass' => null,
                 'metrics' => null,
                 'announcements' => collect(),
+                'checklist' => $this->buildChecklist($me),
             ]);
         }
 
@@ -128,7 +132,162 @@ class DashboardController extends Controller
         // when really nobody was supposed to be at school anyway).
         $isClassDay = $me->school->isClassDay(now());
 
-        return view('dashboard', compact('me', 'activeClass', 'metrics', 'announcements', 'smsUsage', 'billing', 'isClassDay'));
+        $checklist = $this->buildChecklist($me);
+
+        return view('dashboard', compact('me', 'activeClass', 'metrics', 'announcements', 'smsUsage', 'billing', 'isClassDay', 'checklist'));
+    }
+
+    /**
+     * First-run setup checklist. Two flavours:
+     *   - principal: real one-off setup (KYC, classes, billing, …) —
+     *     imperative tone, "do this to start the school".
+     *   - teacher: feature orientation (attendance, announcements, grades,
+     *     parent notes) — soft tone, items auto-tick the first time the
+     *     teacher uses each feature naturally. The goal is "grasp what's
+     *     here", not "force them to try".
+     *
+     * Returns an empty array when the role has nothing to onboard, when
+     * every item is satisfied, or (for teachers) when no class is yet
+     * assigned to them. The view then renders nothing.
+     */
+    private function buildChecklist(User $me): array
+    {
+        if ($me->isPrincipal()) {
+            $flavor = 'principal';
+            $items = $this->principalChecklist($me);
+        } elseif ($me->role === 'teacher' && $me->classes()->exists()) {
+            $flavor = 'teacher';
+            $items = $this->teacherChecklist($me);
+        } else {
+            return [];
+        }
+
+        $allDone = ! collect($items)->contains(fn ($i) => ! $i['done']);
+
+        return $allDone ? [] : ['flavor' => $flavor, 'items' => $items];
+    }
+
+    /**
+     * Principal items. Tenant-scoped queries (SchoolClass, Student, Invite,
+     * Subscription) flow through BelongsToSchool. User is filtered manually
+     * because that model is not tenant-scoped.
+     */
+    private function principalChecklist(User $me): array
+    {
+        return [
+            [
+                'key' => 'phone',
+                'title' => __('dash.checklist.verifyPhone'),
+                'desc' => __('dash.checklist.verifyPhoneDesc'),
+                'route' => 'verify.phone',
+                'done' => $me->isPhoneVerified(),
+            ],
+            [
+                'key' => 'kyc',
+                'title' => __('dash.checklist.kyc'),
+                'desc' => __('dash.checklist.kycDesc'),
+                'route' => 'settings.school',
+                'done' => (bool) $me->school?->isKycVerified(),
+            ],
+            [
+                'key' => 'class',
+                'title' => __('dash.checklist.firstClass'),
+                'desc' => __('dash.checklist.firstClassDesc'),
+                'route' => 'settings.classes',
+                'done' => SchoolClass::query()->exists(),
+            ],
+            [
+                'key' => 'students',
+                'title' => __('dash.checklist.importStudents'),
+                'desc' => __('dash.checklist.importStudentsDesc'),
+                'route' => 'students.import',
+                'done' => Student::query()->exists(),
+            ],
+            [
+                'key' => 'teacher',
+                'title' => __('dash.checklist.inviteTeacher'),
+                'desc' => __('dash.checklist.inviteTeacherDesc'),
+                'route' => 'settings.teachers',
+                'done' => User::where('school_id', $me->school_id)
+                    ->where('role', 'teacher')
+                    ->exists()
+                    || Invite::where('role', 'teacher')
+                        ->whereNull('cancelled_at')
+                        ->exists(),
+            ],
+            [
+                'key' => 'billing',
+                'title' => __('dash.checklist.billing'),
+                'desc' => __('dash.checklist.billingDesc'),
+                'route' => 'settings.billing',
+                'done' => Subscription::whereNotNull('paid_at')->exists(),
+            ],
+        ];
+    }
+
+    /**
+     * Teacher items — feature orientation, not a to-do list. Each item
+     * describes what a feature does and links to it; ticks off the first
+     * time the teacher uses that feature naturally.
+     *
+     * Phone verification is intentionally omitted — nothing in the teacher
+     * flow depends on it (sign-in, attendance, announcements, even
+     * password-reset SMS all work on an unverified number). Asking
+     * teachers to verify is friction with no payoff.
+     *
+     * Gated upstream on the teacher having ≥1 assigned class — otherwise
+     * none of these features are reachable for them anyway.
+     */
+    private function teacherChecklist(User $me): array
+    {
+        // Homeroom (primary) gate. Daily attendance and class announcements
+        // are write-restricted to the class's primary teacher in their
+        // respective controllers (AttendanceController, AnnouncementsController),
+        // so showing those items to a subject-only teacher would be a
+        // dead-end CTA — they'd land on a read-only page with nothing to do.
+        $isHomeroomAnywhere = $me->classes()
+            ->wherePivot('is_primary', true)
+            ->exists();
+
+        $items = [];
+
+        if ($isHomeroomAnywhere) {
+            $items[] = [
+                'key' => 'attendance',
+                'title' => __('dash.checklist.dailyAttendance'),
+                'desc' => __('dash.checklist.dailyAttendanceDesc'),
+                'route' => 'attendance',
+                'done' => Attendance::where('marked_by', $me->id)->exists(),
+            ];
+            $items[] = [
+                'key' => 'announcement',
+                'title' => __('dash.checklist.classAnnouncements'),
+                'desc' => __('dash.checklist.classAnnouncementsDesc'),
+                'route' => 'announcements.create',
+                'done' => Announcement::where('created_by', $me->id)->exists(),
+            ];
+        }
+
+        // Grades and per-parent notes are open to any teacher with a class
+        // assignment (subject teachers included).
+        $items[] = [
+            'key' => 'grades',
+            'title' => __('dash.checklist.gradeRecords'),
+            'desc' => __('dash.checklist.gradeRecordsDesc'),
+            'route' => 'grades',
+            'done' => Grade::where('recorded_by', $me->id)->exists(),
+        ];
+        $items[] = [
+            'key' => 'parentNote',
+            'title' => __('dash.checklist.parentNote'),
+            'desc' => __('dash.checklist.parentNoteDesc'),
+            'route' => 'students',
+            'done' => SmsMessage::where('sent_by', $me->id)
+                ->where('type', 'teacher_note_to_parent')
+                ->exists(),
+        ];
+
+        return $items;
     }
 
     /**

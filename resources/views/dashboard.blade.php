@@ -26,17 +26,22 @@
 
 @if (! $activeClass)
   {{-- No class yet ────────────────────────────────────────────── --}}
-  <x-card padding="lg">
+  <header class="mb-6">
     <h1 class="font-serif text-2xl text-[var(--color-ink)] mb-2">{{ __('dash.welcome.title') }}</h1>
-    <p class="font-sans text-sm text-[var(--color-ink-muted)] mb-4">
+    <p class="font-sans text-sm text-[var(--color-ink-muted)]">
       {{ in_array($me->role, ['principal', 'admin'])
           ? __('dash.welcome.principalDesc')
           : __('dash.welcome.teacherDesc') }}
     </p>
-    @if (in_array($me->role, ['principal', 'admin']))
+  </header>
+
+  @if (! empty($checklist ?? []))
+    <x-setup-checklist :flavor="$checklist['flavor']" :items="$checklist['items']" />
+  @elseif (in_array($me->role, ['principal', 'admin']))
+    <x-card padding="lg">
       <x-button :href="route('settings.classes')">{{ __('dash.createClass') }}</x-button>
-    @endif
-  </x-card>
+    </x-card>
+  @endif
 @else
 
 <header class="mb-8">
@@ -50,6 +55,10 @@
     {{ __('dash.subtitle', ['className' => $activeClass->name]) }}
   </p>
 </header>
+
+@if (! empty($checklist ?? []))
+  <x-setup-checklist :flavor="$checklist['flavor']" :items="$checklist['items']" />
+@endif
 
 @if (! $me->isPhoneVerified() && $me->isPrincipal())
   <div class="bg-[var(--color-warning-bg)] border border-[var(--color-warning)]/20 rounded-lg p-4 mb-6 flex items-center justify-between gap-3 flex-wrap">
