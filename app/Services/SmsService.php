@@ -40,18 +40,6 @@ final class SmsService
     }
 
     /**
-     * Templates that bypass quiet hours entirely. Auth flows (phone OTP at
-     * signup, password reset code) cannot wait for office hours — a
-     * principal who clicks "verify phone" at 9 PM Sunday still needs the
-     * code immediately, otherwise the signup funnel breaks.
-     *
-     * Listed by template ID rather than `type` because both phone_otp
-     * and password_reset share the generic 'custom' type with billing
-     * reminders, which we DO want to honour quiet hours for.
-     */
-    private const QUIET_HOURS_BYPASS_TEMPLATES = ['phone_otp', 'password_reset'];
-
-    /**
      * Quiet-hour gate. Returns a reason string when sending is disallowed,
      * or null when it's fine. Two stacked rules:
      *
@@ -61,16 +49,15 @@ final class SmsService
      *      Africa/Addis_Ababa, the gateway is paused. Defaults to the
      *      6:00–17:30 work day; configure via .env.
      *
-     * Critical auth templates (phone_otp, password_reset) bypass both
-     * rules — see QUIET_HOURS_BYPASS_TEMPLATES.
+     * Critical auth templates bypass both rules — the bypass list lives
+     * on Templates so all per-template policy is co-located there.
      *
      * @param  ?string  $templateId  Pass the template id where known so
      *                               auth flows can bypass quiet hours.
      */
     public static function quietReason(?string $templateId = null): ?string
     {
-        if ($templateId !== null
-            && in_array($templateId, self::QUIET_HOURS_BYPASS_TEMPLATES, true)) {
+        if ($templateId !== null && Templates::bypassesQuietHours($templateId)) {
             return null;
         }
 
@@ -151,44 +138,16 @@ final class SmsService
     }
 
     /**
-     * Anti-spam: how recently a parent already received the same TYPE of
-     * SMS before we treat a fresh send as a duplicate. Zero means no
-     * dedupe — used for types where multiple sends in a short window are
-     * legitimate (announcements are batches, grades are per entry,
-     * absences are one-per-day-anyway).
-     *
-     *   - note (free-text): 5 min — anti-double-click; teachers can still
-     *     correct themselves but can't accidentally send a note 6 times.
-     *   - fee  (tuition):   24h — once a day is plenty for a reminder; a
-     *     principal mashing the bulk button shouldn't blast a parent at
-     *     8:00, 8:01, 8:02.
-     */
-    public static function dedupeMinutesFor(string $type): int
-    {
-        return match ($type) {
-            'note' => 5,
-            'fee' => 60 * 24,
-            default => 0,
-        };
-    }
-
-    /**
      * Per-recipient daily cap. No matter the template, we won't push more
      * than this many SMS to the same phone in a 24h rolling window from
      * the same school. Sized so a normal day (1 absence + 2 grades +
      * 1 announcement = 4) sits well under the cap, but a runaway
      * principal-side click loop can't exhaust the family's SMS patience.
      *
-     * Bypassed for types where the message is unique by definition or
-     * critical: welcome (one-time), phone_otp (auth), custom (billing
-     * reminders to the principal — they're the school's own contact).
+     * The list of types exempt from this cap (welcome, custom) lives on
+     * Templates::bypassesDailyCap() with the rest of the per-type policy.
      */
     public const RECIPIENT_DAILY_CAP = 8;
-
-    private static function bypassesDailyCap(string $type): bool
-    {
-        return in_array($type, ['welcome', 'phone_otp', 'custom'], true);
-    }
 
     /**
      * Per-recipient anti-spam counters in a single SQL aggregate. Replaces
@@ -333,7 +292,7 @@ final class SmsService
         // of the previous EXISTS + COUNT pair. Same `skipped` status
         // semantics as the quiet-hour gate — we held it back on purpose,
         // the gateway never saw the request.
-        $cooldown = self::dedupeMinutesFor($type);
+        $cooldown = Templates::cooldownMinutesFor($type);
         $counts = $this->gateCounts($schoolId, $phone, $type, $cooldown);
 
         if ($cooldown > 0 && $counts['cooldownHits'] > 0) {
@@ -343,7 +302,7 @@ final class SmsService
             return ['id' => $smsId, 'ok' => false, 'error' => $reason];
         }
 
-        if (! self::bypassesDailyCap($type)
+        if (! Templates::bypassesDailyCap($type)
             && $counts['dailyCount'] >= self::RECIPIENT_DAILY_CAP) {
             $reason = __('sms.gate.dailyCap', ['cap' => self::RECIPIENT_DAILY_CAP]);
             SmsMessage::create($row('skipped', $reason));
@@ -545,8 +504,8 @@ final class SmsService
         // to everything except bypass types. Skipped rows are logged so
         // the principal can see "Bekele received the cap on Wednesday —
         // we held back."
-        $cooldown = self::dedupeMinutesFor($type);
-        $bypassCap = self::bypassesDailyCap($type);
+        $cooldown = Templates::cooldownMinutesFor($type);
+        $bypassCap = Templates::bypassesDailyCap($type);
         $countsByPhone = $this->gateCountsBatch(
             $schoolId,
             $normalized->pluck('phone')->all(),
@@ -767,8 +726,8 @@ final class SmsService
 
         // Anti-spam (cooldown + per-recipient daily cap) — one batched
         // query covers every phone in the input.
-        $cooldown = self::dedupeMinutesFor($type);
-        $bypassCap = self::bypassesDailyCap($type);
+        $cooldown = Templates::cooldownMinutesFor($type);
+        $bypassCap = Templates::bypassesDailyCap($type);
         $countsByPhone = $this->gateCountsBatch(
             $schoolId,
             $rendered->pluck('phone')->all(),

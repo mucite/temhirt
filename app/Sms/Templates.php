@@ -386,4 +386,61 @@ final class Templates
     {
         return array_keys(self::registry());
     }
+
+    // ─── Per-template / per-type policy ──────────────────────────────
+    // Template metadata that the SmsService gates read on every send.
+    // Co-located with the registry so adding a new template means
+    // editing one file — not also tracking down a constant in
+    // SmsService for cooldown, another for daily-cap bypass, and a
+    // third for quiet-hour bypass (the previous shape).
+
+    /**
+     * Templates that bypass quiet hours entirely. Auth flows can't wait
+     * for office hours — a principal who clicks "verify phone" at 22:00
+     * Sunday still needs the code, otherwise the signup funnel breaks.
+     * Listed by template ID rather than `type` because both phone_otp
+     * and password_reset share the generic 'custom' type with billing
+     * reminders, which we DO want to honour quiet hours for.
+     */
+    private const QUIET_HOURS_BYPASS_TEMPLATES = ['phone_otp', 'password_reset'];
+
+    /**
+     * How many minutes of cooldown apply per recipient + template type.
+     * Anti-spam — zero means no cooldown (announcements are batches,
+     * grades are per entry, absences are one-per-day-anyway).
+     *
+     *   - note (free-text):   5 min — anti-double-click.
+     *   - fee  (tuition):     24h  — once a day; mashed bulk button
+     *                                shouldn't blast 8:00 / 8:01 / 8:02.
+     */
+    private const COOLDOWN_MINUTES_BY_TYPE = [
+        'note' => 5,
+        'fee' => 60 * 24,
+    ];
+
+    /**
+     * Types that bypass the per-recipient daily cap (RECIPIENT_DAILY_CAP
+     * in SmsService). 'welcome' is one-time per child; 'custom' covers
+     * billing reminders and OTP, which are critical regardless of how
+     * many SMS the recipient already saw today.
+     */
+    private const DAILY_CAP_BYPASS_TYPES = ['welcome', 'custom'];
+
+    /** True if the template fires regardless of Sunday / time-of-day rules. */
+    public static function bypassesQuietHours(string $templateId): bool
+    {
+        return in_array($templateId, self::QUIET_HOURS_BYPASS_TEMPLATES, true);
+    }
+
+    /** Cooldown minutes between sends of the same type to the same phone. */
+    public static function cooldownMinutesFor(string $type): int
+    {
+        return self::COOLDOWN_MINUTES_BY_TYPE[$type] ?? 0;
+    }
+
+    /** True if this type is exempt from the per-recipient daily cap. */
+    public static function bypassesDailyCap(string $type): bool
+    {
+        return in_array($type, self::DAILY_CAP_BYPASS_TYPES, true);
+    }
 }
