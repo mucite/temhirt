@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+#
+# Pre-push gate. Runs the same checks CI runs, in the same order, before
+# git lets the push leave your machine. Saves the trip through GitHub
+# Actions when something obvious is broken.
+#
+# Install once per clone:
+#   composer setup-hooks
+# (or: git config core.hooksPath .githooks)
+#
+# Bypass for an emergency push (don't make a habit of it):
+#   git push --no-verify
+set -e
+
+printf '\n\033[1;36m▸ Running quality gates (pint + stan + tests)…\033[0m\n'
+composer check
+
+printf '\n\033[1;32m✓ All gates passed — pushing.\033[0m\n'

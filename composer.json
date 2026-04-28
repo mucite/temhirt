@@ -51,7 +51,31 @@
         ],
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi"
-        ]
+        ],
+        "pint": "@php vendor/bin/pint",
+        "pint:check": "@php vendor/bin/pint --test",
+        "stan": "@php vendor/bin/phpstan analyse --memory-limit=512M --no-progress",
+        "test": "@php vendor/bin/phpunit --colors=always",
+        "check": [
+            "@pint:check",
+            "@stan",
+            "@test"
+        ],
+        "fix": [
+            "@pint",
+            "@stan",
+            "@test"
+        ],
+        "setup-hooks": "git config core.hooksPath .githooks"
+    },
+    "scripts-descriptions": {
+        "pint": "Auto-fix formatting with Laravel Pint",
+        "pint:check": "Check formatting without changing files (CI mode)",
+        "stan": "Run Larastan static analysis (level 5, with baseline)",
+        "test": "Run the PHPUnit test suite",
+        "check": "Run every quality gate the way CI does — pint --test + stan + tests",
+        "fix": "Auto-fix formatting first, then run the full check",
+        "setup-hooks": "One-time: point git at .githooks/ so push runs `composer check` first"
     },
     "config": {
         "optimize-autoloader": true,
