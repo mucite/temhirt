@@ -78,8 +78,9 @@
                       :disabled="grades['{{ $g }}'].length === 1"
                       class="w-9 h-9 rounded-[var(--radius-md)] flex items-center justify-center shrink-0
                              text-[var(--color-ink-subtle)] hover:text-[var(--color-danger)]
-                             hover:bg-[var(--color-elevated)] disabled:opacity-30 disabled:cursor-not-allowed">
-                <x-icon name="alert" class="w-4 h-4" />
+                             hover:bg-[var(--color-elevated)] disabled:opacity-30 disabled:cursor-not-allowed"
+                      aria-label="{{ __('common.remove') }}">
+                <x-icon name="trash" class="w-4 h-4" />
               </button>
             </div>
           </template>

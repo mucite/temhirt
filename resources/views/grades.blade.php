@@ -166,8 +166,9 @@
                          class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] px-3 py-2 text-sm focus:border-[var(--color-accent)] focus:outline-none">
                 </div>
                 <button type="button" @click="rows.length > 1 && rows.splice(i, 1)" :disabled="rows.length === 1"
-                        class="w-9 h-9 rounded-md flex items-center justify-center text-[var(--color-ink-subtle)] hover:text-[var(--color-danger)] hover:bg-[var(--color-elevated)] disabled:opacity-30 mb-0.5">
-                  <x-icon name="alert" class="w-4 h-4" />
+                        class="w-9 h-9 rounded-md flex items-center justify-center text-[var(--color-ink-subtle)] hover:text-[var(--color-danger)] hover:bg-[var(--color-elevated)] disabled:opacity-30 mb-0.5"
+                        aria-label="{{ __('common.remove') }}">
+                  <x-icon name="trash" class="w-4 h-4" />
                 </button>
               </div>
             </template>

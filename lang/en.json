@@ -1,6 +1,7 @@
 {
   "common.appName": "Temhirt",
   "common.loading": "Loading…",
+  "common.remove": "Remove",
   "common.signedInAs": "Signed in as",
   "common.optional": "(optional)",
   "common.fullName": "Full name",
