@@ -9,6 +9,15 @@ namespace App\Support;
 final class EthiopianPhone
 {
     /**
+     * Validation pattern for the canonical persisted shape — local
+     * 10-digit "0XXXXXXXXX". Use as `'regex:'.EthiopianPhone::PATTERN`
+     * in FormRequest / validate() rules so every form enforces the same
+     * shape; if Ethiopia ever moves to 11-digit numbers we change one
+     * line. Tilde delimiters so callers don't need to escape slashes.
+     */
+    public const PATTERN = '~^0\d{9}$~';
+
+    /**
      * Normalize an Ethiopian phone number to 10-digit "0XXXXXXXXX" form.
      * Returns null when the input doesn't look like a valid Ethiopian phone.
      */

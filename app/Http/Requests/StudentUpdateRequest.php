@@ -32,7 +32,7 @@ class StudentUpdateRequest extends FormRequest
         return [
             'name' => 'sometimes|string|min:2|max:100',
             'parent_name' => 'sometimes|string|min:2|max:100',
-            'parent_phone' => 'sometimes|regex:/^0\d{9}$/',
+            'parent_phone' => 'sometimes|regex:'.EthiopianPhone::PATTERN,
             'class_id' => 'sometimes|string',
             'parent_language' => 'sometimes|in:am,en',
         ];

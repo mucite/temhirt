@@ -118,6 +118,39 @@ final class SmsService
     }
 
     /**
+     * Build the column dict that every sms_messages row shares — id, the
+     * five identity columns, the audit pair, and a populated created_at
+     * for batch insert() paths. Callers add `status`, `error_message`,
+     * and `provider_ref` themselves with the array-merge operator. Cuts
+     * the 8 hand-written variants in this class down to one definition;
+     * adding a new column to sms_messages now means editing one place.
+     *
+     * @return array<string, mixed>
+     */
+    private static function newSmsRow(
+        string $schoolId,
+        string $recipientName,
+        string $recipientPhone,
+        string $body,
+        string $type,
+        ?string $relatedId,
+        ?string $sentBy,
+        ?string $id = null,
+    ): array {
+        return [
+            'id' => $id ?? (string) Str::uuid(),
+            'school_id' => $schoolId,
+            'recipient_name' => $recipientName,
+            'recipient_phone' => $recipientPhone,
+            'body' => $body,
+            'type' => $type,
+            'related_id' => $relatedId,
+            'sent_by' => $sentBy,
+            'created_at' => now(),
+        ];
+    }
+
+    /**
      * Anti-spam: how recently a parent already received the same TYPE of
      * SMS before we treat a fresh send as a duplicate. Zero means no
      * dedupe — used for types where multiple sends in a short window are
@@ -283,19 +316,14 @@ final class SmsService
         // (the parent might have paid, the kid might have transferred),
         // and the audit trail is cleaner when each row reflects exactly
         // one human decision.
+        // Closure binds the unchanging identity columns once so each gate
+        // branch only spells out the status + error message that differs.
+        $row = fn (string $status, ?string $err = null) => self::newSmsRow(
+            $schoolId, $recipientName, $phone, $body, $type, $relatedId, $sentBy, $smsId,
+        ) + ['status' => $status, 'error_message' => $err];
+
         if ($quiet = self::quietReasonForType($type, $templateId)) {
-            SmsMessage::create([
-                'id' => $smsId,
-                'school_id' => $schoolId,
-                'recipient_name' => $recipientName,
-                'recipient_phone' => $phone,
-                'body' => $body,
-                'type' => $type,
-                'status' => 'skipped',
-                'error_message' => $quiet,
-                'related_id' => $relatedId,
-                'sent_by' => $sentBy,
-            ]);
+            SmsMessage::create($row('skipped', $quiet));
 
             return ['id' => $smsId, 'ok' => false, 'error' => $quiet];
         }
@@ -310,18 +338,7 @@ final class SmsService
 
         if ($cooldown > 0 && $counts['cooldownHits'] > 0) {
             $reason = __('sms.gate.cooldown', ['minutes' => $cooldown]);
-            SmsMessage::create([
-                'id' => $smsId,
-                'school_id' => $schoolId,
-                'recipient_name' => $recipientName,
-                'recipient_phone' => $phone,
-                'body' => $body,
-                'type' => $type,
-                'status' => 'skipped',
-                'error_message' => $reason,
-                'related_id' => $relatedId,
-                'sent_by' => $sentBy,
-            ]);
+            SmsMessage::create($row('skipped', $reason));
 
             return ['id' => $smsId, 'ok' => false, 'error' => $reason];
         }
@@ -329,18 +346,7 @@ final class SmsService
         if (! self::bypassesDailyCap($type)
             && $counts['dailyCount'] >= self::RECIPIENT_DAILY_CAP) {
             $reason = __('sms.gate.dailyCap', ['cap' => self::RECIPIENT_DAILY_CAP]);
-            SmsMessage::create([
-                'id' => $smsId,
-                'school_id' => $schoolId,
-                'recipient_name' => $recipientName,
-                'recipient_phone' => $phone,
-                'body' => $body,
-                'type' => $type,
-                'status' => 'skipped',
-                'error_message' => $reason,
-                'related_id' => $relatedId,
-                'sent_by' => $sentBy,
-            ]);
+            SmsMessage::create($row('skipped', $reason));
 
             return ['id' => $smsId, 'ok' => false, 'error' => $reason];
         }
@@ -348,33 +354,12 @@ final class SmsService
         // Billing gate — refuse to call gateway if plan inactive.
         $plan = BillingGate::status($schoolId);
         if (! $plan['active']) {
-            SmsMessage::create([
-                'id' => $smsId,
-                'school_id' => $schoolId,
-                'recipient_name' => $recipientName,
-                'recipient_phone' => $phone,
-                'body' => $body,
-                'type' => $type,
-                'status' => 'failed',
-                'error_message' => $plan['reason'],
-                'related_id' => $relatedId,
-                'sent_by' => $sentBy,
-            ]);
+            SmsMessage::create($row('failed', $plan['reason']));
 
             return ['id' => $smsId, 'ok' => false, 'error' => $plan['reason']];
         }
 
-        SmsMessage::create([
-            'id' => $smsId,
-            'school_id' => $schoolId,
-            'recipient_name' => $recipientName,
-            'recipient_phone' => $phone,
-            'body' => $body,
-            'type' => $type,
-            'status' => 'pending',
-            'related_id' => $relatedId,
-            'sent_by' => $sentBy,
-        ]);
+        SmsMessage::create($row('pending'));
 
         $result = $this->gateway->send($phone, $body, $sender);
 
@@ -474,19 +459,10 @@ final class SmsService
                 $lang = $r['language'];
                 $bodyByLang[$lang] ??= Templates::render($templateId, $variables, $lang);
             }
-            $rows = $normalized->map(fn ($r) => [
-                'id' => (string) Str::uuid(),
-                'school_id' => $schoolId,
-                'recipient_name' => $r['name'],
-                'recipient_phone' => $r['phone'],
-                'body' => $bodyByLang[$r['language']],
-                'type' => $type,
-                'status' => 'skipped',
-                'error_message' => $quiet,
-                'related_id' => $relatedId,
-                'sent_by' => $sentBy,
-                'created_at' => now(),
-            ])->all();
+            $rows = $normalized->map(fn ($r) => self::newSmsRow(
+                $schoolId, $r['name'], $r['phone'], $bodyByLang[$r['language']],
+                $type, $relatedId, $sentBy,
+            ) + ['status' => 'skipped', 'error_message' => $quiet])->all();
             SmsMessage::insert($rows);
 
             return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
@@ -545,19 +521,11 @@ final class SmsService
             } else {
                 $reason = $plan['reason'] ?? 'Send blocked';
             }
-            $rows = $normalized->map(fn ($r) => [
-                'id' => (string) Str::uuid(),
-                'school_id' => $schoolId,
-                'recipient_name' => $r['name'],
-                'recipient_phone' => $r['phone'],
-                'body' => Templates::render($templateId, $variables, $r['language']),
-                'type' => $type,
-                'status' => 'failed',
-                'error_message' => $reason,
-                'related_id' => $relatedId,
-                'sent_by' => $sentBy,
-                'created_at' => now(),
-            ])->all();
+            $rows = $normalized->map(fn ($r) => self::newSmsRow(
+                $schoolId, $r['name'], $r['phone'],
+                Templates::render($templateId, $variables, $r['language']),
+                $type, $relatedId, $sentBy,
+            ) + ['status' => 'failed', 'error_message' => $reason])->all();
             SmsMessage::insert($rows);
 
             return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
@@ -596,19 +564,10 @@ final class SmsService
                 $blockReason = __('sms.gate.dailyCap', ['cap' => self::RECIPIENT_DAILY_CAP]);
             }
             if ($blockReason !== null) {
-                $blockedRows[] = [
-                    'id' => (string) Str::uuid(),
-                    'school_id' => $schoolId,
-                    'recipient_name' => $r['name'],
-                    'recipient_phone' => $r['phone'],
-                    'body' => $bodyByLang[$r['language']],
-                    'type' => $type,
-                    'status' => 'skipped',
-                    'error_message' => $blockReason,
-                    'related_id' => $relatedId,
-                    'sent_by' => $sentBy,
-                    'created_at' => now(),
-                ];
+                $blockedRows[] = self::newSmsRow(
+                    $schoolId, $r['name'], $r['phone'], $bodyByLang[$r['language']],
+                    $type, $relatedId, $sentBy,
+                ) + ['status' => 'skipped', 'error_message' => $blockReason];
 
                 continue;
             }
@@ -622,22 +581,14 @@ final class SmsService
         }
 
         // Persist all rows up-front as 'pending' so the SMS log shows the
-        // attempt before we hit the gateway.
-        $rows = $okRecipients->map(fn ($r) => [
-            'id' => (string) Str::uuid(),
-            'school_id' => $schoolId,
-            'recipient_name' => $r['name'],
-            'recipient_phone' => $r['phone'],
-            'body' => $bodyByLang[$r['language']],
-            'language' => $r['language'],
-            'type' => $type,
-            'status' => 'pending',
-            'related_id' => $relatedId,
-            'sent_by' => $sentBy,
-            'created_at' => now(),
-        ])->all();
+        // attempt before we hit the gateway. `language` is added for our
+        // own per-row bookkeeping (the bulk-send loop groups by it) — it
+        // isn't a column, so we strip it before the actual insert.
+        $rows = $okRecipients->map(fn ($r) => self::newSmsRow(
+            $schoolId, $r['name'], $r['phone'], $bodyByLang[$r['language']],
+            $type, $relatedId, $sentBy,
+        ) + ['status' => 'pending', 'language' => $r['language']])->all();
 
-        // The `language` key is for our in-process bookkeeping — strip before insert.
         SmsMessage::insert(array_map(
             fn ($row) => collect($row)->except('language')->all(),
             $rows
@@ -758,19 +709,10 @@ final class SmsService
         // Quiet-hour gate (Sunday + outside the daily send window in
         // Africa/Addis_Ababa).
         if ($quiet = self::quietReason($templateId)) {
-            $rows = $rendered->map(fn ($r) => [
-                'id' => (string) Str::uuid(),
-                'school_id' => $schoolId,
-                'recipient_name' => $r['name'],
-                'recipient_phone' => $r['phone'],
-                'body' => $r['body'],
-                'type' => $type,
-                'status' => 'skipped',
-                'error_message' => $quiet,
-                'related_id' => $r['relatedId'],
-                'sent_by' => $sentBy,
-                'created_at' => now(),
-            ])->all();
+            $rows = $rendered->map(fn ($r) => self::newSmsRow(
+                $schoolId, $r['name'], $r['phone'], $r['body'],
+                $type, $r['relatedId'], $sentBy,
+            ) + ['status' => 'skipped', 'error_message' => $quiet])->all();
             SmsMessage::insert($rows);
 
             return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
@@ -814,19 +756,10 @@ final class SmsService
             } else {
                 $reason = $plan['reason'] ?? 'Send blocked';
             }
-            $rows = $rendered->map(fn ($r) => [
-                'id' => (string) Str::uuid(),
-                'school_id' => $schoolId,
-                'recipient_name' => $r['name'],
-                'recipient_phone' => $r['phone'],
-                'body' => $r['body'],
-                'type' => $type,
-                'status' => 'failed',
-                'error_message' => $reason,
-                'related_id' => $r['relatedId'],
-                'sent_by' => $sentBy,
-                'created_at' => now(),
-            ])->all();
+            $rows = $rendered->map(fn ($r) => self::newSmsRow(
+                $schoolId, $r['name'], $r['phone'], $r['body'],
+                $type, $r['relatedId'], $sentBy,
+            ) + ['status' => 'failed', 'error_message' => $reason])->all();
             SmsMessage::insert($rows);
 
             return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
@@ -854,19 +787,10 @@ final class SmsService
                 $blockReason = __('sms.gate.dailyCap', ['cap' => self::RECIPIENT_DAILY_CAP]);
             }
             if ($blockReason !== null) {
-                $blockedRows[] = [
-                    'id' => (string) Str::uuid(),
-                    'school_id' => $schoolId,
-                    'recipient_name' => $r['name'],
-                    'recipient_phone' => $r['phone'],
-                    'body' => $r['body'],
-                    'type' => $type,
-                    'status' => 'skipped',
-                    'error_message' => $blockReason,
-                    'related_id' => $r['relatedId'],
-                    'sent_by' => $sentBy,
-                    'created_at' => now(),
-                ];
+                $blockedRows[] = self::newSmsRow(
+                    $schoolId, $r['name'], $r['phone'], $r['body'],
+                    $type, $r['relatedId'], $sentBy,
+                ) + ['status' => 'skipped', 'error_message' => $blockReason];
 
                 continue;
             }
@@ -885,18 +809,10 @@ final class SmsService
 
         // Persist 'pending' rows up-front so the SMS log shows the attempt
         // before the gateway call.
-        $pendingRows = $okRecipients->map(fn ($r) => [
-            'id' => (string) Str::uuid(),
-            'school_id' => $schoolId,
-            'recipient_name' => $r['name'],
-            'recipient_phone' => $r['phone'],
-            'body' => $r['body'],
-            'type' => $type,
-            'status' => 'pending',
-            'related_id' => $r['relatedId'],
-            'sent_by' => $sentBy,
-            'created_at' => now(),
-        ])->all();
+        $pendingRows = $okRecipients->map(fn ($r) => self::newSmsRow(
+            $schoolId, $r['name'], $r['phone'], $r['body'],
+            $type, $r['relatedId'], $sentBy,
+        ) + ['status' => 'pending'])->all();
         SmsMessage::insert($pendingRows);
         $pendingIds = array_column($pendingRows, 'id');
 

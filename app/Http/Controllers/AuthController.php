@@ -78,12 +78,12 @@ class AuthController extends Controller
 
         $data = $request->validate([
             'school_name' => 'required|string|max:255',
-            'school_phone' => 'required|regex:/^0\d{9}$/',
+            'school_phone' => 'required|regex:'.EthiopianPhone::PATTERN,
             'license_number' => 'required|string|max:64',
             'region' => 'required|in:'.implode(',', self::REGIONS),
             'city' => 'required|string|max:64',
             'principal_name' => 'required|string|max:255',
-            'principal_phone' => 'required|regex:/^0\d{9}$/',
+            'principal_phone' => 'required|regex:'.EthiopianPhone::PATTERN,
             'email' => 'required|email|max:320',
             'password' => ['required', 'string', Password::defaults()],
         ]);

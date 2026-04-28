@@ -37,7 +37,7 @@ class StudentStoreRequest extends FormRequest
         return [
             'name' => 'required|string|min:2|max:100',
             'parent_name' => 'required|string|min:2|max:100',
-            'parent_phone' => 'required|regex:/^0\d{9}$/',
+            'parent_phone' => 'required|regex:'.EthiopianPhone::PATTERN,
             'class_id' => 'required|string',
             'parent_language' => 'nullable|in:am,en',
         ];

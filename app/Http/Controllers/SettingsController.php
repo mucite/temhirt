@@ -181,7 +181,7 @@ class SettingsController extends Controller
         // set the column once that approval is in hand.
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => 'required|regex:/^0\d{9}$/',
+            'phone' => 'required|regex:'.EthiopianPhone::PATTERN,
             'address' => 'nullable|string|max:255',
             'saturday_class' => 'nullable|boolean',
         ]);
