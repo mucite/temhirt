@@ -203,7 +203,7 @@ class GradesController extends Controller
                     : " Class avg: {$classAvg}.")
                 : '';
 
-            $sms->send(
+            $smsResult = $sms->send(
                 $me->school_id,
                 $student->parent_name,
                 $student->parent_phone,
@@ -222,11 +222,24 @@ class GradesController extends Controller
                 $me->id,
             );
 
-            return back()->with('toast', __('grades.toast.singleSaved', [
-                'name' => $student->name,
-                'score' => $g['score'],
-                'max' => $g['max_score'],
-            ]));
+            // Surface the SMS gate outcome. The grade IS saved either way —
+            // refusal is usually quiet-hours (we're outside the school's
+            // 06:00–17:30 send window) or per-recipient cooldown/cap. Without
+            // this branch the teacher just sees "saved" and assumes the
+            // parent got an SMS.
+            return back()->with('toast', $smsResult['ok']
+                ? __('grades.toast.singleSaved', [
+                    'name' => $student->name,
+                    'score' => $g['score'],
+                    'max' => $g['max_score'],
+                ])
+                : __('grades.toast.singleSavedNoSms', [
+                    'name' => $student->name,
+                    'score' => $g['score'],
+                    'max' => $g['max_score'],
+                    'reason' => $smsResult['error'] ?? __('grades.toast.smsUnsent'),
+                ])
+            );
         }
 
         // Bundled summary
@@ -237,7 +250,7 @@ class GradesController extends Controller
         $totalPct = collect($data['grades'])->sum(fn ($g) => ($g['score'] / $g['max_score']) * 100);
         $avgPct = (int) round($totalPct / count($data['grades']));
 
-        $sms->send(
+        $smsResult = $sms->send(
             $me->school_id,
             $student->parent_name,
             $student->parent_phone,
@@ -254,9 +267,16 @@ class GradesController extends Controller
             $me->id,
         );
 
-        return back()->with('toast', __('grades.toast.bundledSaved', [
-            'name' => $student->name,
-            'count' => count($data['grades']),
-        ]));
+        return back()->with('toast', $smsResult['ok']
+            ? __('grades.toast.bundledSaved', [
+                'name' => $student->name,
+                'count' => count($data['grades']),
+            ])
+            : __('grades.toast.bundledSavedNoSms', [
+                'name' => $student->name,
+                'count' => count($data['grades']),
+                'reason' => $smsResult['error'] ?? __('grades.toast.smsUnsent'),
+            ])
+        );
     }
 }
