@@ -45,12 +45,14 @@ class School extends Model
     ];
 
     /**
-     * Default school week — Monday through Friday in Carbon-day-of-week
-     * encoding (0=Sun … 6=Sat). Used when class_days is null (a school
-     * that hasn't customized) so the rest of the codebase never has to
-     * special-case "no setting yet."
+     * Default school week — Monday through Saturday in Carbon-day-of-week
+     * encoding (0=Sun … 6=Sat). Matches the typical Ethiopian-school week
+     * and lines up with the SMS quiet-hours rule (Sunday is the only day
+     * the gateway pauses entirely; Mon–Sat use the daily 06:00–17:30
+     * window). A school that's Mon–Fri only configures `class_days` in
+     * Settings → School to drop Saturday.
      */
-    public const DEFAULT_CLASS_DAYS = [1, 2, 3, 4, 5];
+    public const DEFAULT_CLASS_DAYS = [1, 2, 3, 4, 5, 6];
 
     /**
      * Hard upper bound on active students per school. Sized to the largest
