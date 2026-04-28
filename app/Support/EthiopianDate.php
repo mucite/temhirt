@@ -8,6 +8,7 @@ use Andegna\DateTimeFactory;
 use Carbon\Carbon;
 use DateTime;
 use DateTimeInterface;
+use DateTimeZone;
 
 /**
  * Ethiopian (Ge'ez) calendar conversion + display, backed by the
@@ -62,8 +63,15 @@ final class EthiopianDate
         // andegna/calender's DateTime constructor takes a Gregorian DateTime
         // and converts. Hand it a plain DateTime built from the same instant
         // so we don't depend on the Carbon ↔ DateTime relationship.
+        //
+        // Always project into Africa/Addis_Ababa for display. Stored
+        // timestamps are UTC (Laravel's app timezone), and the entire
+        // user-facing audience is in Ethiopia — without this, anything
+        // formatted via ec_date showed three hours behind local wall time
+        // (e.g. a scheduled SMS for 06:00 Addis read as "03:00" because
+        // the cast returned UTC and we never reprojected it).
         $native = new DateTime('@'.$date->getTimestamp());
-        $native->setTimezone($date->getTimezone());
+        $native->setTimezone(new DateTimeZone('Africa/Addis_Ababa'));
         $eth = new EthDateTime($native);
 
         // Amharic: let Andegna do the whole format with its own textual day
