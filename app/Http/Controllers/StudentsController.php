@@ -162,6 +162,17 @@ class StudentsController extends Controller
         $data = $request->validated();
         $me = $request->attributes->get('me');
 
+        // Editing a student record (rename, parent contact, class move,
+        // SMS-language) is principal-only. Subject + homeroom teachers
+        // can already SEE every student in their class, but renames /
+        // class moves cross other classrooms' boundaries and parent-
+        // contact rotation is identity-affecting — both belong with the
+        // school's principal. Closes a gap where any teacher who knew a
+        // student's UUID could PATCH them across class boundaries.
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
+
         // The student must belong to this school. firstOrFail covers
         // "doesn't exist" and "belongs to another school" identically.
         $row = Student::where('id', $student)

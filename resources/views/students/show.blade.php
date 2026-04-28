@@ -24,11 +24,16 @@
       @endif
     </div>
   </div>
-  {{-- Quick-action: jump to this student's class attendance for today.
-       Removes the "view profile → click sidebar → switch class →
-       attendance" backtrack that comes up daily when a teacher or
-       principal lands on a profile from the SMS log or a search. --}}
-  <div class="shrink-0">
+  {{-- Quick-action row: jump-to-attendance for everyone, edit-student
+       for principals only. The edit modal lives below so it can reuse
+       the page's $availableClasses for the class-move dropdown. --}}
+  <div class="shrink-0 flex items-center gap-2">
+    @if ($me->isPrincipal())
+      <x-button type="button" variant="secondary" size="sm"
+                @click="$dispatch('open-edit-student')">
+        {{ __('btn.edit') }}
+      </x-button>
+    @endif
     <x-button variant="secondary" size="sm"
               :href="route('attendance').'?class='.urlencode($profile->class_id)">
       {{ __('stu.show.markAttendance', ['className' => $profile->class_->name ?? '']) }}
@@ -259,4 +264,130 @@
   @endif
   </div>
 </section>
+
+{{-- Edit-student dialog. Principal-only — the controller's update()
+     also abort(403)s for non-principals so this isn't a UI-only gate.
+     Auto-opens on a validation error from a previous PATCH so the
+     principal sees the field complaint instead of a closed modal. --}}
+@if ($me->isPrincipal())
+  @php
+    // Edit and note-send share this page; both can flash errors. The
+    // note form's only field is `message`, so any error on a non-message
+    // field came from the edit PATCH and the modal should re-open.
+    $editAutoOpen = $errors->hasAny(['name', 'parent_name', 'parent_phone', 'class_id', 'parent_language']);
+  @endphp
+  <div x-data="{
+         open: {{ $editAutoOpen ? 'true' : 'false' }},
+         lang: '{{ old('parent_language', $profile->parent_language ?? 'am') }}',
+         classId: '{{ old('class_id', $profile->class_id) }}',
+         className: @js($availableClasses->firstWhere('id', $profile->class_id)?->name ?? ($profile->class_->name ?? '—')),
+         classOpen: false,
+       }"
+       @open-edit-student.window="open = true">
+    <div x-show="open"
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 backdrop-blur-[2px]"
+         x-transition.opacity style="display:none">
+      <div @click.outside="open = false"
+           class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)]
+                  shadow-[var(--shadow-lg)] w-full max-w-md p-6 max-h-[90vh] overflow-y-auto"
+           x-transition.scale.origin.center>
+        <h2 class="font-serif text-xl text-[var(--color-ink)] mb-1">{{ __('stu.dialog.editTitle') }}</h2>
+        <p class="text-sm text-[var(--color-ink-muted)] mb-5">{{ __('stu.dialog.editDesc') }}</p>
+
+        @if ($errors->any())
+          <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 text-[var(--color-danger)]
+                      rounded-[var(--radius-md)] px-3 py-2 text-sm mb-4">
+            <ul class="space-y-0.5">
+              @foreach ($errors->all() as $e)<li>· {{ $e }}</li>@endforeach
+            </ul>
+          </div>
+        @endif
+
+        <form method="POST" action="{{ route('students.show', $profile->id) }}" class="space-y-4">
+          @csrf @method('PATCH')
+
+          <x-input name="name" :label="__('stu.field.studentName')"
+                   :value="old('name', $profile->name)" required />
+          <x-input name="parent_name" :label="__('stu.field.parentName')"
+                   :value="old('parent_name', $profile->parent_name)" required />
+          <x-input name="parent_phone" :label="__('stu.field.parentPhone')"
+                   :value="old('parent_phone', $profile->parent_phone)"
+                   :hint="__('stu.field.parentPhone.hint')"
+                   inputmode="tel" pattern="0\d{9}" maxlength="10" autocomplete="tel-national" required />
+
+          {{-- Parent SMS language. Two options → side-by-side radio cards
+               in their native script. Reads at a glance, no decoding the
+               'am'/'en' codes a dropdown would force. --}}
+          <div>
+            <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">
+              {{ __('stu.field.parentLang') }}
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 p-2.5 rounded-[var(--radius-md)] border cursor-pointer transition-colors"
+                     :class="lang === 'am' ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'border-[var(--color-border)] hover:border-[var(--color-ink-faint)]'">
+                <input type="radio" name="parent_language" value="am" x-model="lang"
+                       class="accent-[var(--color-accent)]">
+                <span class="text-sm font-medium">አማርኛ</span>
+              </label>
+              <label class="flex items-center gap-2 p-2.5 rounded-[var(--radius-md)] border cursor-pointer transition-colors"
+                     :class="lang === 'en' ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'border-[var(--color-border)] hover:border-[var(--color-ink-faint)]'">
+                <input type="radio" name="parent_language" value="en" x-model="lang"
+                       class="accent-[var(--color-accent)]">
+                <span class="text-sm font-medium">English</span>
+              </label>
+            </div>
+          </div>
+
+          {{-- Class reassignment. Same dropdown pattern as the add-student
+               modal — keeps move + create visually identical. --}}
+          <div class="relative" @click.outside="classOpen = false">
+            <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('stu.field.class') }}</label>
+            <input type="hidden" name="class_id" :value="classId">
+            <button type="button" @click="classOpen = !classOpen"
+                    class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
+                           rounded-[var(--radius-md)] px-3 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
+                           focus:border-[var(--color-accent)] focus:outline-none transition-colors">
+              <span class="text-[var(--color-ink)] truncate" x-text="className"></span>
+              <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0"
+                   :class="classOpen && 'rotate-180'"
+                   fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
+              </svg>
+            </button>
+            <div x-show="classOpen" x-transition.scale.origin.top
+                 class="absolute z-30 left-0 right-0 mt-1
+                        bg-[var(--color-surface)] border border-[var(--color-border)]
+                        rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1 max-h-[280px] overflow-y-auto"
+                 style="display: none">
+              @foreach ($availableClasses as $c)
+                <button type="button"
+                        @click="classId = '{{ $c->id }}'; className = @js($c->name); classOpen = false"
+                        :class="classId === '{{ $c->id }}' ? 'bg-[var(--color-accent-soft)]' : 'hover:bg-[var(--color-elevated)]'"
+                        class="w-full flex items-start gap-2 py-2 px-2.5 rounded-[var(--radius-sm)] text-left">
+                  <div class="min-w-0 flex-1">
+                    <div class="font-serif text-sm leading-tight truncate"
+                         :class="classId === '{{ $c->id }}' ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-ink)]'">
+                      {{ $c->name }}
+                    </div>
+                    @if ($c->grade_level)
+                      <div class="text-[11px] text-[var(--color-ink-subtle)] mt-0.5">{{ __('common.gradeLabel', ['grade' => $c->grade_level]) }}</div>
+                    @endif
+                  </div>
+                  <template x-if="classId === '{{ $c->id }}'">
+                    <x-icon name="check" class="w-4 h-4 text-[var(--color-accent)] shrink-0 mt-0.5" />
+                  </template>
+                </button>
+              @endforeach
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <x-button type="button" variant="ghost" @click="open = false">{{ __('btn.cancel') }}</x-button>
+            <x-button type="submit">{{ __('btn.save') }}</x-button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+@endif
 </x-layouts.app>
