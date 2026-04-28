@@ -214,23 +214,16 @@ class AttendanceController extends Controller
             );
         }
 
-        // Toast must match what actually happened to the SMS:
-        //   - 0 absent       → no SMS attempted, just saved.
-        //   - quiet hours    → job dispatches, but every per-recipient
-        //                      send hits SmsService's quiet gate and lands
-        //                      as status='skipped'. "Queued for SMS — track
-        //                      delivery in the SMS log" misleadingly implies
-        //                      they'll arrive on their own; they won't until
-        //                      the teacher re-saves in the send window.
-        //   - send window    → existing copy is correct.
-        // Same SmsService::isQuietNow() the button label checks, so toast
-        // and button can't disagree about the SMS state.
+        // Toast must match what actually happened to the SMS — without
+        // this, "queued for delivery" lies to the teacher when the
+        // per-recipient job will hit the quiet gate and skip every send.
+        // Helper centralises the quiet-hours branch with announcements
+        // and grades so the three paths stay in sync.
         if ($absentIds->isEmpty()) {
             $toast = __('att.toast.allPresent');
-        } elseif (SmsService::isQuietNow()) {
-            $toast = __('att.toast.savedSmsPaused', ['absent' => $absentIds->count()]);
         } else {
-            $toast = __('att.toast.savedSms', ['absent' => $absentIds->count()]);
+            $key = SmsService::pausedAwareToastKey('att.toast.savedSms', 'att.toast.savedSmsPaused');
+            $toast = __($key, ['absent' => $absentIds->count()]);
         }
 
         return back()->with('toast', $toast);

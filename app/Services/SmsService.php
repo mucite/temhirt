@@ -105,6 +105,26 @@ final class SmsService
     }
 
     /**
+     * Pick a translation key based on whether outbound SMS would actually
+     * fire right now. Centralises the "saved · queued" vs "saved · paused"
+     * pattern so attendance / announcements / grades / future write-paths
+     * can't drift apart on the message they show post-save.
+     *
+     * Why a key, not a fully-rendered string: each call site interpolates
+     * different params (`:count`, `:absent`, `:reason` …), so callers do
+     * the __() themselves. The helper just decides which key.
+     *
+     * Today this only branches on quiet hours (06:00–17:30 send window
+     * + Sunday). When billing-inactive / monthly-cap-reached / similar
+     * post-save messaging needs the same pattern, extend here — every
+     * caller picks up the new branch automatically.
+     */
+    public static function pausedAwareToastKey(string $sentKey, string $pausedKey): string
+    {
+        return self::isQuietNow() ? $pausedKey : $sentKey;
+    }
+
+    /**
      * Banner body text that matches the *actual* reason quiet hours are
      * in effect right now. The pause-banner partial used to render a
      * hardcoded "It's Sunday — …" string regardless of why the gate was

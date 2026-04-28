@@ -382,17 +382,16 @@ class AnnouncementsController extends Controller
 
         session()->forget('ann.draft.'.$draft->id);
 
-        // Same SMS-state-aware toast as attendance saves: when we're
-        // outside the school's daily send window (or it's Sunday), every
-        // per-recipient send will land as status='skipped'. "Queued for
-        // :count parents" misleads the principal into thinking SMS will
-        // arrive — they'll discover the silence in the log later.
-        $toastKey = SmsService::isQuietNow()
-            ? 'ann.compose.toastQueuedPaused'
-            : 'ann.compose.toastQueued';
+        // SMS-state-aware toast — same helper attendance + grades use,
+        // so all three post-save messages tell the truth about whether
+        // the gateway will actually fire.
+        $key = SmsService::pausedAwareToastKey(
+            'ann.compose.toastQueued',
+            'ann.compose.toastQueuedPaused',
+        );
 
         return redirect()->route('announcements')->with('toast',
-            __($toastKey, ['count' => $recipients->count()])
+            __($key, ['count' => $recipients->count()])
         );
     }
 
