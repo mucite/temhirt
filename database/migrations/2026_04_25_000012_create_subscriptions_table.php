@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('subscriptions', function (Blueprint $t) {
@@ -23,7 +24,7 @@ return new class extends Migration {
             $t->foreign('school_id')->references('id')->on('schools')->cascadeOnDelete();
             $t->foreign('initiated_by')->references('id')->on('users')->nullOnDelete();
             $t->index('school_id', 'subs_school_idx');
-            $t->index('status',    'subs_status_idx');
+            $t->index('status', 'subs_status_idx');
         });
     }
 

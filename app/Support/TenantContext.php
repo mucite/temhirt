@@ -23,10 +23,25 @@ final class TenantContext
 {
     private static ?string $schoolId = null;
 
-    public static function set(string $id): void { self::$schoolId = $id; }
-    public static function clear(): void         { self::$schoolId = null; }
-    public static function get(): ?string        { return self::$schoolId; }
-    public static function isSet(): bool         { return self::$schoolId !== null; }
+    public static function set(string $id): void
+    {
+        self::$schoolId = $id;
+    }
+
+    public static function clear(): void
+    {
+        self::$schoolId = null;
+    }
+
+    public static function get(): ?string
+    {
+        return self::$schoolId;
+    }
+
+    public static function isSet(): bool
+    {
+        return self::$schoolId !== null;
+    }
 
     /**
      * Run a closure outside any tenant scope (useful for cross-school

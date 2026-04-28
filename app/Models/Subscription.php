@@ -2,16 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToSchool;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Models\Concerns\BelongsToSchool;
 
 class Subscription extends Model
 {
     use BelongsToSchool;
 
     public $timestamps = false;
+
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
@@ -21,12 +23,15 @@ class Subscription extends Model
     ];
 
     protected $casts = [
-        'amount'              => 'float',
-        'period_end'          => 'datetime',
-        'created_at'          => 'datetime',
-        'paid_at'             => 'datetime',
+        'amount' => 'float',
+        'period_end' => 'datetime',
+        'created_at' => 'datetime',
+        'paid_at' => 'datetime',
         'checkout_expires_at' => 'datetime',
     ];
 
-    public function school(): BelongsTo { return $this->belongsTo(School::class); }
+    public function school(): BelongsTo
+    {
+        return $this->belongsTo(School::class);
+    }
 }

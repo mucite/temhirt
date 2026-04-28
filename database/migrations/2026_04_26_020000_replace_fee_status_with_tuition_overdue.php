@@ -29,7 +29,8 @@ use Illuminate\Support\Facades\Schema;
  * button. Start everyone clean — principals will mark the actually-
  * overdue students themselves.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('students', function (Blueprint $t) {

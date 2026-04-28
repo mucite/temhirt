@@ -1,0 +1,379 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Offset ''smsCredits'' on array\{name\: ''School Pass'', price\: 11500, cadenceMonths\: 3\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Http/Controllers/Admin/DashboardController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\School\:\:\$lifecycle\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SchoolsController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\School\:\:\$monthly_sms_pct\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SchoolsController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\School\:\:\$monthly_sms_used\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SchoolsController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\School\:\:\$principal_email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SchoolsController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\School\:\:\$principal_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SchoolsController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\School\:\:\$principal_phone\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SchoolsController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\School\:\:\$student_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SchoolsController.php
+
+		-
+			message: '#^Comparison operation "\>" between 5000 and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: app/Http/Controllers/Admin/SchoolsController.php
+
+		-
+			message: '#^Offset 0 on non\-empty\-list\<string\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Http/Controllers/Admin/SchoolsController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$parent_language\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/AnnouncementsController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$parent_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/AnnouncementsController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$parent_phone\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/AnnouncementsController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\),Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/AnnouncementsController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Student\:\:\$attendance_status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/AttendanceController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/AuthController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Http/Controllers/AuthController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$phone\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/AuthController.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 2
+			path: app/Http/Controllers/AuthController.php
+
+		-
+			message: '#^Offset 0 on non\-empty\-list\<string\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Http/Controllers/AuthController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/AuthController.php
+
+		-
+			message: '#^Offset ''status'' on array\{ok\: true, status\: string, amount\?\: float, reference\?\: string, error\?\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Http/Controllers/BillingController.php
+
+		-
+			message: '#^Offset ''topup_1k'' on array\{school\: array\{name\: ''School Pass'', price\: 11500, cadenceMonths\: 3\}, topup_1k\: array\{name\: ''SMS Top\-up · 1,000'', price\: 800, cadenceMonths\: 0, smsCredits\: 1000\}\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Http/Controllers/BillingController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Attendance\:\:\$c\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Http/Controllers/DashboardController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isClassDay\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/DashboardController.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Carbon\\Carbon\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/LandingController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$student_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SettingsController.php
+
+		-
+			message: '#^Property App\\Models\\User\:\:\$classes is not writable\.$#'
+			identifier: assign.propertyReadOnly
+			count: 1
+			path: app/Http/Controllers/SettingsController.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between non\-empty\-array\<string, string\> and false will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Http/Controllers/StudentsController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SchoolClass\:\:\$student_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/AuthSchool.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Carbon\\Carbon\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Middleware/AuthSchool.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Carbon\\Carbon\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Middleware/RedirectIfAuthSchool.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between ''admin''\|''principal''\|''teacher'' and ''super_admin'' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Offset ''smsCredits'' on array\{name\: ''School Pass'', price\: 11500, cadenceMonths\: 3\}\|null in empty\(\) does not exist\.$#'
+			identifier: empty.offset
+			count: 1
+			path: app/Services/ChapaService.php
+
+		-
+			message: '#^Result of && is always false\.$#'
+			identifier: booleanAnd.alwaysFalse
+			count: 1
+			path: app/Services/ChapaService.php
+
+		-
+			message: '#^Method App\\Services\\Sms\\AfroGateway\:\:bulkPost\(\) should return array\{success\: bool, campaignId\?\: string, error\?\: string\} but returns array\{success\: true, campaignId\: null\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Sms/AfroGateway.php
+
+		-
+			message: '#^Elseif condition is always false\.$#'
+			identifier: elseif.alwaysFalse
+			count: 2
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^If condition is always false\.$#'
+			identifier: if.alwaysFalse
+			count: 2
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Left side of \|\| is always false\.$#'
+			identifier: booleanOr.leftAlwaysFalse
+			count: 1
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Offset ''active'' on array\{active\: bool, state\: string, plan\: string, expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Offset ''dailyCap'' on \*NEVER\* on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Offset ''dailyRemaining'' on \*NEVER\* in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.offset
+			count: 2
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Offset ''effectiveRemaining'' on array\{active\: bool, state\: string, plan\: string, expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\} in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 2
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Offset ''monthlyUsed'' on array\{active\: true, state\: string, plan\: string, expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\} in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 3
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Offset ''plan'' on array\{active\: bool, state\: string, plan\: string, expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 4
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Offset ''plan'' on array\{active\: true, state\: string, plan\: string, expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 3
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Offset ''smsCap'' on array\{active\: bool, state\: string, plan\: ''trial'', expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\} in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 2
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Offset ''smsCap'' on array\{active\: false, state\: string, plan\: string, expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Offset ''smsUsed'' on array\{active\: bool, state\: string, plan\: ''trial'', expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\} in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 2
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Offset ''smsUsed'' on array\{active\: false, state\: string, plan\: string, expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Result of && is always false\.$#'
+			identifier: booleanAnd.alwaysFalse
+			count: 13
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Right side of \|\| is always false\.$#'
+			identifier: booleanOr.rightAlwaysFalse
+			count: 4
+			path: app/Services/SmsService.php
+
+		-
+			message: '#^Method App\\Sms\\Templates\:\:registry\(\) should return array\{id\: string, type\: string, subject\: string, description\: string, variables\: array\<string\>, body\: callable\(\)\: mixed\} but returns array\{absent_alert\: array\{id\: ''absent_alert'', type\: ''absent'', subject\: ''Same\-day absence…'', description\: ''Sent within 30 min…'', variables\: array\{''childName'', ''schoolName'', ''schoolPhone''\}, body\: Closure\(array, string\)\: non\-falsy\-string\}, absent_followup\: array\{id\: ''absent_followup'', type\: ''absent'', subject\: ''Multi\-day absence…'', description\: ''After 2\+…'', variables\: array\{''childName'', ''days'', ''schoolName''\}, body\: Closure\(array, string\)\: non\-falsy\-string\}, grade_result\: array\{id\: ''grade_result'', type\: ''grade'', subject\: ''Standard grade…'', description\: ''Test score \(with…'', variables\: array\{''childName'', ''score'', ''maxScore'', ''subject'', ''classAvgSuffix'', ''termSuffix'', ''schoolName''\}, body\: Closure\(array, string\)\: non\-falsy\-string\}, grade_low\: array\{id\: ''grade_low'', type\: ''grade'', subject\: ''Low score — please…'', description\: ''When child scores…'', variables\: array\{''childName'', ''score'', ''maxScore'', ''subject'', ''termSuffix'', ''schoolName''\}, body\: Closure\(array, string\)\: non\-falsy\-string\}, grade_excellent\: array\{id\: ''grade_excellent'', type\: ''grade'', subject\: ''Excellent score —…'', description\: ''When child scores…'', variables\: array\{''childName'', ''score'', ''maxScore'', ''subject'', ''termSuffix'', ''schoolName''\}, body\: Closure\(array, string\)\: non\-falsy\-string\}, grade_summary\: array\{id\: ''grade_summary'', type\: ''grade'', subject\: ''Multi\-subject grade…'', description\: ''One SMS containing…'', variables\: array\{''childName'', ''entries'', ''averagePct'', ''termSuffix'', ''schoolName''\}, body\: Closure\(array, string\)\: non\-falsy\-string\}, tuition_overdue\: array\{id\: ''tuition_overdue'', type\: ''fee'', subject\: ''Tuition reminder'', description\: ''Generic unpaid…'', variables\: array\{''childName'', ''note'', ''schoolPhone'', ''schoolName''\}, body\: Closure\(array, string\)\: non\-falsy\-string\}, announce_event\: array\{id\: ''announce_event'', type\: ''announce'', subject\: ''Event announcement'', description\: ''Parent\-teacher…'', variables\: array\{''title'', ''date'', ''time'', ''schoolName''\}, body\: Closure\(array, string\)\: non\-falsy\-string\}, \.\.\.\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Sms/Templates.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 1
+			path: routes/console.php
+
+		-
+			message: '#^Offset 0 on non\-empty\-list\<string\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: routes/console.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertIsString\(\) with string will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: tests/Feature/SmsTemplatesTest.php
+
+		-
+			message: '#^Offset ''effectiveRemaining'' does not exist on array\{active\: false, state\: ''paid_monthly…'', plan\: string, expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: tests/Unit/BillingGateTest.php
+
+		-
+			message: '#^Offset ''inGracePeriod'' does not exist on array\{active\: true, state\: ''paid_grace'', plan\: string, expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: tests/Unit/BillingGateTest.php
+
+		-
+			message: '#^Offset ''monthlyRemaining'' does not exist on array\{active\: true, state\: string, plan\: string, expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: tests/Unit/BillingGateTest.php
+
+		-
+			message: '#^Offset ''monthlyUsed'' does not exist on array\{active\: true, state\: ''paid_active'', plan\: string, expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: tests/Unit/BillingGateTest.php
+
+		-
+			message: '#^Offset ''smsUsed'' does not exist on array\{active\: bool, state\: string, plan\: string, expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: tests/Unit/BillingGateTest.php
+
+		-
+			message: '#^Offset ''smsUsed'' does not exist on array\{active\: true, state\: ''trial_active'', plan\: string, expiresAt\: DateTimeInterface\|null, daysLeft\: int, reason\: string\|null\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: tests/Unit/BillingGateTest.php
+
+		-
+			message: '#^Method Tests\\Unit\\SmsServiceTest\:\:gateway\(\) should return Tests\\FakeSmsGateway but returns App\\Services\\Sms\\AfroGateway\.$#'
+			identifier: return.type
+			count: 1
+			path: tests/Unit/SmsServiceTest.php

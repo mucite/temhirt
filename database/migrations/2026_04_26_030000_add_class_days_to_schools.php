@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Schema;
  * schools nationwide. Schools that run a six-day week tick Saturday in
  * Settings → School.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('schools', function (Blueprint $t) {

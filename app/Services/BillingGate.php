@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\School;
+use App\Models\SmsMessage;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Billing gate — the single function that decides whether a school is
@@ -16,14 +18,21 @@ use App\Models\School;
  */
 final class BillingGate
 {
-    public const STATE_TRIAL_ACTIVE             = 'trial_active';
-    public const STATE_TRIAL_EXPIRED            = 'trial_expired';
-    public const STATE_PAID_ACTIVE              = 'paid_active';
-    public const STATE_PAID_MONTHLY_EXHAUSTED   = 'paid_monthly_exhausted';
-    public const STATE_PAID_GRACE               = 'paid_grace';
-    public const STATE_PAID_EXPIRED             = 'paid_expired';
-    public const STATE_SUSPENDED                = 'suspended';
-    public const STATE_MISSING                  = 'missing';
+    public const STATE_TRIAL_ACTIVE = 'trial_active';
+
+    public const STATE_TRIAL_EXPIRED = 'trial_expired';
+
+    public const STATE_PAID_ACTIVE = 'paid_active';
+
+    public const STATE_PAID_MONTHLY_EXHAUSTED = 'paid_monthly_exhausted';
+
+    public const STATE_PAID_GRACE = 'paid_grace';
+
+    public const STATE_PAID_EXPIRED = 'paid_expired';
+
+    public const STATE_SUSPENDED = 'suspended';
+
+    public const STATE_MISSING = 'missing';
 
     /**
      * Trial SMS cap. Schools in trial can send at most this many SMS
@@ -120,12 +129,12 @@ final class BillingGate
         $school = School::find($schoolId);
         if (! $school) {
             return self::memo($schoolId, [
-                'active'    => false,
-                'state'     => self::STATE_MISSING,
-                'plan'      => 'trial',
+                'active' => false,
+                'state' => self::STATE_MISSING,
+                'plan' => 'trial',
                 'expiresAt' => null,
-                'daysLeft'  => 0,
-                'reason'    => 'School not found',
+                'daysLeft' => 0,
+                'reason' => 'School not found',
             ]);
         }
 
@@ -138,40 +147,41 @@ final class BillingGate
         // append-only audit trail for both directions.
         if ($school->suspended_at !== null) {
             return self::memo($schoolId, [
-                'active'    => false,
-                'state'     => self::STATE_SUSPENDED,
-                'plan'      => $school->plan,
+                'active' => false,
+                'state' => self::STATE_SUSPENDED,
+                'plan' => $school->plan,
                 'expiresAt' => null,
-                'daysLeft'  => 0,
-                'reason'    => $school->suspended_reason
+                'daysLeft' => 0,
+                'reason' => $school->suspended_reason
                     ? 'Suspended by platform admin: '.$school->suspended_reason
                     : 'Suspended by platform admin.',
             ]);
         }
 
         if ($school->plan === 'trial') {
-            $ends    = $school->trial_ends_at;
+            $ends = $school->trial_ends_at;
             $expired = $ends !== null && $ends->lessThanOrEqualTo($now);
 
             // Trial SMS cap — count successful sends so far in trial; if
             // we're over, treat the trial as inactive even when the date
             // window is still open. This bounds the founder's exposure
             // per signup at TRIAL_SMS_CAP × per-SMS rate.
-            $smsUsed = \App\Models\SmsMessage::where('school_id', $schoolId)
+            $smsUsed = SmsMessage::where('school_id', $schoolId)
                 ->whereIn('status', ['sent', 'delivered'])
                 ->count();
             $smsExhausted = $smsUsed >= self::TRIAL_SMS_CAP;
 
             $blocked = $expired || $smsExhausted;
+
             return self::memo($schoolId, [
-                'active'    => ! $blocked,
-                'state'     => $blocked ? self::STATE_TRIAL_EXPIRED : self::STATE_TRIAL_ACTIVE,
-                'plan'      => 'trial',
+                'active' => ! $blocked,
+                'state' => $blocked ? self::STATE_TRIAL_EXPIRED : self::STATE_TRIAL_ACTIVE,
+                'plan' => 'trial',
                 'expiresAt' => $ends,
-                'daysLeft'  => $ends ? max(0, (int) ceil($now->diffInSeconds($ends, false) / 86400)) : 0,
-                'smsUsed'   => $smsUsed,
-                'smsCap'    => self::TRIAL_SMS_CAP,
-                'reason'    => $smsExhausted
+                'daysLeft' => $ends ? max(0, (int) ceil($now->diffInSeconds($ends, false) / 86400)) : 0,
+                'smsUsed' => $smsUsed,
+                'smsCap' => self::TRIAL_SMS_CAP,
+                'reason' => $smsExhausted
                     ? 'Trial SMS limit reached. Activate a plan to keep sending.'
                     : ($expired ? 'Trial has ended. Activate a plan to keep sending SMS.' : null),
             ]);
@@ -186,13 +196,13 @@ final class BillingGate
         $ends = $school->current_period_end;
         if ($ends === null) {
             return self::memo($schoolId, [
-                'active'    => false,
-                'state'     => self::STATE_PAID_EXPIRED,
-                'plan'      => $school->plan,
+                'active' => false,
+                'state' => self::STATE_PAID_EXPIRED,
+                'plan' => $school->plan,
                 'expiresAt' => null,
-                'daysLeft'  => 0,
+                'daysLeft' => 0,
                 'inGracePeriod' => false,
-                'reason'    => 'Subscription has ended. Renew to keep sending SMS.',
+                'reason' => 'Subscription has ended. Renew to keep sending SMS.',
             ]);
         }
 
@@ -202,9 +212,9 @@ final class BillingGate
             // thinks ("this month I sent…"). Counts only billable sends
             // (sent + delivered); pending/failed/skipped don't bill so
             // they don't deplete the bucket.
-            $localNow   = $now->copy()->setTimezone('Africa/Addis_Ababa');
+            $localNow = $now->copy()->setTimezone('Africa/Addis_Ababa');
             $monthStart = $localNow->copy()->startOfMonth();
-            $dayStart   = $localNow->copy()->startOfDay();
+            $dayStart = $localNow->copy()->startOfDay();
 
             // One aggregate query for both windows. The previous version
             // pulled every monthly billable row into PHP and counted them
@@ -212,7 +222,7 @@ final class BillingGate
             // up to 5K rows per gate check on every SMS send. SUM(IF(...))
             // pushes both counts into the SQL engine instead, which uses
             // the (school_id, status) index and never leaves the DB.
-            $counts = \Illuminate\Support\Facades\DB::table('sms_messages')
+            $counts = DB::table('sms_messages')
                 ->where('school_id', $schoolId)
                 ->whereIn('status', ['sent', 'delivered'])
                 ->where('created_at', '>=', $monthStart)
@@ -223,11 +233,11 @@ final class BillingGate
                 )
                 ->first();
             $monthlyUsed = (int) ($counts->monthly_used ?? 0);
-            $dailyUsed   = (int) ($counts->daily_used   ?? 0);
+            $dailyUsed = (int) ($counts->daily_used ?? 0);
 
             $monthlyRemaining = max(0, self::MONTHLY_SMS_CAP - $monthlyUsed);
-            $dailyRemaining   = max(0, self::DAILY_SMS_CAP   - $dailyUsed);
-            $topupBalance     = (int) ($school->sms_topup_balance ?? 0);
+            $dailyRemaining = max(0, self::DAILY_SMS_CAP - $dailyUsed);
+            $topupBalance = (int) ($school->sms_topup_balance ?? 0);
 
             // Effective remaining = (monthly bucket + top-up balance), but
             // never more than what's left in today's hard daily ceiling.
@@ -242,23 +252,23 @@ final class BillingGate
             $monthlyAndTopupGone = ($monthlyRemaining + $topupBalance) === 0;
 
             return self::memo($schoolId, [
-                'active'             => ! $exhausted,
-                'state'              => $exhausted
+                'active' => ! $exhausted,
+                'state' => $exhausted
                     ? self::STATE_PAID_MONTHLY_EXHAUSTED
                     : self::STATE_PAID_ACTIVE,
-                'plan'               => $school->plan,
-                'expiresAt'          => $ends,
-                'daysLeft'           => max(0, (int) ceil($now->diffInSeconds($ends, false) / 86400)),
-                'inGracePeriod'      => false,
-                'monthlyUsed'        => $monthlyUsed,
-                'monthlyCap'         => self::MONTHLY_SMS_CAP,
-                'monthlyRemaining'   => $monthlyRemaining,
-                'dailyUsed'          => $dailyUsed,
-                'dailyCap'           => self::DAILY_SMS_CAP,
-                'dailyRemaining'     => $dailyRemaining,
-                'topupBalance'       => $topupBalance,
+                'plan' => $school->plan,
+                'expiresAt' => $ends,
+                'daysLeft' => max(0, (int) ceil($now->diffInSeconds($ends, false) / 86400)),
+                'inGracePeriod' => false,
+                'monthlyUsed' => $monthlyUsed,
+                'monthlyCap' => self::MONTHLY_SMS_CAP,
+                'monthlyRemaining' => $monthlyRemaining,
+                'dailyUsed' => $dailyUsed,
+                'dailyCap' => self::DAILY_SMS_CAP,
+                'dailyRemaining' => $dailyRemaining,
+                'topupBalance' => $topupBalance,
                 'effectiveRemaining' => $effectiveRemaining,
-                'reason'             => $exhausted
+                'reason' => $exhausted
                     ? ($dailyExhausted && ! $monthlyAndTopupGone
                         ? 'Daily SMS limit reached. Sending resumes tomorrow morning.'
                         : 'Monthly SMS limit reached and no top-up balance left. Buy a top-up bundle to keep sending.')
@@ -270,26 +280,26 @@ final class BillingGate
         $graceEnd = $ends->copy()->addDays(self::GRACE_DAYS);
         if ($graceEnd->isFuture()) {
             return self::memo($schoolId, [
-                'active'    => true,   // service continues, but warned
-                'state'     => self::STATE_PAID_GRACE,
-                'plan'      => $school->plan,
+                'active' => true,   // service continues, but warned
+                'state' => self::STATE_PAID_GRACE,
+                'plan' => $school->plan,
                 'expiresAt' => $ends,
                 'graceEndsAt' => $graceEnd,
-                'daysLeft'  => 0,
+                'daysLeft' => 0,
                 'inGracePeriod' => true,
-                'reason'    => 'Grace period — pay today to avoid service interruption.',
+                'reason' => 'Grace period — pay today to avoid service interruption.',
             ]);
         }
 
         // Past grace → blocked.
         return self::memo($schoolId, [
-            'active'    => false,
-            'state'     => self::STATE_PAID_EXPIRED,
-            'plan'      => $school->plan,
+            'active' => false,
+            'state' => self::STATE_PAID_EXPIRED,
+            'plan' => $school->plan,
             'expiresAt' => $ends,
-            'daysLeft'  => 0,
+            'daysLeft' => 0,
             'inGracePeriod' => false,
-            'reason'    => 'Subscription has ended. Renew to keep sending SMS.',
+            'reason' => 'Subscription has ended. Renew to keep sending SMS.',
         ]);
     }
 }

@@ -25,38 +25,38 @@ class DemoSeeder extends Seeder
     public function run(): void
     {
         $schoolId = 'demo-school';
-        $classId  = 'demo-class';
-        $userId   = 'demo-user';
+        $classId = 'demo-class';
+        $userId = 'demo-user';
 
         School::updateOrCreate(['id' => $schoolId], [
-            'name'            => 'Bole Primary School',
-            'phone'           => '0911000111',
-            'address'         => 'Bole, Addis Ababa',
-            'license_number'  => 'AAEB-PRI-2024-DEMO',
-            'region'          => 'Addis Ababa',
-            'city'            => 'Bole',
-            'school_type'     => 'private',
-            'kyc_status'      => 'verified',
+            'name' => 'Bole Primary School',
+            'phone' => '0911000111',
+            'address' => 'Bole, Addis Ababa',
+            'license_number' => 'AAEB-PRI-2024-DEMO',
+            'region' => 'Addis Ababa',
+            'city' => 'Bole',
+            'school_type' => 'private',
+            'kyc_status' => 'verified',
             'kyc_verified_at' => now(),
-            'sms_sender'      => 'BOLEPRIM',
-            'plan'            => 'trial',
+            'sms_sender' => 'BOLEPRIM',
+            'plan' => 'trial',
         ]);
 
         User::updateOrCreate(['id' => $userId], [
-            'school_id'         => $schoolId,
-            'name'              => 'Hiwot Bogale',
-            'email'             => 'hiwot@boleprimary.et',
-            'phone'             => '0911000111',
-            'password_hash'     => Hash::make('changeme123'),
-            'role'              => 'principal',
+            'school_id' => $schoolId,
+            'name' => 'Hiwot Bogale',
+            'email' => 'hiwot@boleprimary.et',
+            'phone' => '0911000111',
+            'password_hash' => Hash::make('changeme123'),
+            'role' => 'principal',
             'phone_verified_at' => now(),
             'email_verified_at' => now(),
         ]);
 
         SchoolClass::updateOrCreate(['id' => $classId], [
-            'school_id'  => $schoolId,
-            'name'       => 'Grade 4A',
-            'grade_level'=> '4',
+            'school_id' => $schoolId,
+            'name' => 'Grade 4A',
+            'grade_level' => '4',
         ]);
 
         DB::table('teacher_classes')->updateOrInsert(
@@ -69,9 +69,9 @@ class DemoSeeder extends Seeder
         // something to demo against.
         $students = [
             ['Liya Tadesse',    'Tadesse Bekele',  '0911234567', false],
-            ['Nahom Girma',     'Girma Haile',     '0922345678', true ],
+            ['Nahom Girma',     'Girma Haile',     '0922345678', true],
             ['Sara Mekonnen',   'Mekonnen Alemu',  '0933456789', false],
-            ['Yonas Tesfaye',   'Tesfaye Wolde',   '0944567890', true ],
+            ['Yonas Tesfaye',   'Tesfaye Wolde',   '0944567890', true],
             ['Hana Bekele',     'Bekele Assefa',   '0955678901', false],
             ['Daniel Kebede',   'Kebede Mamo',     '0966789012', false],
             ['Ruth Alemu',      'Alemu Tadesse',   '0977890123', false],
@@ -83,18 +83,20 @@ class DemoSeeder extends Seeder
             if (Student::where('class_id', $classId)
                 ->where('name', $name)
                 ->where('parent_phone', $phone)
-                ->exists()) continue;
+                ->exists()) {
+                continue;
+            }
 
             Student::create([
-                'id'              => (string) Str::uuid(),
-                'school_id'       => $schoolId,
-                'class_id'        => $classId,
-                'name'            => $name,
-                'parent_name'     => $parent,
-                'parent_phone'    => $phone,
+                'id' => (string) Str::uuid(),
+                'school_id' => $schoolId,
+                'class_id' => $classId,
+                'name' => $name,
+                'parent_name' => $parent,
+                'parent_phone' => $phone,
                 'parent_language' => 'am',
                 'tuition_overdue' => $overdue,
-                'is_active'       => true,
+                'is_active' => true,
             ]);
         }
 

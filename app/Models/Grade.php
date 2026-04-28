@@ -11,7 +11,9 @@ class Grade extends Model
     use HasUuids;
 
     public $timestamps = false;
+
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
@@ -20,10 +22,13 @@ class Grade extends Model
     ];
 
     protected $casts = [
-        'score'      => 'float',
-        'max_score'  => 'float',
+        'score' => 'float',
+        'max_score' => 'float',
         'created_at' => 'datetime',
     ];
 
-    public function student(): BelongsTo { return $this->belongsTo(Student::class); }
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
+    }
 }

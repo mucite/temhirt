@@ -27,10 +27,10 @@ class PlatformAdminSeeder extends Seeder
         // NOT NULL without polluting any real school's tenant scope.
         $platformSchoolId = 'platform-admin';
         School::updateOrCreate(['id' => $platformSchoolId], [
-            'name'       => 'Temhirt Platform',
-            'phone'      => '0911000000',
-            'address'    => '—',
-            'plan'       => 'trial',
+            'name' => 'Temhirt Platform',
+            'phone' => '0911000000',
+            'address' => '—',
+            'plan' => 'trial',
             'kyc_status' => 'verified',
         ]);
 
@@ -41,11 +41,11 @@ class PlatformAdminSeeder extends Seeder
         // clobber a password the founder already changed via the UI.
         $existing = User::where('id', 'platform-admin-user')->first();
         $payload = [
-            'school_id'         => $platformSchoolId,
-            'name'              => 'Platform Admin',
-            'email'             => $email,
-            'phone'             => '0911000000',
-            'role'              => 'super_admin',
+            'school_id' => $platformSchoolId,
+            'name' => 'Platform Admin',
+            'email' => $email,
+            'phone' => '0911000000',
+            'role' => 'super_admin',
             'phone_verified_at' => now(),
             'email_verified_at' => now(),
         ];

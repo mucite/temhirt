@@ -13,7 +13,9 @@ class Holiday extends Model
     use HasUuids;
 
     public $timestamps = false;
+
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = ['id', 'school_id', 'date', 'name', 'created_at'];
@@ -22,5 +24,8 @@ class Holiday extends Model
         'created_at' => 'datetime',
     ];
 
-    public function school(): BelongsTo { return $this->belongsTo(School::class); }
+    public function school(): BelongsTo
+    {
+        return $this->belongsTo(School::class);
+    }
 }

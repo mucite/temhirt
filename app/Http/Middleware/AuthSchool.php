@@ -2,9 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\SchoolClass;
 use App\Models\Session as SessionRow;
 use App\Models\User;
-use App\Models\SchoolClass;
+use App\Support\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,8 +28,10 @@ use Symfony\Component\HttpFoundation\Response;
 class AuthSchool
 {
     public const SESSION_COOKIE = 'tmh_session';
-    public const CLASS_COOKIE   = 'tmh_class';
-    public const LANG_COOKIE    = 'tmh_ui_lang';
+
+    public const CLASS_COOKIE = 'tmh_class';
+
+    public const LANG_COOKIE = 'tmh_ui_lang';
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -44,6 +47,7 @@ class AuthSchool
 
         if ($session->expires_at?->isPast()) {
             SessionRow::where('id', $sessionId)->delete();
+
             return redirect()->route('login');
         }
 
@@ -67,6 +71,7 @@ class AuthSchool
             && $session->last_activity_at->lt(now()->subMinutes($idleMinutes));
         if ($stale) {
             SessionRow::where('id', $sessionId)->delete();
+
             return redirect()->route('login')
                 ->withCookie(cookie()->forget(self::SESSION_COOKIE))
                 ->with('error', __('auth.login.idleTimeout'));
@@ -83,6 +88,7 @@ class AuthSchool
         // deactivation reason on next attempt.
         if ($me->deactivated_at !== null) {
             SessionRow::where('id', $sessionId)->delete();
+
             return redirect()->route('login')
                 ->withCookie(cookie()->forget(self::SESSION_COOKIE))
                 ->with('error', __('auth.login.deactivated'));
@@ -143,15 +149,15 @@ class AuthSchool
         $request->attributes->set('uiLang', $uiLang);
 
         view()->share([
-            'me'               => $me,
+            'me' => $me,
             'availableClasses' => $available,
-            'activeClass'      => $active,
-            'uiLang'           => $uiLang,
+            'activeClass' => $active,
+            'uiLang' => $uiLang,
         ]);
 
         // Set the tenant context — every model with the BelongsToSchool
         // trait now auto-scopes reads and refuses cross-tenant writes.
-        \App\Support\TenantContext::set($me->school_id);
+        TenantContext::set($me->school_id);
 
         // Refresh the idle-activity stamp, but only at most once per minute
         // — every authed page hit otherwise would issue an UPDATE just to
@@ -209,10 +215,10 @@ class AuthSchool
         $request->attributes->set('activeClass', null);
 
         view()->share([
-            'me'               => $me,
+            'me' => $me,
             'availableClasses' => collect(),
-            'activeClass'      => null,
-            'uiLang'           => $uiLang,
+            'activeClass' => null,
+            'uiLang' => $uiLang,
         ]);
 
         // Deliberately DO NOT call TenantContext::set — the admin panel

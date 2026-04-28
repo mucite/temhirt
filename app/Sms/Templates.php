@@ -32,7 +32,7 @@ final class Templates
     {
         // ── Absence ─────────────────────────────────────────
         $absentAlert = [
-            'id'   => 'absent_alert',
+            'id' => 'absent_alert',
             'type' => 'absent',
             'subject' => 'Same-day absence alert',
             'description' => 'Sent within 30 min of child not arriving',
@@ -43,7 +43,7 @@ final class Templates
         ];
 
         $absentFollowup = [
-            'id'   => 'absent_followup',
+            'id' => 'absent_followup',
             'type' => 'absent',
             'subject' => 'Multi-day absence follow-up',
             'description' => 'After 2+ consecutive days absent',
@@ -59,7 +59,7 @@ final class Templates
         // term/period a grade was for so they don't conflate quizzes with
         // end-of-term results.
         $gradeResult = [
-            'id'   => 'grade_result',
+            'id' => 'grade_result',
             'type' => 'grade',
             'subject' => 'Standard grade result',
             'description' => 'Test score (with class average when sample is meaningful)',
@@ -70,7 +70,7 @@ final class Templates
         ];
 
         $gradeLow = [
-            'id'   => 'grade_low',
+            'id' => 'grade_low',
             'type' => 'grade',
             'subject' => 'Low score — please contact school',
             'description' => 'When child scores below 50%',
@@ -81,7 +81,7 @@ final class Templates
         ];
 
         $gradeExcellent = [
-            'id'   => 'grade_excellent',
+            'id' => 'grade_excellent',
             'type' => 'grade',
             'subject' => 'Excellent score — celebrate!',
             'description' => 'When child scores 90%+',
@@ -92,7 +92,7 @@ final class Templates
         ];
 
         $gradeSummary = [
-            'id'   => 'grade_summary',
+            'id' => 'grade_summary',
             'type' => 'grade',
             'subject' => 'Multi-subject grade summary',
             'description' => 'One SMS containing every grade just recorded for a student',
@@ -110,7 +110,7 @@ final class Templates
         // The optional `note` lets the principal add free-text context
         // ("Term 1 + Term 2 outstanding") without us modeling periods.
         $tuitionOverdue = [
-            'id'   => 'tuition_overdue',
+            'id' => 'tuition_overdue',
             'type' => 'fee',
             'subject' => 'Tuition reminder',
             'description' => 'Generic unpaid-tuition reminder to a parent',
@@ -119,6 +119,7 @@ final class Templates
                 $note = trim((string) ($v['note'] ?? ''));
                 $noteAm = $note !== '' ? " ({$note})" : '';
                 $noteEn = $note !== '' ? " ({$note})" : '';
+
                 return $lang === 'am'
                     ? "ሰላም! የ{$v['childName']} የትምህርት ክፍያ አልተከፈለም{$noteAm}። እባክዎ ወደ ትምህርት ቤት ይምጡ ወይም ይደውሉ: {$v['schoolPhone']} — {$v['schoolName']}"
                     : "Hello! Tuition for {$v['childName']} is unpaid{$noteEn}. Please come to the school or call: {$v['schoolPhone']} — {$v['schoolName']}";
@@ -127,13 +128,14 @@ final class Templates
 
         // ── Announcements ──────────────────────────────────
         $announceEvent = [
-            'id'   => 'announce_event',
+            'id' => 'announce_event',
             'type' => 'announce',
             'subject' => 'Event announcement',
             'description' => 'Parent-teacher meetings, school events',
             'variables' => ['title', 'date', 'time', 'schoolName'],
             'body' => function (array $v, string $lang) {
                 $date = ec_date($v['date'], 'long', $lang);
+
                 return $lang === 'am'
                     ? "{$v['title']} {$date} በ{$v['time']} ይካሄዳል። ሁሉም ወላጆች እንዲገኙ ተጋብዘዋል። — {$v['schoolName']}"
                     : "{$v['title']} on {$date} at {$v['time']}. All parents please attend. — {$v['schoolName']}";
@@ -141,13 +143,14 @@ final class Templates
         ];
 
         $announceHoliday = [
-            'id'   => 'announce_holiday',
+            'id' => 'announce_holiday',
             'type' => 'announce',
             'subject' => 'Holiday notice',
             'description' => 'School closure announcement',
             'variables' => ['reason', 'date', 'schoolName'],
             'body' => function (array $v, string $lang) {
                 $date = ec_date($v['date'], 'long', $lang);
+
                 return $lang === 'am'
                     ? "ትምህርት ቤት በ{$date} ለ{$v['reason']} ዝግ ይሆናል። ቀጣዩ የስራ ቀን ትምህርት ይቀጥላል። — {$v['schoolName']}"
                     : "School will be closed on {$date} for {$v['reason']}. Classes resume the next working day. — {$v['schoolName']}";
@@ -155,13 +158,14 @@ final class Templates
         ];
 
         $announceExam = [
-            'id'   => 'announce_exam',
+            'id' => 'announce_exam',
             'type' => 'announce',
             'subject' => 'Exam schedule',
             'description' => 'Upcoming exam notification',
             'variables' => ['subject', 'date', 'schoolName'],
             'body' => function (array $v, string $lang) {
                 $date = ec_date($v['date'], 'long', $lang);
+
                 return $lang === 'am'
                     ? "የ{$v['subject']} ፈተና በ{$date} ይሰጣል። ልጅዎ ለፈተናው እንዲዘጋጅ ያረጋግጡ። — {$v['schoolName']}"
                     : "{$v['subject']} exam on {$date}. Please ensure your child is prepared. — {$v['schoolName']}";
@@ -169,7 +173,7 @@ final class Templates
         ];
 
         $announceGeneral = [
-            'id'   => 'announce_general',
+            'id' => 'announce_general',
             'type' => 'announce',
             'subject' => 'General announcement',
             'description' => 'Free-form school-wide message',
@@ -180,7 +184,7 @@ final class Templates
 
         // ── Welcome / password reset ───────────────────────
         $welcome = [
-            'id'   => 'welcome_new_student',
+            'id' => 'welcome_new_student',
             'type' => 'welcome',
             'subject' => 'Welcome new student',
             'description' => 'Sent when a student is added to the platform',
@@ -191,7 +195,7 @@ final class Templates
         ];
 
         $passwordReset = [
-            'id'   => 'password_reset',
+            'id' => 'password_reset',
             'type' => 'custom',
             'subject' => 'Password reset code',
             'description' => 'Sent to a teacher who requested a password reset',
@@ -206,7 +210,7 @@ final class Templates
         // verified/rejected, so the principal knows what to do next
         // without us having to phone them.
         $verifiedNotice = [
-            'id'   => 'school_verified_notice',
+            'id' => 'school_verified_notice',
             'type' => 'custom',
             'subject' => 'School verified — checkout unlocked',
             'description' => 'Sent to the principal when KYC review approves the school',
@@ -218,7 +222,7 @@ final class Templates
 
         // ── Subscription lifecycle reminders (cron-driven) ─────
         $subExpiringSoon = [
-            'id'   => 'sub_expiring_soon',
+            'id' => 'sub_expiring_soon',
             'type' => 'custom',
             'subject' => 'Subscription expiring tomorrow',
             'description' => 'Sent to principal ~24h before paid period ends',
@@ -229,7 +233,7 @@ final class Templates
         ];
 
         $subInGrace = [
-            'id'   => 'sub_in_grace',
+            'id' => 'sub_in_grace',
             'type' => 'custom',
             'subject' => 'Subscription expired — grace day',
             'description' => 'Sent the day after expiry, during the 1-day grace',
@@ -240,7 +244,7 @@ final class Templates
         ];
 
         $trialEndingSoon = [
-            'id'   => 'trial_ending_soon',
+            'id' => 'trial_ending_soon',
             'type' => 'custom',
             'subject' => 'Trial ending tomorrow',
             'description' => 'Sent to principal ~24h before 14-day trial ends',
@@ -251,7 +255,7 @@ final class Templates
         ];
 
         $rejectedNotice = [
-            'id'   => 'school_rejected_notice',
+            'id' => 'school_rejected_notice',
             'type' => 'custom',
             'subject' => 'School verification failed',
             'description' => 'Sent to the principal when KYC review rejects the school',
@@ -266,7 +270,7 @@ final class Templates
         // actually receives SMS — this is the fact we care about for KYC,
         // not whether the email "looks real."
         $phoneOtp = [
-            'id'   => 'phone_otp',
+            'id' => 'phone_otp',
             'type' => 'custom',
             'subject' => 'Phone verification code',
             'description' => 'Sent at signup to confirm the principal\'s phone',
@@ -281,13 +285,12 @@ final class Templates
         // verification can happen within minutes instead of next day.
         // English-only — the founder is the only recipient.
         $adminNewSignup = [
-            'id'   => 'admin_new_signup',
+            'id' => 'admin_new_signup',
             'type' => 'custom',
             'subject' => 'New school signup pending KYC',
             'description' => 'Real-time alert to the platform admin on new signup',
             'variables' => ['schoolName', 'principalName', 'phone'],
-            'body' => fn (array $v, string $lang) =>
-                "New signup: {$v['schoolName']} ({$v['principalName']}, {$v['phone']}). Verify in /admin/schools.",
+            'body' => fn (array $v, string $lang) => "New signup: {$v['schoolName']} ({$v['principalName']}, {$v['phone']}). Verify in /admin/schools.",
         ];
 
         // ── Dashboard test SMS ─────────────────────────────
@@ -295,7 +298,7 @@ final class Templates
         // this template to the principal's own phone — used as the live
         // demo during a sales call.
         $dashboardTest = [
-            'id'   => 'dashboard_test',
+            'id' => 'dashboard_test',
             'type' => 'custom',
             'subject' => 'Test SMS — Temhirt is connected',
             'description' => 'Self-send test from the principal dashboard',
@@ -311,7 +314,7 @@ final class Templates
         // and suffix the school + signing teacher name so the parent always
         // has context (which child, who wrote it, which school).
         $teacherNote = [
-            'id'   => 'teacher_note_to_parent',
+            'id' => 'teacher_note_to_parent',
             'type' => 'note',
             'subject' => 'Teacher note about a student',
             'description' => 'Free-text note from a teacher about a single student',
@@ -322,28 +325,28 @@ final class Templates
         ];
 
         return [
-            'absent_alert'         => $absentAlert,
-            'absent_followup'      => $absentFollowup,
-            'grade_result'         => $gradeResult,
-            'grade_low'            => $gradeLow,
-            'grade_excellent'      => $gradeExcellent,
-            'grade_summary'        => $gradeSummary,
-            'tuition_overdue'      => $tuitionOverdue,
-            'announce_event'       => $announceEvent,
-            'announce_holiday'     => $announceHoliday,
-            'announce_exam'        => $announceExam,
-            'announce_general'     => $announceGeneral,
-            'welcome_new_student'  => $welcome,
-            'password_reset'       => $passwordReset,
+            'absent_alert' => $absentAlert,
+            'absent_followup' => $absentFollowup,
+            'grade_result' => $gradeResult,
+            'grade_low' => $gradeLow,
+            'grade_excellent' => $gradeExcellent,
+            'grade_summary' => $gradeSummary,
+            'tuition_overdue' => $tuitionOverdue,
+            'announce_event' => $announceEvent,
+            'announce_holiday' => $announceHoliday,
+            'announce_exam' => $announceExam,
+            'announce_general' => $announceGeneral,
+            'welcome_new_student' => $welcome,
+            'password_reset' => $passwordReset,
             'teacher_note_to_parent' => $teacherNote,
-            'phone_otp'              => $phoneOtp,
+            'phone_otp' => $phoneOtp,
             'school_verified_notice' => $verifiedNotice,
             'school_rejected_notice' => $rejectedNotice,
-            'sub_expiring_soon'      => $subExpiringSoon,
-            'sub_in_grace'           => $subInGrace,
-            'trial_ending_soon'      => $trialEndingSoon,
-            'admin_new_signup'       => $adminNewSignup,
-            'dashboard_test'         => $dashboardTest,
+            'sub_expiring_soon' => $subExpiringSoon,
+            'sub_in_grace' => $subInGrace,
+            'trial_ending_soon' => $trialEndingSoon,
+            'admin_new_signup' => $adminNewSignup,
+            'dashboard_test' => $dashboardTest,
         ];
     }
 
@@ -356,6 +359,7 @@ final class Templates
         if (! $t) {
             throw new InvalidArgumentException("Unknown SMS template: {$id}");
         }
+
         return ($t['body'])($vars, $lang);
     }
 
@@ -368,12 +372,13 @@ final class Templates
         if (! $t) {
             throw new InvalidArgumentException("Unknown SMS template: {$id}");
         }
+
         return [
-            'id'          => $t['id'],
-            'type'        => $t['type'],
-            'subject'     => $t['subject'],
+            'id' => $t['id'],
+            'type' => $t['type'],
+            'subject' => $t['subject'],
             'description' => $t['description'],
-            'variables'   => $t['variables'],
+            'variables' => $t['variables'],
         ];
     }
 

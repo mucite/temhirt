@@ -20,6 +20,7 @@ class SuperAdmin
         if (! $me || ! $me->isSuperAdmin()) {
             abort(403, 'Super-admin access required');
         }
+
         return $next($request);
     }
 }

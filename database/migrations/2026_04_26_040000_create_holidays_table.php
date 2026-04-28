@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\Schema;
  * to seed defaults — the principal pastes their year planner once, then
  * forgets about it. Far less drift than tracking three calendars in code.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('holidays', function (Blueprint $t) {

@@ -26,18 +26,20 @@ class StudentStoreRequest extends FormRequest
     {
         if ($raw = $this->input('parent_phone')) {
             $normalized = EthiopianPhone::normalize($raw);
-            if ($normalized) $this->merge(['parent_phone' => $normalized]);
+            if ($normalized) {
+                $this->merge(['parent_phone' => $normalized]);
+            }
         }
     }
 
     public function rules(): array
     {
         return [
-            'name'             => 'required|string|min:2|max:100',
-            'parent_name'      => 'required|string|min:2|max:100',
-            'parent_phone'     => 'required|regex:/^0\d{9}$/',
-            'class_id'         => 'required|string',
-            'parent_language'  => 'nullable|in:am,en',
+            'name' => 'required|string|min:2|max:100',
+            'parent_name' => 'required|string|min:2|max:100',
+            'parent_phone' => 'required|regex:/^0\d{9}$/',
+            'class_id' => 'required|string',
+            'parent_language' => 'nullable|in:am,en',
         ];
     }
 }

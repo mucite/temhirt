@@ -1,0 +1,95 @@
+name: CI
+
+# Run on every push to main and on every PR targeting main. PRs get
+# preflighted before review; main runs verify the merged state.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# A new push to a branch supersedes the in-flight run for that branch —
+# saves CI minutes and gets feedback on the latest commit faster.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # Test runs against SQLite in :memory: (see phpunit.xml), so no DB
+    # service is needed. APP_KEY is generated below — Laravel's encrypted
+    # casts (User.totp_secret, etc.) require one even in test.
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ":memory:"
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Match composer.json's platform constraint (PHP 8.3) so what CI
+      # runs is what production runs. Pinning shivammathur/setup-php@v2
+      # gives us the standard Laravel-test extensions out of the box.
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, xml, ctype, json, bcmath, pdo, pdo_sqlite, sqlite3, openssl, fileinfo, tokenizer
+          coverage: none
+          tools: composer:v2
+
+      # Composer cache: keyed on composer.lock so a deps change cleanly
+      # invalidates. Speeds repeat runs from ~45s to ~5s.
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ runner.os }}-php8.3-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-php8.3-
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress --no-ansi
+
+      # Tests instantiate models that have encrypted casts (e.g.
+      # User.totp_secret). Without an APP_KEY, encryption setup throws
+      # before the test even runs. .env.example covers the rest of the
+      # config the framework expects to find on disk.
+      - name: Prepare .env + app key
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      # The "build" step for a Laravel app: confirm the autoload + boot
+      # path is healthy before we ask it to run tests. Catches missing
+      # service-provider deps, broken bindings, route-cache issues that
+      # phpunit would otherwise hide behind a less-actionable error.
+      - name: Verify the app boots
+        run: php artisan about --only=environment
+
+      # ── Quality gates (formatting + static analysis) ─────────────
+      # Pint enforces the Laravel-preset style (configured in pint.json).
+      # --test mode prints what would change and exits non-zero if
+      # anything is unformatted. Run before tests so a failed style
+      # check blocks the run early — feedback is faster.
+      - name: Check formatting (Laravel Pint)
+        run: ./vendor/bin/pint --test
+
+      # Larastan = PHPStan + Laravel-aware extensions. Configured at
+      # level 5 with a baseline of pre-existing findings; CI fails only
+      # on NEW issues introduced by the diff under review. Refresh the
+      # baseline locally with:
+      #   ./vendor/bin/phpstan analyse --generate-baseline phpstan-baseline.neon
+      - name: Static analysis (Larastan)
+        run: ./vendor/bin/phpstan analyse --memory-limit=512M --no-progress
+
+      - name: Run PHPUnit
+        run: ./vendor/bin/phpunit --colors=always

@@ -9,6 +9,7 @@ use App\Models\SchoolClass;
 use App\Models\Session as SessionRow;
 use App\Models\User;
 use App\Support\EthiopianDate;
+use App\Support\EthiopianPhone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -40,10 +41,10 @@ class SettingsController extends Controller
         //   - "teacher renames to look like the principal" (name)
         $rules = [
             'current_password' => 'nullable|string',
-            'new_password'     => ['nullable', 'string', Password::defaults()],
+            'new_password' => ['nullable', 'string', Password::defaults()],
         ];
         if ($me->isPrincipal()) {
-            $rules['name']  = 'required|string|max:255';
+            $rules['name'] = 'required|string|max:255';
             $rules['email'] = 'required|email|max:320|unique:users,email,'.$me->id.',id';
         }
         $data = $request->validate($rules);
@@ -66,7 +67,7 @@ class SettingsController extends Controller
                 // Changing the email invalidates any prior verification —
                 // the principal must re-prove the new address binds to a
                 // real phone before paid features unlock.
-                $patch['email']             = $newEmail;
+                $patch['email'] = $newEmail;
                 $patch['email_verified_at'] = null;
                 $patch['phone_verified_at'] = null;
             }
@@ -80,6 +81,7 @@ class SettingsController extends Controller
         }
 
         User::where('id', $me->id)->update($patch);
+
         return back()->with('toast', __('common.saved'));
     }
 
@@ -100,7 +102,7 @@ class SettingsController extends Controller
         // everywhere principals enter dates.
         [$ecY, $ecM, $ecD] = EthiopianDate::nowEc();
         $ecMonths = EthiopianDate::monthNames(app()->getLocale());
-        $ecYears  = range($ecY, $ecY + 2);
+        $ecYears = range($ecY, $ecY + 2);
 
         return view('settings.school', compact('holidays', 'ecY', 'ecM', 'ecD', 'ecMonths', 'ecYears'));
     }
@@ -109,10 +111,10 @@ class SettingsController extends Controller
     public function addHoliday(Request $request)
     {
         $data = $request->validate([
-            'ec_year'  => 'required|integer|min:1900|max:2100',
+            'ec_year' => 'required|integer|min:1900|max:2100',
             'ec_month' => 'required|integer|min:1|max:13',
-            'ec_day'   => 'required|integer|min:1|max:30',
-            'name'     => 'nullable|string|max:100',
+            'ec_day' => 'required|integer|min:1|max:30',
+            'name' => 'nullable|string|max:100',
         ]);
         $me = $request->attributes->get('me');
 
@@ -156,6 +158,7 @@ class SettingsController extends Controller
         Holiday::where('id', $holiday)
             ->where('school_id', $me->school_id)
             ->delete();
+
         return back()->with('toast', __('set.school.holidays.toast.removed'));
     }
 
@@ -166,8 +169,10 @@ class SettingsController extends Controller
         // canonical 0XXXXXXXXX pattern. Mirrors the signup flow exactly so
         // there's only one valid persisted shape across the schema.
         if ($raw = $request->input('phone')) {
-            $n = \App\Support\EthiopianPhone::normalize($raw);
-            if ($n) $request->merge(['phone' => $n]);
+            $n = EthiopianPhone::normalize($raw);
+            if ($n) {
+                $request->merge(['phone' => $n]);
+            }
         }
 
         // sms_sender is intentionally NOT in this list — schools can't set
@@ -175,9 +180,9 @@ class SettingsController extends Controller
         // and approved with the SMS provider first; only platform staff can
         // set the column once that approval is in hand.
         $data = $request->validate([
-            'name'           => 'required|string|max:255',
-            'phone'          => 'required|regex:/^0\d{9}$/',
-            'address'        => 'nullable|string|max:255',
+            'name' => 'required|string|max:255',
+            'phone' => 'required|regex:/^0\d{9}$/',
+            'address' => 'nullable|string|max:255',
             'saturday_class' => 'nullable|boolean',
         ]);
 
@@ -190,6 +195,7 @@ class SettingsController extends Controller
         unset($data['saturday_class']); // not a column
 
         School::where('id', $request->attributes->get('me')->school_id)->update($data);
+
         return back()->with('toast', __('common.saved'));
     }
 
@@ -202,7 +208,7 @@ class SettingsController extends Controller
         // already in use from existing classes — so the page shows reality
         // instead of an empty form. Saving then promotes it to a real config.
         $gradeLevels = $me->school->effectiveGradeLevels();
-        $sections    = $me->school->hasCustomSections() ? $me->school->effectiveSections() : [];
+        $sections = $me->school->hasCustomSections() ? $me->school->effectiveSections() : [];
 
         if (empty($gradeLevels) || empty($sections)) {
             $existing = SchoolClass::where('school_id', $me->school_id)->get(['name', 'grade_level']);
@@ -226,6 +232,7 @@ class SettingsController extends Controller
                         if (preg_match('/([A-Za-z])\s*$/u', trim((string) $c->name), $m)) {
                             return strtoupper($m[1]);
                         }
+
                         return null;
                     })
                     ->filter()
@@ -233,29 +240,33 @@ class SettingsController extends Controller
                     ->sort()
                     ->values()
                     ->all();
-                if (empty($sections)) $sections = ['A', 'B'];
+                if (empty($sections)) {
+                    $sections = ['A', 'B'];
+                }
             }
         }
 
         return view('settings.structure', [
-            'gradeLevels'       => $gradeLevels,
-            'sections'          => $sections,
-            'hasCustomGrades'   => $me->school->hasCustomGradeLevels(),
+            'gradeLevels' => $gradeLevels,
+            'sections' => $sections,
+            'hasCustomGrades' => $me->school->hasCustomGradeLevels(),
             'hasCustomSections' => $me->school->hasCustomSections(),
-            'classCount'        => SchoolClass::where('school_id', $me->school_id)->count(),
+            'classCount' => SchoolClass::where('school_id', $me->school_id)->count(),
         ]);
     }
 
     public function updateStructure(Request $request)
     {
         $me = $request->attributes->get('me');
-        if (! $me->isPrincipal()) abort(403);
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
 
         $data = $request->validate([
-            'grade_levels'   => 'nullable|array|max:20',
+            'grade_levels' => 'nullable|array|max:20',
             'grade_levels.*' => 'required|string|max:16',
-            'sections'       => 'nullable|array|max:20',
-            'sections.*'     => 'required|string|max:8',
+            'sections' => 'nullable|array|max:20',
+            'sections.*' => 'required|string|max:8',
         ]);
 
         $clean = function (array $list, callable $key) {
@@ -267,7 +278,7 @@ class SettingsController extends Controller
                 ->all();
         };
 
-        $grades   = $clean($data['grade_levels'] ?? [], fn ($g) => $g);
+        $grades = $clean($data['grade_levels'] ?? [], fn ($g) => $g);
         $sections = $clean($data['sections'] ?? [], fn ($s) => mb_strtoupper($s));
 
         // Sort grades naturally so "10" comes after "9", and sections alphabetically.
@@ -275,9 +286,10 @@ class SettingsController extends Controller
         sort($sections);
 
         School::where('id', $me->school_id)->update([
-            'grade_levels' => empty($grades)   ? null : $grades,
-            'sections'     => empty($sections) ? null : $sections,
+            'grade_levels' => empty($grades) ? null : $grades,
+            'sections' => empty($sections) ? null : $sections,
         ]);
+
         return back()->with('toast', __('common.saved'));
     }
 
@@ -306,20 +318,22 @@ class SettingsController extends Controller
         }
 
         return view('settings.subjects', [
-            'gradeLevels'     => $gradeLevels,
+            'gradeLevels' => $gradeLevels,
             'subjectsByGrade' => $subjectsByGrade,
-            'savedRaw'        => $saved,
+            'savedRaw' => $saved,
         ]);
     }
 
     public function updateSubjects(Request $request)
     {
         $me = $request->attributes->get('me');
-        if (! $me->isPrincipal()) abort(403);
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
 
         $data = $request->validate([
-            'subjects'     => 'required|array|min:1',
-            'subjects.*'   => 'required|array|min:1|max:30',
+            'subjects' => 'required|array|min:1',
+            'subjects.*' => 'required|array|min:1|max:30',
             'subjects.*.*' => 'required|string|min:1|max:60',
         ]);
 
@@ -344,6 +358,7 @@ class SettingsController extends Controller
         }
 
         School::where('id', $me->school_id)->update(['subjects' => $clean]);
+
         return back()->with('toast', __('common.saved'));
     }
 
@@ -363,36 +378,38 @@ class SettingsController extends Controller
         $classes->each(fn ($c) => $c->student_count = (int) ($counts[$c->id] ?? 0));
 
         return view('settings.classes', [
-            'classes'     => $classes,
+            'classes' => $classes,
             'gradeLevels' => $me->school->effectiveGradeLevels(),
-            'sections'    => $me->school->effectiveSections(),
-            'hasStructure'=> $me->school->hasCustomGradeLevels() && $me->school->hasCustomSections(),
+            'sections' => $me->school->effectiveSections(),
+            'hasStructure' => $me->school->hasCustomGradeLevels() && $me->school->hasCustomSections(),
         ]);
     }
 
     public function storeClass(Request $request)
     {
         $data = $request->validate([
-            'name'        => 'required|string|min:2|max:30',
+            'name' => 'required|string|min:2|max:30',
             'grade_level' => 'nullable|string|max:64',
         ]);
         SchoolClass::create([
-            'id'        => (string) Str::uuid(),
+            'id' => (string) Str::uuid(),
             'school_id' => $request->attributes->get('me')->school_id,
             ...$data,
         ]);
+
         return back()->with('toast', __('common.saved'));
     }
 
     public function updateClass(Request $request, string $class)
     {
         $data = $request->validate([
-            'name'        => 'required|string|min:2|max:30',
+            'name' => 'required|string|min:2|max:30',
             'grade_level' => 'nullable|string|max:64',
         ]);
         SchoolClass::where('id', $class)
             ->where('school_id', $request->attributes->get('me')->school_id)
             ->update($data);
+
         return back()->with('toast', __('common.saved'));
     }
 
@@ -405,6 +422,7 @@ class SettingsController extends Controller
             return back()->with('error', __('set.classes.hasStudents'));
         }
         $row->delete();
+
         return back()->with('toast', __('common.deleted'));
     }
 
@@ -418,18 +436,19 @@ class SettingsController extends Controller
             ->join('classes', 'classes.id', '=', 'teacher_classes.class_id')
             ->whereIn('teacher_classes.teacher_id', $teachers->pluck('id'))
             ->select('teacher_classes.teacher_id', 'teacher_classes.is_primary', 'teacher_classes.subjects',
-                     'classes.id as class_id', 'classes.name as class_name', 'classes.grade_level')
+                'classes.id as class_id', 'classes.name as class_name', 'classes.grade_level')
             ->get()->groupBy('teacher_id');
 
         $teachers->each(function ($t) use ($assignments) {
             $t->classes = $assignments->get($t->id, collect())->map(function ($a) {
                 $subj = is_string($a->subjects) ? json_decode($a->subjects, true) : $a->subjects;
+
                 return [
-                    'id'        => $a->class_id,
-                    'name'      => $a->class_name,
-                    'gradeLevel'=> $a->grade_level,
+                    'id' => $a->class_id,
+                    'name' => $a->class_name,
+                    'gradeLevel' => $a->grade_level,
                     'isPrimary' => (bool) $a->is_primary,
-                    'subjects'  => is_array($subj) ? array_values($subj) : [],
+                    'subjects' => is_array($subj) ? array_values($subj) : [],
                 ];
             })->values();
         });
@@ -456,14 +475,16 @@ class SettingsController extends Controller
     public function updateTeacherAssignments(Request $request, string $teacher)
     {
         $me = $request->attributes->get('me');
-        if (! $me->isPrincipal()) abort(403);
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
 
         $target = User::where('id', $teacher)->where('school_id', $me->school_id)->firstOrFail();
 
         $data = $request->validate([
             // Assignments[classId] = ['is_primary' => bool, 'subjects' => [array]]
-            'assignments'              => 'nullable|array',
-            'assignments.*.subjects'   => 'nullable|array',
+            'assignments' => 'nullable|array',
+            'assignments.*.subjects' => 'nullable|array',
             'assignments.*.subjects.*' => 'string|max:60',
             'assignments.*.is_primary' => 'nullable|boolean',
         ]);
@@ -491,7 +512,7 @@ class SettingsController extends Controller
                     ['teacher_id' => $target->id, 'class_id' => $classId],
                     [
                         'is_primary' => ! empty($row['is_primary']),
-                        'subjects'   => empty($subjects) ? null : json_encode($subjects),
+                        'subjects' => empty($subjects) ? null : json_encode($subjects),
                         'created_at' => now(),
                     ],
                 );
@@ -504,14 +525,14 @@ class SettingsController extends Controller
     public function inviteTeacher(Request $request)
     {
         $data = $request->validate([
-            'name'                       => 'required|string|min:2|max:255',
-            'email'                      => 'required|email|max:320',
-            'role'                       => 'nullable|in:teacher,principal',
+            'name' => 'required|string|min:2|max:255',
+            'email' => 'required|email|max:320',
+            'role' => 'nullable|in:teacher,principal',
             // New structured shape: assignments[classId][is_primary], assignments[classId][subjects][]
-            'assignments'                => 'nullable|array',
-            'assignments.*.is_primary'   => 'nullable|boolean',
-            'assignments.*.subjects'     => 'nullable|array',
-            'assignments.*.subjects.*'   => 'string|max:60',
+            'assignments' => 'nullable|array',
+            'assignments.*.is_primary' => 'nullable|boolean',
+            'assignments.*.subjects' => 'nullable|array',
+            'assignments.*.subjects.*' => 'string|max:60',
         ]);
         $me = $request->attributes->get('me');
 
@@ -535,25 +556,26 @@ class SettingsController extends Controller
                 ->unique(fn ($s) => mb_strtolower($s))
                 ->values()->all();
             $structured[] = [
-                'class_id'   => $classId,
-                'subjects'   => $subjects,
+                'class_id' => $classId,
+                'subjects' => $subjects,
                 'is_primary' => ! empty($row['is_primary']),
             ];
         }
 
         $token = Str::random(48);
         Invite::create([
-            'id'              => $token,
-            'school_id'       => $me->school_id,
-            'email'           => strtolower($data['email']),
-            'name'            => $data['name'],
-            'role'            => $data['role'] ?? 'teacher',
-            'invited_by'      => $me->id,
-            'expires_at'      => now()->addDays(14),
-            'assigned_classes'=> json_encode($structured),
+            'id' => $token,
+            'school_id' => $me->school_id,
+            'email' => strtolower($data['email']),
+            'name' => $data['name'],
+            'role' => $data['role'] ?? 'teacher',
+            'invited_by' => $me->id,
+            'expires_at' => now()->addDays(14),
+            'assigned_classes' => json_encode($structured),
         ]);
 
         $url = url('/join/'.$token);
+
         return back()
             ->with('toast', __('tch.inviteCreated'))
             ->with('inviteUrl', $url);
@@ -573,7 +595,9 @@ class SettingsController extends Controller
     public function revokeTeacher(Request $request, string $teacher)
     {
         $me = $request->attributes->get('me');
-        if (! $me->isPrincipal()) abort(403);
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
 
         $target = User::where('id', $teacher)
             ->where('school_id', $me->school_id)
@@ -608,7 +632,9 @@ class SettingsController extends Controller
     public function restoreTeacher(Request $request, string $teacher)
     {
         $me = $request->attributes->get('me');
-        if (! $me->isPrincipal()) abort(403);
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
 
         $target = User::where('id', $teacher)
             ->where('school_id', $me->school_id)
@@ -619,6 +645,7 @@ class SettingsController extends Controller
             'deactivated_at' => null,
             'deactivated_by' => null,
         ]);
+
         return back()->with('toast', __('tch.restore.done', ['name' => $target->name]));
     }
 
@@ -630,7 +657,9 @@ class SettingsController extends Controller
     public function updateTeacherRole(Request $request, string $teacher)
     {
         $me = $request->attributes->get('me');
-        if (! $me->isPrincipal()) abort(403);
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
 
         $data = $request->validate([
             'role' => 'required|in:teacher,principal',
@@ -655,13 +684,16 @@ class SettingsController extends Controller
         }
 
         User::where('id', $target->id)->update(['role' => $data['role']]);
+
         return back()->with('toast', __('tch.role.done', ['name' => $target->name]));
     }
 
     public function cancelInvite(Request $request, string $token)
     {
         $me = $request->attributes->get('me');
-        if (! $me->isPrincipal()) abort(403);
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
 
         // Scope to the school so a principal of school A can't revoke
         // school B's invite even if they guess the token. Soft-cancel via
@@ -680,6 +712,7 @@ class SettingsController extends Controller
             'cancelled_at' => now(),
             'cancelled_by' => $me->id,
         ]);
+
         return back()->with('toast', __('tch.invite.cancelled', ['name' => $invite->name]));
     }
 }

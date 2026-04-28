@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\BroadcastAnnouncementSms;
 use App\Models\Announcement;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
-use App\Jobs\BroadcastAnnouncementSms;
-use App\Services\SmsService;
+use App\Models\User;
 use App\Sms\Templates;
 use App\Support\EthiopianDate;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -48,6 +49,7 @@ class AnnouncementsController extends Controller
     {
         $me = $request->attributes->get('me');
         $draft = $this->loadOwnedDraft($announcement, $me);
+
         return $this->renderComposeForm($request, $draft);
     }
 
@@ -87,7 +89,7 @@ class AnnouncementsController extends Controller
         // Edit-mode initial values. When draft is null we pass nulls and
         // the Blade falls back to its existing defaults (today, 9:00 AM).
         $editingExtra = $draft ? session('ann.draft.'.$draft->id, []) : [];
-        $editingEc    = null;
+        $editingEc = null;
         if ($draft && ! empty($editingExtra['date'])) {
             try {
                 [$y, $m, $d] = explode('-', $editingExtra['date']);
@@ -99,16 +101,16 @@ class AnnouncementsController extends Controller
         }
 
         return view('announcements.create', [
-            'classes'                 => $classList,
-            'totalStudents'           => $totalStudents,
-            'canBroadcastSchoolWide'  => $isPrincipal,
-            'schoolName'              => $me->school->name,
-            'ecToday'                 => ['y' => $ecY, 'm' => $ecM, 'd' => $ecD],
-            'ecYears'                 => range($ecY, $ecY + 5),
-            'ecMonths'                => $ecMonths,
-            'editing'                 => $draft,
-            'editingExtra'            => $editingExtra,
-            'editingEc'               => $editingEc,
+            'classes' => $classList,
+            'totalStudents' => $totalStudents,
+            'canBroadcastSchoolWide' => $isPrincipal,
+            'schoolName' => $me->school->name,
+            'ecToday' => ['y' => $ecY, 'm' => $ecM, 'd' => $ecD],
+            'ecYears' => range($ecY, $ecY + 5),
+            'ecMonths' => $ecMonths,
+            'editing' => $draft,
+            'editingExtra' => $editingExtra,
+            'editingEc' => $editingEc,
         ]);
     }
 
@@ -138,12 +140,12 @@ class AnnouncementsController extends Controller
         }
 
         $data = $request->validate([
-            'type'     => 'required|in:event,holiday,exam,general',
-            'title'    => 'required|string|min:3|max:255',
-            'body'     => 'required|string|min:5|max:500',
+            'type' => 'required|in:event,holiday,exam,general',
+            'title' => 'required|string|min:3|max:255',
+            'body' => 'required|string|min:5|max:500',
             'class_id' => 'nullable|string',
-            'date'     => 'required_if:type,event,exam,holiday|nullable|date_format:Y-m-d',
-            'time'     => 'required_if:type,event|nullable|date_format:H:i',
+            'date' => 'required_if:type,event,exam,holiday|nullable|date_format:Y-m-d',
+            'time' => 'required_if:type,event|nullable|date_format:H:i',
         ]);
 
         $me = $request->attributes->get('me');
@@ -152,7 +154,9 @@ class AnnouncementsController extends Controller
         if (! empty($data['class_id'])) {
             $classOk = SchoolClass::where('id', $data['class_id'])
                 ->where('school_id', $me->school_id)->exists();
-            if (! $classOk) abort(403);
+            if (! $classOk) {
+                abort(403);
+            }
         }
         if (! $isPrincipal) {
             if (empty($data['class_id'])) {
@@ -162,18 +166,20 @@ class AnnouncementsController extends Controller
                 ->where('classes.id', $data['class_id'])
                 ->wherePivot('is_primary', true)
                 ->exists();
-            if (! $isPrimaryHere) abort(403);
+            if (! $isPrimaryHere) {
+                abort(403);
+            }
         }
 
         $id = (string) Str::uuid();
         Announcement::create([
-            'id'         => $id,
-            'school_id'  => $me->school_id,
-            'class_id'   => $data['class_id'] ?? null,
-            'title'      => $data['title'],
-            'body'       => $data['body'],
-            'type'       => $data['type'],
-            'status'     => 'draft',
+            'id' => $id,
+            'school_id' => $me->school_id,
+            'class_id' => $data['class_id'] ?? null,
+            'title' => $data['title'],
+            'body' => $data['body'],
+            'type' => $data['type'],
+            'status' => 'draft',
             'sent_count' => 0,
             'created_by' => $me->id,
         ]);
@@ -216,18 +222,20 @@ class AnnouncementsController extends Controller
         }
 
         $data = $request->validate([
-            'type'     => 'required|in:event,holiday,exam,general',
-            'title'    => 'required|string|min:3|max:255',
-            'body'     => 'required|string|min:5|max:500',
+            'type' => 'required|in:event,holiday,exam,general',
+            'title' => 'required|string|min:3|max:255',
+            'body' => 'required|string|min:5|max:500',
             'class_id' => 'nullable|string',
-            'date'     => 'required_if:type,event,exam,holiday|nullable|date_format:Y-m-d',
-            'time'     => 'required_if:type,event|nullable|date_format:H:i',
+            'date' => 'required_if:type,event,exam,holiday|nullable|date_format:Y-m-d',
+            'time' => 'required_if:type,event|nullable|date_format:H:i',
         ]);
 
         if (! empty($data['class_id'])) {
             $classOk = SchoolClass::where('id', $data['class_id'])
                 ->where('school_id', $me->school_id)->exists();
-            if (! $classOk) abort(403);
+            if (! $classOk) {
+                abort(403);
+            }
         }
         if (! $me->isPrincipal()) {
             if (empty($data['class_id'])) {
@@ -237,14 +245,16 @@ class AnnouncementsController extends Controller
                 ->where('classes.id', $data['class_id'])
                 ->wherePivot('is_primary', true)
                 ->exists();
-            if (! $isPrimaryHere) abort(403);
+            if (! $isPrimaryHere) {
+                abort(403);
+            }
         }
 
         $draft->update([
             'class_id' => $data['class_id'] ?? null,
-            'title'    => $data['title'],
-            'body'     => $data['body'],
-            'type'     => $data['type'],
+            'title' => $data['title'],
+            'body' => $data['body'],
+            'type' => $data['type'],
         ]);
 
         session(['ann.draft.'.$draft->id => [
@@ -293,12 +303,12 @@ class AnnouncementsController extends Controller
         }
 
         return view('announcements.confirm', [
-            'draft'         => $draft,
-            'previews'      => $previews,
-            'recipientCount'=> $recipients->count(),
-            'byLang'        => $byLang,
-            'className'     => $className,
-            'extra'         => $extra,
+            'draft' => $draft,
+            'previews' => $previews,
+            'recipientCount' => $recipients->count(),
+            'byLang' => $byLang,
+            'className' => $className,
+            'extra' => $extra,
         ]);
     }
 
@@ -329,11 +339,11 @@ class AnnouncementsController extends Controller
                 : $q->whereNull('class_id'))
             ->where('sent_at', '>=', now()->subMinutes(15))
             ->get(['id', 'title', 'body', 'sent_at'])
-            ->first(fn ($a) =>
-                self::dedupeHash($me->school_id, $draft->class_id, $draft->type, $a->title, $a->body) === $hash
+            ->first(fn ($a) => self::dedupeHash($me->school_id, $draft->class_id, $draft->type, $a->title, $a->body) === $hash
             );
         if ($dupe) {
             $mins = max(1, (int) round(now()->diffInSeconds($dupe->sent_at, true) / 60));
+
             return back()->with('error', __('ann.compose.duplicate', ['minutes' => $mins]));
         }
 
@@ -343,16 +353,16 @@ class AnnouncementsController extends Controller
         // any retry of the job sees a 'sent' announcement (idempotency
         // hint), and only then dispatch.
         $draft->update([
-            'status'     => 'sent',
+            'status' => 'sent',
             'sent_count' => $recipients->count(),
-            'sent_at'    => now(),
+            'sent_at' => now(),
         ]);
 
         BroadcastAnnouncementSms::dispatch(
             $me->school_id,
             $recipients->map(fn ($s) => [
-                'name'     => $s->parent_name,
-                'phone'    => $s->parent_phone,
+                'name' => $s->parent_name,
+                'phone' => $s->parent_phone,
                 'language' => $s->parent_language,
             ])->all(),
             $templateId,
@@ -378,6 +388,7 @@ class AnnouncementsController extends Controller
         $draft = $this->loadOwnedDraft($announcement, $me);
         $draft->delete();
         session()->forget('ann.draft.'.$draft->id);
+
         return redirect()->route('announcements.create')
             ->with('toast', __('ann.compose.draftDiscarded'));
     }
@@ -386,14 +397,17 @@ class AnnouncementsController extends Controller
      * Load a draft, verifying the actor can act on it.
      * Allowed: the creator, or any principal of the same school.
      */
-    private function loadOwnedDraft(string $id, \App\Models\User $me): Announcement
+    private function loadOwnedDraft(string $id, User $me): Announcement
     {
         $draft = Announcement::where('id', $id)
             ->where('school_id', $me->school_id)
             ->where('status', 'draft')
             ->firstOrFail();
 
-        if ($draft->created_by !== $me->id && ! $me->isPrincipal()) abort(403);
+        if ($draft->created_by !== $me->id && ! $me->isPrincipal()) {
+            abort(403);
+        }
+
         return $draft;
     }
 
@@ -401,10 +415,13 @@ class AnnouncementsController extends Controller
      * Recipient resolver — same query for confirm() preview and send()
      * dispatch so what you see is what gets messaged.
      */
-    private function buildRecipients(Announcement $a, string $schoolId): \Illuminate\Database\Eloquent\Collection
+    private function buildRecipients(Announcement $a, string $schoolId): Collection
     {
         $q = Student::where('school_id', $schoolId)->where('is_active', true);
-        if ($a->class_id) $q->where('class_id', $a->class_id);
+        if ($a->class_id) {
+            $q->where('class_id', $a->class_id);
+        }
+
         return $q->get();
     }
 
@@ -420,17 +437,18 @@ class AnnouncementsController extends Controller
     {
         $templateId = match ($a->type) {
             'holiday' => 'announce_holiday',
-            'exam'    => 'announce_exam',
-            'event'   => 'announce_event',
-            default   => 'announce_general',
+            'exam' => 'announce_exam',
+            'event' => 'announce_event',
+            default => 'announce_general',
         };
 
         $vars = match ($templateId) {
             'announce_general' => ['title' => $a->title, 'body' => $a->body, 'schoolName' => $school->name],
             'announce_holiday' => ['reason' => $a->title, 'date' => $extra['date'] ?? null, 'schoolName' => $school->name],
-            'announce_exam'    => ['subject' => $a->title, 'date' => $extra['date'] ?? null, 'schoolName' => $school->name],
-            default            => ['title' => $a->title, 'date' => $extra['date'] ?? null, 'time' => $extra['time'] ?? null, 'schoolName' => $school->name],
+            'announce_exam' => ['subject' => $a->title, 'date' => $extra['date'] ?? null, 'schoolName' => $school->name],
+            default => ['title' => $a->title, 'date' => $extra['date'] ?? null, 'time' => $extra['time'] ?? null, 'schoolName' => $school->name],
         };
+
         return [$templateId, $vars];
     }
 
@@ -442,6 +460,7 @@ class AnnouncementsController extends Controller
     private static function dedupeHash(string $schoolId, ?string $classId, string $type, string $title, string $body): string
     {
         $norm = fn (string $s) => mb_strtolower(trim(preg_replace('/\s+/u', ' ', $s) ?? ''));
+
         return md5(implode('|', [$schoolId, $classId ?? '', $type, $norm($title), $norm($body)]));
     }
 }

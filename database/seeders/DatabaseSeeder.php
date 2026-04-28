@@ -28,6 +28,7 @@ class DatabaseSeeder extends Seeder
         // analytics dashboards muddied). Skip.
         if (app()->environment('production')) {
             $this->command?->info('Production environment — skipping demo seed.');
+
             return;
         }
 

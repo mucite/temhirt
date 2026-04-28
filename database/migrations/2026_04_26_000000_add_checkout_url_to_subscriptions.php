@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\Schema;
  * Chapa session if it's still within Chapa's link window (~1h), and a
  * scheduled job cancels any pending rows past that window.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('subscriptions', function (Blueprint $t) {

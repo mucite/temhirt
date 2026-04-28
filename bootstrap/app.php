@@ -3,6 +3,8 @@
 use App\Http\Middleware\AuthSchool;
 use App\Http\Middleware\GuestUiLang;
 use App\Http\Middleware\Principal;
+use App\Http\Middleware\RedirectIfAuthSchool;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SuperAdmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -11,9 +13,9 @@ use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        web:      __DIR__.'/../routes/web.php',
+        web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
-        health:   '/up',
+        health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
 
@@ -22,10 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // facade, so its built-in `guest` would never redirect logged-in users.
         $middleware->alias([
             'auth.school' => AuthSchool::class,
-            'principal'   => Principal::class,
+            'principal' => Principal::class,
             'super.admin' => SuperAdmin::class,
-            'guest.lang'  => GuestUiLang::class,
-            'guest'       => \App\Http\Middleware\RedirectIfAuthSchool::class,
+            'guest.lang' => GuestUiLang::class,
+            'guest' => RedirectIfAuthSchool::class,
         ]);
 
         // Run guest-language middleware on every web request so locale
@@ -34,7 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // SAMEORIGIN + strict-origin referrer).
         $middleware->web(append: [
             GuestUiLang::class,
-            \App\Http\Middleware\SecurityHeaders::class,
+            SecurityHeaders::class,
         ]);
 
         // ── CSRF exclusions ──────────────────────────────────────
@@ -47,8 +49,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // ── Trusted proxies (cPanel + Engintron, Cloudflare, Vercel) ──
         // Trust X-Forwarded-* headers so URLs render https:// in prod
         // and `secure` cookies actually get set behind a TLS terminator.
-        $middleware->trustProxies(at: '*', headers:
-              Request::HEADER_X_FORWARDED_FOR
+        $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_FOR
             | Request::HEADER_X_FORWARDED_HOST
             | Request::HEADER_X_FORWARDED_PORT
             | Request::HEADER_X_FORWARDED_PROTO

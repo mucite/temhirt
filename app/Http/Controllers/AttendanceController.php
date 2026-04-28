@@ -8,6 +8,7 @@ use App\Models\Attendance;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,11 +19,11 @@ class AttendanceController extends Controller
     {
         $me = $request->attributes->get('me');
         $available = $request->attributes->get('availableClasses');
-        $active    = $request->attributes->get('activeClass');
+        $active = $request->attributes->get('activeClass');
 
         if ($available->isEmpty()) {
             return view('attendance', [
-                'students'    => collect(),
+                'students' => collect(),
                 'activeClass' => null,
             ]);
         }
@@ -33,16 +34,18 @@ class AttendanceController extends Controller
         }
 
         $todayDate = now()->toDateString();
-        $date      = $request->query('date', $todayDate);
+        $date = $request->query('date', $todayDate);
 
         // Future dates aren't meaningful for attendance — clamp to today.
-        if ($date > $todayDate) $date = $todayDate;
+        if ($date > $todayDate) {
+            $date = $todayDate;
+        }
 
         // Class-day gate: if today (or the chosen date) isn't on this
         // school's school-week, we don't pretend everyone is absent.
         // The view shows a "no class today" banner instead, the form is
         // hidden, and absent SMS won't fire on save.
-        $isClassDay = $me->school->isClassDay(\Carbon\CarbonImmutable::parse($date));
+        $isClassDay = $me->school->isClassDay(CarbonImmutable::parse($date));
 
         // Noon cutoff for *today*. Attendance has to be marked in the
         // morning so a parent's "is my kid in class?" question gets a
@@ -50,8 +53,8 @@ class AttendanceController extends Controller
         // didn't show that morning is just guilt-tripping the family
         // about something they could have addressed hours earlier.
         // Past dates are read-only via $isPast; this only locks today.
-        $todayLocal       = \Carbon\CarbonImmutable::now('Africa/Addis_Ababa');
-        $isToday          = $date === $todayDate;
+        $todayLocal = CarbonImmutable::now('Africa/Addis_Ababa');
+        $isToday = $date === $todayDate;
         $isAfterNoonToday = $isToday && $todayLocal->hour >= 12;
 
         // Pull existing rows for that day, then build the records map. On
@@ -62,7 +65,7 @@ class AttendanceController extends Controller
             ->where('date', $date)
             ->whereIn('student_id', function ($q) use ($active) {
                 $q->select('id')->from('students')
-                  ->where('class_id', $active->id)->where('is_active', true);
+                    ->where('class_id', $active->id)->where('is_active', true);
             })
             ->pluck('status', 'student_id');
 
@@ -73,6 +76,7 @@ class AttendanceController extends Controller
             ->map(function ($s) use ($existing, $isClassDay) {
                 $s->attendance_status = $existing[$s->id]
                     ?? ($isClassDay ? 'absent' : 'present');
+
                 return $s;
             });
 
@@ -89,15 +93,15 @@ class AttendanceController extends Controller
 
         return view('attendance', [
             'activeClass' => $active,
-            'classes'     => $available,
-            'date'        => $date,
-            'isToday'     => $isToday,
-            'isPast'      => $date < $todayDate,
-            'isClassDay'  => $isClassDay,
+            'classes' => $available,
+            'date' => $date,
+            'isToday' => $isToday,
+            'isPast' => $date < $todayDate,
+            'isClassDay' => $isClassDay,
             'isAfterNoonToday' => $isAfterNoonToday,
             'isPrimaryTeacher' => $isPrimaryTeacher,
-            'students'    => $students,
-            'school'      => $me->school,
+            'students' => $students,
+            'school' => $me->school,
         ]);
     }
 
@@ -107,22 +111,24 @@ class AttendanceController extends Controller
         // cutoff are all handled in AttendanceSaveRequest. What remains
         // here is tenant-scoped authorization and the actual write.
         $data = $request->validated();
-        $me   = $request->attributes->get('me');
+        $me = $request->attributes->get('me');
 
         // Class-day gate: refuse to save (and absent-SMS-blast) on a day
         // the school doesn't run. The UI hides the form, this is the
         // server backstop. Saturday/Sunday by default; configurable per
         // school in Settings → School.
-        if (! $me->school->isClassDay(\Carbon\CarbonImmutable::parse($data['date']))) {
+        if (! $me->school->isClassDay(CarbonImmutable::parse($data['date']))) {
             return back()->with('error', __('att.error.notClassDay'));
         }
 
         // ── Tenant isolation ────────────────────────────────────────
         // 1. Class must belong to this school.
-        $classRow = \App\Models\SchoolClass::where('id', $data['class_id'])
+        $classRow = SchoolClass::where('id', $data['class_id'])
             ->where('school_id', $me->school_id)
             ->first();
-        if (! $classRow) abort(403);
+        if (! $classRow) {
+            abort(403);
+        }
 
         // 2. Only the PRIMARY (homeroom) teacher of the class — or a
         // principal — can mark attendance. Subject teachers see the same
@@ -134,7 +140,9 @@ class AttendanceController extends Controller
                 ->where('classes.id', $data['class_id'])
                 ->wherePivot('is_primary', true)
                 ->first();
-            if (! $assignment) abort(403);
+            if (! $assignment) {
+                abort(403);
+            }
         }
 
         // 3. Every student id in the form must belong to this class + school.
@@ -162,12 +170,12 @@ class AttendanceController extends Controller
                 ->delete();
 
             $rows = collect($data['records'])->map(fn ($r) => [
-                'id'         => (string) Str::uuid(),
+                'id' => (string) Str::uuid(),
                 'student_id' => $r['id'],
-                'class_id'   => $data['class_id'],
-                'date'       => $data['date'],
-                'status'     => $r['status'],
-                'marked_by'  => $me->id,
+                'class_id' => $data['class_id'],
+                'date' => $data['date'],
+                'status' => $r['status'],
+                'marked_by' => $me->id,
                 'created_at' => now(),
             ])->all();
 
@@ -190,10 +198,10 @@ class AttendanceController extends Controller
             $school = School::find($me->school_id);
 
             $recipients = $absentStudents->map(fn ($s) => [
-                'name'      => $s->parent_name,
-                'phone'     => $s->parent_phone,
-                'language'  => $s->parent_language ?? 'am',
-                'vars'      => ['childName' => $s->name],
+                'name' => $s->parent_name,
+                'phone' => $s->parent_phone,
+                'language' => $s->parent_language ?? 'am',
+                'vars' => ['childName' => $s->name],
                 'relatedId' => $s->id,
             ])->all();
 
@@ -202,7 +210,7 @@ class AttendanceController extends Controller
                 $recipients,
                 'absent_alert',
                 [
-                    'schoolName'  => $school->name,
+                    'schoolName' => $school->name,
                     'schoolPhone' => $school->phone,
                 ],
                 $me->id,

@@ -26,6 +26,7 @@ class ClassScopeController extends Controller
             httpOnly: true,
             sameSite: 'lax',
         );
+
         return back()->withCookie($cookie);
     }
 }

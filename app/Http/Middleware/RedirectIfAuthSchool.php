@@ -24,6 +24,7 @@ class RedirectIfAuthSchool
                 return redirect('/dashboard');
             }
         }
+
         return $next($request);
     }
 }

@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Schema;
  * Nothing else touches it — it expires naturally and falls back to the
  * normal idle window.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('sessions', function (Blueprint $t) {

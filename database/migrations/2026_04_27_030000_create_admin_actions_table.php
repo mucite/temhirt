@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Schema;
  *   - lets the school detail page render a "what did I do to this school"
  *     timeline without parsing free text
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('admin_actions', function (Blueprint $t) {
@@ -44,7 +45,7 @@ return new class extends Migration {
             $t->foreign('admin_id')->references('id')->on('users')->nullOnDelete();
             $t->foreign('school_id')->references('id')->on('schools')->cascadeOnDelete();
             $t->index(['school_id', 'created_at'], 'admin_actions_school_recent_idx');
-            $t->index(['action', 'created_at'],    'admin_actions_action_recent_idx');
+            $t->index(['action', 'created_at'], 'admin_actions_action_recent_idx');
         });
     }
 

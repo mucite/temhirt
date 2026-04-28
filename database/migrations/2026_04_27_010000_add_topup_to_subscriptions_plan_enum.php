@@ -13,9 +13,13 @@ use Illuminate\Support\Facades\DB;
  * (which Laravel's Blueprint::change() needs) doesn't support enum
  * round-tripping reliably, so we do raw SQL on both up and down.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            return;
+        }
         DB::statement(
             "ALTER TABLE subscriptions MODIFY COLUMN plan
              ENUM('school', 'starter', 'standard', 'pro', 'basic', 'topup_1k') NOT NULL"
@@ -28,6 +32,9 @@ return new class extends Migration {
         // MySQL truncates them to ''. Wipe top-up rows first so the down()
         // path is clean if a developer ever rolls back during dev.
         DB::table('subscriptions')->where('plan', 'topup_1k')->delete();
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            return;
+        }
         DB::statement(
             "ALTER TABLE subscriptions MODIFY COLUMN plan
              ENUM('school', 'starter', 'standard', 'pro', 'basic') NOT NULL"

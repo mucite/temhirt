@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Services\ChapaService;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class WebhookController extends Controller
 {
@@ -17,7 +17,7 @@ class WebhookController extends Controller
             return response()->json(['error' => 'Invalid signature'], 401);
         }
 
-        $body  = json_decode($raw, true) ?? [];
+        $body = json_decode($raw, true) ?? [];
         $txRef = $body['tx_ref'] ?? $body['trx_ref'] ?? null;
         if (! $txRef) {
             return response()->json(['error' => 'Missing tx_ref'], 400);
@@ -26,6 +26,7 @@ class WebhookController extends Controller
         $verify = $chapa->verifyTransaction($txRef);
         if (! $verify['ok'] || $verify['status'] !== 'success') {
             $chapa->fail($txRef, $verify['error'] ?? "status={$verify['status']}");
+
             return response()->json(['ok' => false, 'status' => $verify['status']]);
         }
 
@@ -33,6 +34,7 @@ class WebhookController extends Controller
         if (! $r['ok']) {
             return response()->json(['error' => $r['error'] ?? 'Not found'], 404);
         }
+
         return response()->json(['ok' => true, 'alreadyApplied' => $r['alreadyApplied']]);
     }
 }

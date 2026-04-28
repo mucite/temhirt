@@ -8,15 +8,16 @@ use App\Models\PasswordResetToken;
 use App\Models\School;
 use App\Models\Session as SessionRow;
 use App\Models\User;
-use App\Models\SchoolClass;
 use App\Services\SmsService;
+use App\Support\EthiopianPhone;
+use App\Support\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
-use Symfony\Component\HttpFoundation\Cookie;
 
 class AuthController extends Controller
 {
@@ -24,7 +25,7 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $data = $request->validate([
-            'email'    => 'required|email',
+            'email' => 'required|email',
             'password' => 'required|string',
         ]);
 
@@ -43,7 +44,8 @@ class AuthController extends Controller
         // the pending state for 5 minutes (long enough to fish out the
         // phone, short enough that an interrupted login expires safely).
         if ($user->hasTotpEnabled()) {
-            \App\Http\Controllers\TwoFactorController::startPending($request, $user, $next);
+            TwoFactorController::startPending($request, $user, $next);
+
             return redirect()->route('two-factor.challenge');
         }
 
@@ -67,21 +69,23 @@ class AuthController extends Controller
         // reasonable Ethiopian shape (0911..., 911..., +251 911...).
         foreach (['school_phone', 'principal_phone'] as $field) {
             if ($raw = $request->input($field)) {
-                $n = \App\Support\EthiopianPhone::normalize($raw);
-                if ($n) $request->merge([$field => $n]);
+                $n = EthiopianPhone::normalize($raw);
+                if ($n) {
+                    $request->merge([$field => $n]);
+                }
             }
         }
 
         $data = $request->validate([
-            'school_name'     => 'required|string|max:255',
-            'school_phone'    => 'required|regex:/^0\d{9}$/',
-            'license_number'  => 'required|string|max:64',
-            'region'          => 'required|in:'.implode(',', self::REGIONS),
-            'city'            => 'required|string|max:64',
-            'principal_name'  => 'required|string|max:255',
+            'school_name' => 'required|string|max:255',
+            'school_phone' => 'required|regex:/^0\d{9}$/',
+            'license_number' => 'required|string|max:64',
+            'region' => 'required|in:'.implode(',', self::REGIONS),
+            'city' => 'required|string|max:64',
+            'principal_name' => 'required|string|max:255',
             'principal_phone' => 'required|regex:/^0\d{9}$/',
-            'email'           => 'required|email|max:320',
-            'password'        => ['required', 'string', Password::defaults()],
+            'email' => 'required|email|max:320',
+            'password' => ['required', 'string', Password::defaults()],
         ]);
 
         if (User::where('email', strtolower($data['email']))->exists()) {
@@ -90,30 +94,30 @@ class AuthController extends Controller
 
         $user = DB::transaction(function () use ($data) {
             $school = School::create([
-                'id'             => (string) Str::uuid(),
-                'name'           => $data['school_name'],
-                'phone'          => $data['school_phone'],
+                'id' => (string) Str::uuid(),
+                'name' => $data['school_name'],
+                'phone' => $data['school_phone'],
                 'license_number' => $data['license_number'],
-                'region'         => $data['region'],
-                'city'           => $data['city'],
+                'region' => $data['region'],
+                'city' => $data['city'],
                 // school_type intentionally omitted at signup — adds form
                 // friction without driving onboarding decisions. Captured
                 // post-hoc by platform admin during KYC review if needed.
-                'kyc_status'     => 'pending',
+                'kyc_status' => 'pending',
                 // sms_sender intentionally omitted — new schools use the
                 // platform sender until/unless they register their own.
-                'plan'           => 'trial',
-                'trial_ends_at'  => now()->addDays(14),
+                'plan' => 'trial',
+                'trial_ends_at' => now()->addDays(14),
             ]);
 
             return User::create([
-                'id'            => (string) Str::uuid(),
-                'school_id'     => $school->id,
-                'name'          => $data['principal_name'],
-                'email'         => strtolower($data['email']),
-                'phone'         => $data['principal_phone'],
+                'id' => (string) Str::uuid(),
+                'school_id' => $school->id,
+                'name' => $data['principal_name'],
+                'email' => strtolower($data['email']),
+                'phone' => $data['principal_phone'],
                 'password_hash' => Hash::make($data['password']),
-                'role'          => 'principal',
+                'role' => 'principal',
             ]);
         });
 
@@ -138,19 +142,21 @@ class AuthController extends Controller
     private function notifyAdminOfSignup(User $newPrincipal): void
     {
         $adminPhone = (string) config('services.support.phone', '');
-        if ($adminPhone === '') return;
+        if ($adminPhone === '') {
+            return;
+        }
 
         try {
-            \App\Support\TenantContext::runWithout(function () use ($adminPhone, $newPrincipal) {
-                app(\App\Services\SmsService::class)->send(
+            TenantContext::runWithout(function () use ($adminPhone, $newPrincipal) {
+                app(SmsService::class)->send(
                     'platform-admin',
                     'Platform Admin',
                     $adminPhone,
                     'admin_new_signup',
                     [
-                        'schoolName'    => $newPrincipal->school?->name ?? 'New school',
+                        'schoolName' => $newPrincipal->school?->name ?? 'New school',
                         'principalName' => $newPrincipal->name,
-                        'phone'         => $newPrincipal->phone,
+                        'phone' => $newPrincipal->phone,
                     ],
                     'en',
                     $newPrincipal->school_id,
@@ -158,7 +164,7 @@ class AuthController extends Controller
                 );
             });
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('[ADMIN ALERT] failed', ['err' => $e->getMessage()]);
+            Log::warning('[ADMIN ALERT] failed', ['err' => $e->getMessage()]);
         }
     }
 
@@ -195,12 +201,16 @@ class AuthController extends Controller
         if ($sessionId) {
             SessionRow::where('id', $sessionId)->delete();
         }
+
         return redirect()->route('login')
             ->withCookie(cookie()->forget(AuthSchool::SESSION_COOKIE));
     }
 
     /** ── Forgot password ───────────────────────────────── */
-    public function showForgot()        { return view('auth.forgot-password'); }
+    public function showForgot()
+    {
+        return view('auth.forgot-password');
+    }
 
     public function sendReset(Request $request, SmsService $sms)
     {
@@ -213,8 +223,8 @@ class AuthController extends Controller
             if ($phone) {
                 $token = Str::random(48);
                 PasswordResetToken::create([
-                    'id'         => $token,
-                    'user_id'    => $user->id,
+                    'id' => $token,
+                    'user_id' => $user->id,
                     'expires_at' => now()->addMinutes(30),
                 ]);
 
@@ -224,8 +234,8 @@ class AuthController extends Controller
                     $phone,
                     'password_reset',
                     [
-                        'name'       => explode(' ', $user->name)[0] ?? $user->name,
-                        'code'       => strtoupper(substr($token, 0, 8)),
+                        'name' => explode(' ', $user->name)[0] ?? $user->name,
+                        'code' => strtoupper(substr($token, 0, 8)),
                         'schoolName' => $user->school->name,
                     ],
                     'am',
@@ -250,19 +260,22 @@ class AuthController extends Controller
         if (! $row) {
             return view('auth.reset-password', ['result' => null, 'token' => $token]);
         }
-        if ($row->used_at)            $invalid = 'used';
-        elseif ($row->expires_at->isPast()) $invalid = 'expired';
+        if ($row->used_at) {
+            $invalid = 'used';
+        } elseif ($row->expires_at->isPast()) {
+            $invalid = 'expired';
+        }
 
         return view('auth.reset-password', [
-            'result'  => $invalid ? ['invalid' => $invalid] : ['name' => $row->user->name, 'email' => $row->user->email],
-            'token'   => $token,
+            'result' => $invalid ? ['invalid' => $invalid] : ['name' => $row->user->name, 'email' => $row->user->email],
+            'token' => $token,
         ]);
     }
 
     public function resetPassword(Request $request)
     {
         $data = $request->validate([
-            'token'        => 'required|string',
+            'token' => 'required|string',
             'new_password' => ['required', 'string', Password::defaults()],
         ]);
 
@@ -279,6 +292,7 @@ class AuthController extends Controller
         });
 
         $user = User::find($row->user_id);
+
         return $this->beginSession($user, '/dashboard');
     }
 
@@ -299,9 +313,9 @@ class AuthController extends Controller
         }
 
         return view('auth.join', [
-            'token'      => $token,
-            'name'       => $row->name,
-            'email'      => $row->email,
+            'token' => $token,
+            'name' => $row->name,
+            'email' => $row->email,
             'schoolName' => $row->school->name,
         ]);
     }
@@ -323,12 +337,12 @@ class AuthController extends Controller
         $user = DB::transaction(function () use ($invite, $data) {
             $userId = (string) Str::uuid();
             User::create([
-                'id'            => $userId,
-                'school_id'     => $invite->school_id,
-                'name'          => $invite->name,
-                'email'         => strtolower($invite->email),
+                'id' => $userId,
+                'school_id' => $invite->school_id,
+                'name' => $invite->name,
+                'email' => strtolower($invite->email),
                 'password_hash' => Hash::make($data['password']),
-                'role'          => $invite->role,
+                'role' => $invite->role,
             ]);
 
             // `assigned_classes` may carry two shapes — the new structured
@@ -340,14 +354,14 @@ class AuthController extends Controller
             foreach ((array) $raw as $i => $entry) {
                 if (is_array($entry) && isset($entry['class_id'])) {
                     $rows[] = [
-                        'class_id'   => $entry['class_id'],
-                        'subjects'   => empty($entry['subjects']) ? null : json_encode($entry['subjects']),
+                        'class_id' => $entry['class_id'],
+                        'subjects' => empty($entry['subjects']) ? null : json_encode($entry['subjects']),
                         'is_primary' => ! empty($entry['is_primary']),
                     ];
                 } elseif (is_string($entry)) {
                     $rows[] = [
-                        'class_id'   => $entry,
-                        'subjects'   => null,
+                        'class_id' => $entry,
+                        'subjects' => null,
                         'is_primary' => $i === 0,
                     ];
                 }
@@ -356,14 +370,15 @@ class AuthController extends Controller
             foreach ($rows as $r) {
                 DB::table('teacher_classes')->insert([
                     'teacher_id' => $userId,
-                    'class_id'   => $r['class_id'],
+                    'class_id' => $r['class_id'],
                     'is_primary' => $r['is_primary'] ? 1 : 0,
-                    'subjects'   => $r['subjects'],
+                    'subjects' => $r['subjects'],
                     'created_at' => now(),
                 ]);
             }
 
             $invite->update(['accepted_at' => now()]);
+
             return User::find($userId);
         });
 
@@ -387,7 +402,7 @@ class AuthController extends Controller
             if ($phone) {
                 $code = (string) random_int(100000, 999999);
                 Cache::put(self::otpCacheKey($me->id), [
-                    'code'     => $code,
+                    'code' => $code,
                     'attempts' => 0,
                 ], now()->addMinutes(10));
                 $sms->send(
@@ -416,7 +431,9 @@ class AuthController extends Controller
     public function sendVerifyPhone(Request $request, SmsService $sms)
     {
         $me = $request->attributes->get('me');
-        if ($me->isPhoneVerified()) return redirect()->route('dashboard');
+        if ($me->isPhoneVerified()) {
+            return redirect()->route('dashboard');
+        }
 
         $phone = $me->phone ?? $me->school->phone;
         if (! $phone) {
@@ -425,7 +442,7 @@ class AuthController extends Controller
 
         $code = (string) random_int(100000, 999999);
         Cache::put(self::otpCacheKey($me->id), [
-            'code'     => $code,
+            'code' => $code,
             'attempts' => 0,
         ], now()->addMinutes(10));
 
@@ -449,24 +466,28 @@ class AuthController extends Controller
     public function submitVerifyPhone(Request $request)
     {
         $me = $request->attributes->get('me');
-        if ($me->isPhoneVerified()) return redirect()->route('dashboard');
+        if ($me->isPhoneVerified()) {
+            return redirect()->route('dashboard');
+        }
 
         $data = $request->validate([
             'code' => 'required|string|size:6',
         ]);
 
-        $key   = self::otpCacheKey($me->id);
+        $key = self::otpCacheKey($me->id);
         $entry = Cache::get($key);
         if (! $entry) {
             return back()->with('error', __('auth.verify.expired'));
         }
         if (($entry['attempts'] ?? 0) >= 5) {
             Cache::forget($key);
+
             return back()->with('error', __('auth.verify.tooManyAttempts'));
         }
         if (! hash_equals((string) $entry['code'], (string) $data['code'])) {
             Cache::put($key, ['code' => $entry['code'], 'attempts' => ($entry['attempts'] ?? 0) + 1],
                 now()->addMinutes(10));
+
             return back()->with('error', __('auth.verify.wrongCode'));
         }
 
@@ -478,6 +499,7 @@ class AuthController extends Controller
             // to sign up. Stamp both so the unverified banner clears.
             'email_verified_at' => now(),
         ]);
+
         return redirect()->route('dashboard')->with('toast', __('auth.verify.done'));
     }
 
@@ -499,9 +521,9 @@ class AuthController extends Controller
         $days = (int) config('auth.session_days', 30);
         $sessionId = Str::random(64);
         SessionRow::create([
-            'id'               => $sessionId,
-            'user_id'          => $user->id,
-            'expires_at'       => now()->addDays($days),
+            'id' => $sessionId,
+            'user_id' => $user->id,
+            'expires_at' => now()->addDays($days),
             'last_activity_at' => now(),
         ]);
 

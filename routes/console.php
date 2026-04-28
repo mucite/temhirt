@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\LandingController;
 use App\Models\Announcement;
 use App\Models\Invite;
 use App\Models\PasswordResetToken;
@@ -7,10 +8,15 @@ use App\Models\School;
 use App\Models\Session as SessionRow;
 use App\Models\SmsMessage;
 use App\Models\User;
+use App\Services\ChapaService;
 use App\Services\SmsService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -37,13 +43,13 @@ Schedule::call(function () {
     $idle = (int) config('auth.idle_minutes', 30);
     SessionRow::where(function ($q) use ($idle) {
         $q->where('expires_at', '<', now())
-          ->orWhere(function ($q2) use ($idle) {
-              $q2->where('last_activity_at', '<', now()->subMinutes($idle))
-                 ->where(function ($q3) {
-                     $q3->whereNull('chapa_checkout_until')
-                        ->orWhere('chapa_checkout_until', '<=', now());
-                 });
-          });
+            ->orWhere(function ($q2) use ($idle) {
+                $q2->where('last_activity_at', '<', now()->subMinutes($idle))
+                    ->where(function ($q3) {
+                        $q3->whereNull('chapa_checkout_until')
+                            ->orWhere('chapa_checkout_until', '<=', now());
+                    });
+            });
     })->delete();
 })->daily()->name('prune-expired-sessions')->onOneServer();
 
@@ -67,7 +73,7 @@ Schedule::call(function () {
 // was abandoned. Pruning keeps the table clean so the index/dedupe
 // queries don't drag a year of orphans.
 Schedule::call(function () {
-    \App\Support\TenantContext::runWithout(function () {
+    TenantContext::runWithout(function () {
         Announcement::where('status', 'draft')
             ->where('created_at', '<', now()->subDay())
             ->delete();
@@ -84,7 +90,7 @@ Schedule::call(function () {
 // SMS_RETENTION_DAYS in .env (default 365) for schools that need a
 // shorter window.
 Schedule::call(function () {
-    \App\Support\TenantContext::runWithout(function () {
+    TenantContext::runWithout(function () {
         $days = (int) env('SMS_RETENTION_DAYS', 365);
         $cutoff = now()->subDays($days);
         // Chunk-delete so a long-running first-run on a year of data
@@ -95,7 +101,7 @@ Schedule::call(function () {
         } while ($deleted >= 5000);
     });
 })->dailyAt('03:00')->timezone('Africa/Addis_Ababa')
-  ->name('prune-old-sms')->onOneServer();
+    ->name('prune-old-sms')->onOneServer();
 
 /*
 |--------------------------------------------------------------------------
@@ -110,12 +116,12 @@ Schedule::call(function () {
 */
 Schedule::call(function () {
     TenantContext::runWithout(function () {
-        \Illuminate\Support\Facades\Log::info('[BILLING REMINDERS] start');
+        Log::info('[BILLING REMINDERS] start');
 
         // 1) Paid plans expiring in ~24-36h → "ends tomorrow" SMS.
         // The window is 24h wide so a daily run picks up each plan once.
         $expSoonStart = now()->addHours(12);
-        $expSoonEnd   = now()->addHours(36);
+        $expSoonEnd = now()->addHours(36);
         $paidEnding = School::where('plan', '!=', 'trial')
             ->whereBetween('current_period_end', [$expSoonStart, $expSoonEnd])
             ->get(['id', 'name']);
@@ -127,7 +133,7 @@ Schedule::call(function () {
         // in grace today, ping the principal: "pay today or service pauses
         // tomorrow." Look for current_period_end in [now-24h, now].
         $graceStart = now()->subHours(24);
-        $graceEnd   = now();
+        $graceEnd = now();
         $inGrace = School::where('plan', '!=', 'trial')
             ->whereBetween('current_period_end', [$graceStart, $graceEnd])
             ->get(['id', 'name']);
@@ -144,7 +150,7 @@ Schedule::call(function () {
         }
     });
 })->dailyAt('08:00')->timezone('Africa/Addis_Ababa')
-  ->name('billing-reminders')->onOneServer();
+    ->name('billing-reminders')->onOneServer();
 
 // Helper used by the reminder cron above. Idempotent within a 23h window:
 // if the same school+template combo has been sent in the last day, skip.
@@ -156,7 +162,9 @@ if (! function_exists('sendBillingReminder')) {
             ->whereNull('deactivated_at')
             ->orderBy('created_at')
             ->first();
-        if (! $principal || (! $principal->phone && ! $school->phone)) return;
+        if (! $principal || (! $principal->phone && ! $school->phone)) {
+            return;
+        }
 
         // Idempotency: don't double-send if today's run hit a school that
         // yesterday's run already covered (window edges overlap). The
@@ -165,13 +173,15 @@ if (! function_exists('sendBillingReminder')) {
         // table grows into millions of rows. A cache key per
         // (school, template) is O(1) and never degrades.
         $cacheKey = "billing-reminder:{$template}:{$school->id}";
-        if (\Illuminate\Support\Facades\Cache::has($cacheKey)) return;
+        if (Cache::has($cacheKey)) {
+            return;
+        }
 
         // Mark sent BEFORE the gateway call so a transient SMS-provider
         // failure can't trigger a duplicate on the next cron tick — the
         // attempt is recorded regardless. The 23-hour TTL guarantees the
         // next day's run can fire if the calendar has actually advanced.
-        \Illuminate\Support\Facades\Cache::put($cacheKey, true, now()->addHours(23));
+        Cache::put($cacheKey, true, now()->addHours(23));
 
         $sms = app(SmsService::class);
         $sms->send(
@@ -180,7 +190,7 @@ if (! function_exists('sendBillingReminder')) {
             $principal->phone ?? $school->phone,
             $template,
             [
-                'name'       => explode(' ', $principal->name)[0] ?? $principal->name,
+                'name' => explode(' ', $principal->name)[0] ?? $principal->name,
                 'schoolName' => $school->name,
             ],
             'am',
@@ -197,9 +207,9 @@ if (! function_exists('sendBillingReminder')) {
 // teacher a dead URL on resume. Runs hourly to match the TTL.
 Schedule::call(function () {
     TenantContext::runWithout(function () {
-        $n = app(\App\Services\ChapaService::class)->cancelStalePendings();
+        $n = app(ChapaService::class)->cancelStalePendings();
         if ($n > 0) {
-            \Illuminate\Support\Facades\Log::info('[CHAPA] cancelled stale pendings', ['count' => $n]);
+            Log::info('[CHAPA] cancelled stale pendings', ['count' => $n]);
         }
     });
 })->hourly()->name('cancel-stale-checkouts')->onOneServer();
@@ -214,18 +224,18 @@ Schedule::call(function () {
 // /internal/cron-tick route, so --max-time stays comfortably under
 // PHP-FPM's default 30s execution cap with headroom.
 Schedule::call(function () {
-    \Illuminate\Support\Facades\Artisan::call('queue:work', [
+    Artisan::call('queue:work', [
         '--stop-when-empty' => true,
-        '--max-time'        => 20,
-        '--tries'           => 3,
-        '--backoff'         => 10,
+        '--max-time' => 20,
+        '--tries' => 3,
+        '--backoff' => 10,
     ]);
 })->everyMinute()->name('drain-queue')->withoutOverlapping(60)->onOneServer();
 
 // Failed jobs older than 30 days. Same in-process pattern — calling
 // Schedule::command here would also try to fork and fail on this host.
 Schedule::call(function () {
-    \Illuminate\Support\Facades\Artisan::call('queue:prune-failed', [
+    Artisan::call('queue:prune-failed', [
         '--hours' => 720,
     ]);
 })->daily()->name('prune-failed-jobs')->onOneServer();
@@ -240,9 +250,9 @@ Schedule::call(function () {
 // Daily delete of expired rows keeps the table at active-key size
 // regardless of school count.
 Schedule::call(function () {
-    \Illuminate\Support\Facades\DB::table('cache')
+    DB::table('cache')
         ->where('expiration', '<', time())->delete();
-    \Illuminate\Support\Facades\DB::table('cache_locks')
+    DB::table('cache_locks')
         ->where('expiration', '<', time())->delete();
 })->daily()->name('prune-expired-cache')->onOneServer();
 
@@ -253,10 +263,14 @@ Schedule::call(function () {
 // at session.lifetime + 1 day to be safe against clock skew.
 Schedule::call(function () {
     $dir = storage_path('framework/sessions');
-    if (! is_dir($dir)) return;
+    if (! is_dir($dir)) {
+        return;
+    }
     $cutoff = now()->subMinutes((int) config('session.lifetime') + 1440)->timestamp;
     foreach (glob($dir.'/*') as $f) {
-        if (is_file($f) && @filemtime($f) < $cutoff) @unlink($f);
+        if (is_file($f) && @filemtime($f) < $cutoff) {
+            @unlink($f);
+        }
     }
 })->daily()->name('prune-file-sessions')->onOneServer();
 
@@ -275,7 +289,11 @@ Schedule::call(function () {
 
 Artisan::command('school:list-pending', function () {
     $rows = School::where('kyc_status', 'pending')->orderBy('created_at')->get();
-    if ($rows->isEmpty()) { $this->info('No pending schools.'); return; }
+    if ($rows->isEmpty()) {
+        $this->info('No pending schools.');
+
+        return;
+    }
     $this->table(
         ['ID', 'Name', 'Region · City', 'License', 'Phone', 'Type', 'Created'],
         $rows->map(fn ($s) => [
@@ -292,11 +310,15 @@ Artisan::command('school:list-pending', function () {
 
 Artisan::command('school:verify {id} {--note=}', function (string $id) {
     $s = School::find($id);
-    if (! $s) { $this->error("No school with id={$id}"); return 1; }
+    if (! $s) {
+        $this->error("No school with id={$id}");
+
+        return 1;
+    }
     $s->update([
-        'kyc_status'      => 'verified',
+        'kyc_status' => 'verified',
         'kyc_verified_at' => now(),
-        'kyc_notes'       => $this->option('note'),
+        'kyc_notes' => $this->option('note'),
     ]);
     $this->info("Verified: {$s->name}");
 })->purpose('Mark a school as KYC-verified — unlocks Chapa checkout');
@@ -309,9 +331,9 @@ Artisan::command('school:verify {id} {--note=}', function (string $id) {
  * Reads MySQL's information_schema; works on MySQL 8 + MariaDB 10.6+.
  */
 Artisan::command('db:size', function () {
-    $db = \Illuminate\Support\Facades\DB::connection()->getDatabaseName();
+    $db = DB::connection()->getDatabaseName();
     // `rows` is a reserved word in MySQL 8 — alias as `row_count` instead.
-    $rows = \Illuminate\Support\Facades\DB::select("
+    $rows = DB::select('
         SELECT table_name AS name,
                table_rows AS row_count,
                (data_length + index_length) AS bytes,
@@ -319,15 +341,20 @@ Artisan::command('db:size', function () {
           FROM information_schema.tables
          WHERE table_schema = ?
          ORDER BY bytes DESC
-    ", [$db]);
+    ', [$db]);
 
-    if (empty($rows)) { $this->info('No tables.'); return; }
+    if (empty($rows)) {
+        $this->info('No tables.');
+
+        return;
+    }
 
     $total = 0;
     $this->table(
         ['Table', 'Rows', 'Size (MB)'],
         collect($rows)->map(function ($r) use (&$total) {
             $total += (int) $r->bytes;
+
             return [
                 $r->name,
                 number_format((int) $r->row_count),
@@ -344,13 +371,21 @@ Artisan::command('db:size', function () {
 
 Artisan::command('school:reject {id} {--note=}', function (string $id) {
     $s = School::find($id);
-    if (! $s) { $this->error("No school with id={$id}"); return 1; }
+    if (! $s) {
+        $this->error("No school with id={$id}");
+
+        return 1;
+    }
     $note = $this->option('note');
-    if (! $note) { $this->error('--note is required so we record why.'); return 1; }
+    if (! $note) {
+        $this->error('--note is required so we record why.');
+
+        return 1;
+    }
     $s->update([
-        'kyc_status'      => 'rejected',
+        'kyc_status' => 'rejected',
         'kyc_verified_at' => null,
-        'kyc_notes'       => $note,
+        'kyc_notes' => $note,
     ]);
     $this->warn("Rejected: {$s->name} — {$note}");
 })->purpose('Mark a school as KYC-rejected (do not allow paid checkout)');
@@ -375,6 +410,7 @@ Artisan::command('seo:indexnow {urls?*} {--dry}', function () {
     $key = config('services.seo.indexnow_key');
     if (! $key) {
         $this->error('INDEXNOW_KEY is not set in .env — see .env.example.');
+
         return 1;
     }
 
@@ -382,6 +418,7 @@ Artisan::command('seo:indexnow {urls?*} {--dry}', function () {
     $host = parse_url($base, PHP_URL_HOST);
     if (! $host) {
         $this->error("Couldn't derive host from APP_URL ({$base}).");
+
         return 1;
     }
 
@@ -390,24 +427,25 @@ Artisan::command('seo:indexnow {urls?*} {--dry}', function () {
     if (empty($urls)) {
         $urls = array_map(
             fn ($row) => $row[0],
-            \App\Http\Controllers\LandingController::publicUrls(),
+            LandingController::publicUrls(),
         );
     }
 
     $payload = [
-        'host'        => $host,
-        'key'         => $key,
+        'host' => $host,
+        'key' => $key,
         'keyLocation' => rtrim($base, '/')."/{$key}.txt",
-        'urlList'     => array_values($urls),
+        'urlList' => array_values($urls),
     ];
 
     if ($this->option('dry')) {
-        $this->line(json_encode($payload, JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));
+        $this->line(json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
         $this->info('Dry run — nothing posted.');
+
         return 0;
     }
 
-    $resp = \Illuminate\Support\Facades\Http::timeout(10)
+    $resp = Http::timeout(10)
         ->withHeaders(['Content-Type' => 'application/json; charset=utf-8'])
         ->post('https://api.indexnow.org/indexnow', $payload);
 
@@ -415,9 +453,11 @@ Artisan::command('seo:indexnow {urls?*} {--dry}', function () {
     // Anything else is a problem worth surfacing.
     if (in_array($resp->status(), [200, 202], true)) {
         $this->info("IndexNow {$resp->status()} — submitted ".count($urls)." URL(s) to {$host}.");
+
         return 0;
     }
 
     $this->error("IndexNow {$resp->status()}: ".$resp->body());
+
     return 1;
 })->purpose('Ping IndexNow (Bing/Yandex/etc.) with the public URL list');

@@ -21,10 +21,10 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $now          = now();
+        $now = now();
         $startOfMonth = $now->copy()->startOfMonth();
         $startOfQuarter = $now->copy()->subDays(90);
-        $graceCutoff  = $now->copy()->subDays(BillingGate::GRACE_DAYS);
+        $graceCutoff = $now->copy()->subDays(BillingGate::GRACE_DAYS);
 
         // ── Schools breakdown ──────────────────────────────
         // We deliberately exclude the platform-admin school from counts.
@@ -64,15 +64,15 @@ class DashboardController extends Controller
             ->where('plan', 'like', 'topup%')
             ->where('paid_at', '>=', $startOfMonth)->sum('amount');
 
-        $revenueQuarterNet      = round($revenueQuarterGross / $vat, 2);
-        $revenueMonthNet        = round($revenueMonthGross / $vat, 2);
-        $subRevenueMonthNet     = round($subRevenueMonthGross / $vat, 2);
-        $topupRevenueMonthNet   = round($topupRevenueMonthGross / $vat, 2);
+        $revenueQuarterNet = round($revenueQuarterGross / $vat, 2);
+        $revenueMonthNet = round($revenueMonthGross / $vat, 2);
+        $subRevenueMonthNet = round($subRevenueMonthGross / $vat, 2);
+        $topupRevenueMonthNet = round($topupRevenueMonthGross / $vat, 2);
 
         // MRR = active paid subs × monthly price. Plan price is stored as
         // a quarterly fee — divide by cadence months.
         $plan = ChapaService::PLANS['school'];
-        $mrr  = $paidActive * ($plan['price'] / max(1, $plan['cadenceMonths']));
+        $mrr = $paidActive * ($plan['price'] / max(1, $plan['cadenceMonths']));
 
         // ── SMS economics ──────────────────────────────────
         // `count(sent + delivered)` is what AfroMessage actually bills us
@@ -91,14 +91,14 @@ class DashboardController extends Controller
             ->count();
         $smsThisMonthPaid = $smsThisMonthAll - $smsThisMonthTrial;
 
-        $afroSpendMonth   = round($smsThisMonthAll * $smsUnit * $vat, 2);
-        $trialBurnMonth   = round($smsThisMonthTrial * $smsUnit * $vat, 2);
-        $paidCogsMonth    = round($smsThisMonthPaid * $smsUnit * $vat, 2);
+        $afroSpendMonth = round($smsThisMonthAll * $smsUnit * $vat, 2);
+        $trialBurnMonth = round($smsThisMonthTrial * $smsUnit * $vat, 2);
+        $paidCogsMonth = round($smsThisMonthPaid * $smsUnit * $vat, 2);
 
         // Net margin (rough) for the month: revenue − AfroMessage SMS −
         // AfroMessage plan fee − hosting. Excludes Chapa fees and your time.
         $planFeeWithVat = round((float) config('services.sms.plan_fee_etb', 1999) * $vat, 2);
-        $hostingFee     = round((float) config('services.platform.hosting_fee_etb', 1500), 2);
+        $hostingFee = round((float) config('services.platform.hosting_fee_etb', 1500), 2);
         $netMarginMonth = round($revenueMonthNet - $afroSpendMonth - $planFeeWithVat - $hostingFee, 2);
 
         // ── Profitability curve: last 6 months ─────────────
@@ -108,7 +108,7 @@ class DashboardController extends Controller
         $curve = [];
         for ($i = 5; $i >= 0; $i--) {
             $monthStart = $now->copy()->subMonths($i)->startOfMonth();
-            $monthEnd   = $monthStart->copy()->endOfMonth();
+            $monthEnd = $monthStart->copy()->endOfMonth();
 
             $revGross = (float) Subscription::where('status', 'paid')
                 ->whereBetween('paid_at', [$monthStart, $monthEnd])
@@ -118,19 +118,19 @@ class DashboardController extends Controller
             $smsCount = (int) SmsMessage::whereBetween('created_at', [$monthStart, $monthEnd])
                 ->whereIn('status', ['sent', 'delivered'])
                 ->count();
-            $smsCost  = round($smsCount * $smsUnit * $vat, 2);
+            $smsCost = round($smsCount * $smsUnit * $vat, 2);
 
             $fixed = $planFeeWithVat + $hostingFee;
-            $net   = round($rev - $smsCost - $fixed, 2);
+            $net = round($rev - $smsCost - $fixed, 2);
 
             $curve[] = [
-                'label'     => $monthStart->format('M'),
-                'date'      => $monthStart->format('Y-m'),
-                'revenue'   => $rev,
-                'smsCost'   => $smsCost,
-                'fixed'     => $fixed,
+                'label' => $monthStart->format('M'),
+                'date' => $monthStart->format('Y-m'),
+                'revenue' => $rev,
+                'smsCost' => $smsCost,
+                'fixed' => $fixed,
                 'totalCost' => round($smsCost + $fixed, 2),
-                'net'       => $net,
+                'net' => $net,
             ];
         }
 
@@ -138,11 +138,11 @@ class DashboardController extends Controller
         // costs (AfroMessage plan + hosting) plus their own variable SMS
         // cost. ~2K SMS/school/month is the volume estimate from the
         // retention comment in routes/console.php.
-        $perSchoolMrr          = $plan['price'] / max(1, $plan['cadenceMonths']);
-        $perSchoolSmsCost      = 2000 * $smsUnit * $vat;
+        $perSchoolMrr = $plan['price'] / max(1, $plan['cadenceMonths']);
+        $perSchoolSmsCost = 2000 * $smsUnit * $vat;
         $contributionPerSchool = max(1, $perSchoolMrr - $perSchoolSmsCost);
-        $fixedTotal            = $planFeeWithVat + $hostingFee;
-        $breakEvenSchools      = (int) ceil($fixedTotal / $contributionPerSchool);
+        $fixedTotal = $planFeeWithVat + $hostingFee;
+        $breakEvenSchools = (int) ceil($fixedTotal / $contributionPerSchool);
 
         // ── Cap pressure ───────────────────────────────────
         // Per-school usage against the daily/monthly caps for paid schools
@@ -152,7 +152,7 @@ class DashboardController extends Controller
         // schools), so the round-trip cost is negligible vs a SQL CASE-WHEN.
         $localNow = $now->copy()->setTimezone('Africa/Addis_Ababa');
         $localMonthStart = $localNow->copy()->startOfMonth();
-        $localDayStart   = $localNow->copy()->startOfDay();
+        $localDayStart = $localNow->copy()->startOfDay();
 
         $paidSchoolIds = School::where('id', '!=', 'platform-admin')
             ->where('plan', '!=', 'trial')
@@ -177,20 +177,21 @@ class DashboardController extends Controller
             ->map(function ($s) use ($usageRows) {
                 $r = $usageRows[$s->id] ?? null;
                 $monthlyUsed = (int) ($r->monthly_used ?? 0);
-                $dailyUsed   = (int) ($r->daily_used   ?? 0);
+                $dailyUsed = (int) ($r->daily_used ?? 0);
+
                 return [
-                    'id'              => $s->id,
-                    'name'            => $s->name,
-                    'monthlyUsed'     => $monthlyUsed,
-                    'monthlyCap'      => BillingGate::MONTHLY_SMS_CAP,
-                    'monthlyPct'      => (int) round(($monthlyUsed / BillingGate::MONTHLY_SMS_CAP) * 100),
-                    'dailyUsed'       => $dailyUsed,
-                    'dailyCap'        => BillingGate::DAILY_SMS_CAP,
-                    'dailyPct'        => (int) round(($dailyUsed / BillingGate::DAILY_SMS_CAP) * 100),
-                    'topupBalance'    => (int) ($s->sms_topup_balance ?? 0),
-                    'topupAt'         => $s->topup_purchased_at,
-                    'dailyExhausted'  => $dailyUsed   >= BillingGate::DAILY_SMS_CAP,
-                    'monthlyExhausted'=> $monthlyUsed >= BillingGate::MONTHLY_SMS_CAP,
+                    'id' => $s->id,
+                    'name' => $s->name,
+                    'monthlyUsed' => $monthlyUsed,
+                    'monthlyCap' => BillingGate::MONTHLY_SMS_CAP,
+                    'monthlyPct' => (int) round(($monthlyUsed / BillingGate::MONTHLY_SMS_CAP) * 100),
+                    'dailyUsed' => $dailyUsed,
+                    'dailyCap' => BillingGate::DAILY_SMS_CAP,
+                    'dailyPct' => (int) round(($dailyUsed / BillingGate::DAILY_SMS_CAP) * 100),
+                    'topupBalance' => (int) ($s->sms_topup_balance ?? 0),
+                    'topupAt' => $s->topup_purchased_at,
+                    'dailyExhausted' => $dailyUsed >= BillingGate::DAILY_SMS_CAP,
+                    'monthlyExhausted' => $monthlyUsed >= BillingGate::MONTHLY_SMS_CAP,
                 ];
             })
             ->sortByDesc('monthlyPct')   // worst first — that's what needs eyes
@@ -200,12 +201,12 @@ class DashboardController extends Controller
         // Revenue is computed in the Sales block above (subRevenue +
         // topupRevenue split) — referencing those here keeps one source
         // of truth so the cap section and the sales tile can't drift.
-        $topupCountMonth   = Subscription::where('status', 'paid')
+        $topupCountMonth = Subscription::where('status', 'paid')
             ->where('plan', 'like', 'topup%')
             ->where('paid_at', '>=', $startOfMonth)
             ->count();
         $topupRevenueMonth = $topupRevenueMonthGross;     // alias for the view
-        $topupRevenueNet   = $topupRevenueMonthNet;       // alias for the view
+        $topupRevenueNet = $topupRevenueMonthNet;       // alias for the view
 
         // SMS credits *sold* via top-ups this month — pulls smsCredits
         // out of ChapaService::PLANS by plan code so the math stays
@@ -228,10 +229,10 @@ class DashboardController extends Controller
         // — no joins. Numbers turn red on the view when they cross
         // attention thresholds.
         $health = [
-            'failedJobs'        => (int) DB::table('failed_jobs')->count(),
-            'queueDepth'        => (int) DB::table('jobs')->count(),
-            'pendingSubs'       => (int) Subscription::where('status', 'pending')->count(),
-            'suspendedSchools'  => (int) School::where('id', '!=', 'platform-admin')
+            'failedJobs' => (int) DB::table('failed_jobs')->count(),
+            'queueDepth' => (int) DB::table('jobs')->count(),
+            'pendingSubs' => (int) Subscription::where('status', 'pending')->count(),
+            'suspendedSchools' => (int) School::where('id', '!=', 'platform-admin')
                 ->whereNotNull('suspended_at')->count(),
         ];
 

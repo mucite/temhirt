@@ -47,7 +47,9 @@ class GradesController extends Controller
         if (! $me->isPrincipal()) {
             foreach ($me->classes as $c) {
                 $assigned = $c->pivot->subjects;
-                if (is_string($assigned)) $assigned = json_decode($assigned, true);
+                if (is_string($assigned)) {
+                    $assigned = json_decode($assigned, true);
+                }
                 if (is_array($assigned) && count($assigned)) {
                     $teacherSubjectsByClass[$c->id] = array_values(array_filter(array_map('trim', $assigned)));
                 }
@@ -75,10 +77,10 @@ class GradesController extends Controller
         }
 
         return view('grades', [
-            'students'    => $students,
-            'recentGrades'=> $recent,
+            'students' => $students,
+            'recentGrades' => $recent,
             'activeClass' => $active,
-            'subjectsByClass'   => $subjectsByClass,
+            'subjectsByClass' => $subjectsByClass,
             'hasCustomSubjects' => $me->school->hasCustomSubjects(),
         ]);
     }
@@ -93,12 +95,12 @@ class GradesController extends Controller
         }
 
         $data = $request->validate([
-            'student_id'   => 'required|string',
-            'class_id'     => 'required|string',
-            'term'         => 'nullable|string|max:64',
-            'grades'       => 'required|array|min:1|max:15',
-            'grades.*.subject'   => 'required|string|max:100',
-            'grades.*.score'     => 'required|numeric|min:0|max:1000',
+            'student_id' => 'required|string',
+            'class_id' => 'required|string',
+            'term' => 'nullable|string|max:64',
+            'grades' => 'required|array|min:1|max:15',
+            'grades.*.subject' => 'required|string|max:100',
+            'grades.*.score' => 'required|numeric|min:0|max:1000',
             'grades.*.max_score' => 'required|numeric|min:1|max:1000',
         ]);
 
@@ -109,7 +111,9 @@ class GradesController extends Controller
         $classRow = SchoolClass::where('id', $data['class_id'])
             ->where('school_id', $me->school_id)
             ->first();
-        if (! $classRow) abort(403);
+        if (! $classRow) {
+            abort(403);
+        }
 
         // 2. Student must belong to this school AND to that class — no
         // cross-class mixups (a student from 4A graded under 4B's class avg
@@ -118,7 +122,9 @@ class GradesController extends Controller
             ->where('school_id', $me->school_id)
             ->where('class_id', $data['class_id'])
             ->first();
-        if (! $student) abort(404);
+        if (! $student) {
+            abort(404);
+        }
 
         // 3. Teacher access + per-subject scope.
         if (! $me->isPrincipal()) {
@@ -131,7 +137,9 @@ class GradesController extends Controller
             // every grade row must be in that list. Empty/null means the
             // teacher can grade any subject in that class.
             $assigned = $teacherClass->pivot->subjects;
-            if (is_string($assigned)) $assigned = json_decode($assigned, true);
+            if (is_string($assigned)) {
+                $assigned = json_decode($assigned, true);
+            }
             if (is_array($assigned) && count($assigned)) {
                 $allowed = array_map('mb_strtolower', array_filter(array_map('trim', $assigned)));
                 foreach ($data['grades'] as $g) {
@@ -161,13 +169,13 @@ class GradesController extends Controller
                 $id = (string) Str::uuid();
                 $rowIds[] = $id;
                 Grade::create([
-                    'id'          => $id,
-                    'student_id'  => $data['student_id'],
-                    'class_id'    => $data['class_id'],
-                    'subject'     => $g['subject'],
-                    'score'       => $g['score'],
-                    'max_score'   => $g['max_score'],
-                    'term'        => $data['term'] ?? null,
+                    'id' => $id,
+                    'student_id' => $data['student_id'],
+                    'class_id' => $data['class_id'],
+                    'subject' => $g['subject'],
+                    'score' => $g['score'],
+                    'max_score' => $g['max_score'],
+                    'term' => $data['term'] ?? null,
                     'recorded_by' => $me->id,
                 ]);
             }
@@ -186,7 +194,7 @@ class GradesController extends Controller
                 ->where('subject', $g['subject'])
                 ->selectRaw('count(*) as cnt, avg(score * 100.0 / max_score) as a')
                 ->first();
-            $count   = (int) ($row->cnt ?? 0);
+            $count = (int) ($row->cnt ?? 0);
             $classAvg = (int) round((float) ($row->a ?? 0));
             $classAvgSuffix = $count >= 3
                 ? ($student->parent_language === 'am'
@@ -200,18 +208,19 @@ class GradesController extends Controller
                 $student->parent_phone,
                 $template,
                 [
-                    'childName'      => $student->name,
-                    'score'          => $g['score'],
-                    'maxScore'       => $g['max_score'],
-                    'subject'        => Subjects::localize($g['subject'], $student->parent_language),
+                    'childName' => $student->name,
+                    'score' => $g['score'],
+                    'maxScore' => $g['max_score'],
+                    'subject' => Subjects::localize($g['subject'], $student->parent_language),
                     'classAvgSuffix' => $classAvgSuffix,
-                    'termSuffix'     => $termSuffix,
-                    'schoolName'     => $school->name,
+                    'termSuffix' => $termSuffix,
+                    'schoolName' => $school->name,
                 ],
                 $student->parent_language,
                 $rowIds[0],
                 $me->id,
             );
+
             return back()->with('toast', __('grades.toast.singleSaved', [
                 'name' => $student->name,
                 'score' => $g['score'],
@@ -220,8 +229,7 @@ class GradesController extends Controller
         }
 
         // Bundled summary
-        $entries = collect($data['grades'])->map(fn ($g) =>
-            Subjects::localize($g['subject'], $student->parent_language).
+        $entries = collect($data['grades'])->map(fn ($g) => Subjects::localize($g['subject'], $student->parent_language).
             " {$g['score']}/{$g['max_score']}"
         )->implode(', ');
 
@@ -234,8 +242,8 @@ class GradesController extends Controller
             $student->parent_phone,
             'grade_summary',
             [
-                'childName'  => $student->name,
-                'entries'    => $entries,
+                'childName' => $student->name,
+                'entries' => $entries,
                 'averagePct' => $avgPct,
                 'termSuffix' => $termSuffix,
                 'schoolName' => $school->name,
@@ -246,7 +254,7 @@ class GradesController extends Controller
         );
 
         return back()->with('toast', __('grades.toast.bundledSaved', [
-            'name'  => $student->name,
+            'name' => $student->name,
             'count' => count($data['grades']),
         ]));
     }

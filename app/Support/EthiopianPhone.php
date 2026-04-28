@@ -15,9 +15,16 @@ final class EthiopianPhone
     public static function normalize(string $phone): ?string
     {
         $digits = preg_replace('/\D/', '', $phone) ?? '';
-        if (str_starts_with($digits, '251') && strlen($digits) === 12) return '0'.substr($digits, 3);
-        if (str_starts_with($digits, '0')   && strlen($digits) === 10) return $digits;
-        if (strlen($digits) === 9 && str_starts_with($digits, '9'))    return '0'.$digits;
+        if (str_starts_with($digits, '251') && strlen($digits) === 12) {
+            return '0'.substr($digits, 3);
+        }
+        if (str_starts_with($digits, '0') && strlen($digits) === 10) {
+            return $digits;
+        }
+        if (strlen($digits) === 9 && str_starts_with($digits, '9')) {
+            return '0'.$digits;
+        }
+
         return null;
     }
 
@@ -28,6 +35,7 @@ final class EthiopianPhone
     public static function toE164(string $phone): ?string
     {
         $local = self::normalize($phone);
+
         return $local ? '+251'.substr($local, 1) : null;
     }
 }

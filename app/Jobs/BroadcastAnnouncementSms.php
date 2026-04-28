@@ -26,15 +26,16 @@ class BroadcastAnnouncementSms implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
+
     /** @var array<int,int> backoff in seconds between retries */
     public array $backoff = [10, 60, 300];
 
     public function __construct(
         public string $schoolId,
         /** @var array<int,array{name:string, phone:string, language?:string}> */
-        public array  $recipients,
+        public array $recipients,
         public string $templateId,
-        public array  $variables,
+        public array $variables,
         public ?string $relatedId = null,
         public ?string $sentBy = null,
     ) {}

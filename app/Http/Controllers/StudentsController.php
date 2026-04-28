@@ -4,13 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StudentStoreRequest;
 use App\Http\Requests\StudentUpdateRequest;
-use App\Models\SchoolClass;
-use App\Models\Student;
+use App\Jobs\SendPerRecipientSms;
 use App\Models\Attendance;
 use App\Models\Grade;
+use App\Models\School;
+use App\Models\SchoolClass;
 use App\Models\SmsMessage;
-use App\Support\EthiopianPhone;
+use App\Models\Student;
 use App\Services\SmsService;
+use App\Support\EthiopianPhone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -19,7 +21,7 @@ class StudentsController extends Controller
 {
     public function index(Request $request)
     {
-        $me     = $request->attributes->get('me');
+        $me = $request->attributes->get('me');
         $active = $request->attributes->get('activeClass');
 
         $rosterQ = Student::with('class_')
@@ -34,13 +36,13 @@ class StudentsController extends Controller
         }
 
         $students = $rosterQ->orderBy('name')->get();
-        $classes  = $request->attributes->get('availableClasses');
+        $classes = $request->attributes->get('availableClasses');
 
         return view('students.index', [
-            'students'     => $students,
-            'classes'      => $classes,
-            'isPrincipal'  => $me->isPrincipal(),
-            'initialFilter'=> $request->query('filter'),
+            'students' => $students,
+            'classes' => $classes,
+            'isPrincipal' => $me->isPrincipal(),
+            'initialFilter' => $request->query('filter'),
             'initialClass' => $request->query('class', $active?->id),
         ]);
     }
@@ -56,7 +58,7 @@ class StudentsController extends Controller
         $canSendNote = $me->isPrincipal()
             || $me->classes()->where('classes.id', $profile->class_id)->exists();
 
-        $grades     = Grade::where('student_id', $student)->orderByDesc('created_at')->limit(50)->get();
+        $grades = Grade::where('student_id', $student)->orderByDesc('created_at')->limit(50)->get();
         $attendance = Attendance::where('student_id', $student)->orderByDesc('date')->limit(60)->get();
         // Tenant-scoped: only this school's SMS. The OR group must be wrapped
         // so school_id stays AND-ed across both branches — without the
@@ -66,7 +68,7 @@ class StudentsController extends Controller
             ->where('school_id', $me->school_id)
             ->where(function ($q) use ($student, $profile) {
                 $q->where('related_id', $student)
-                  ->orWhere('recipient_phone', $profile->parent_phone);
+                    ->orWhere('recipient_phone', $profile->parent_phone);
             })
             ->orderByDesc('created_at')
             ->limit(20)
@@ -78,12 +80,14 @@ class StudentsController extends Controller
     public function store(StudentStoreRequest $request, SmsService $sms)
     {
         $data = $request->validated();
-        $me   = $request->attributes->get('me');
+        $me = $request->attributes->get('me');
 
         // Class must belong to this school. Teachers also need access to it.
         $classOk = SchoolClass::where('id', $data['class_id'])
             ->where('school_id', $me->school_id)->exists();
-        if (! $classOk) abort(403);
+        if (! $classOk) {
+            abort(403);
+        }
         if (! $me->isPrincipal() && ! $me->classes()->where('classes.id', $data['class_id'])->exists()) {
             abort(403);
         }
@@ -99,16 +103,18 @@ class StudentsController extends Controller
                 // Reactivation counts toward the active cap.
                 if ($me->school->isAtStudentCap()) {
                     return back()
-                        ->with('error', __('stu.toast.capReached', ['cap' => \App\Models\School::STUDENT_CAP]))
+                        ->with('error', __('stu.toast.capReached', ['cap' => School::STUDENT_CAP]))
                         ->withInput();
                 }
                 $existing->update([
-                    'is_active'   => true,
-                    'class_id'    => $data['class_id'],
+                    'is_active' => true,
+                    'class_id' => $data['class_id'],
                     'parent_name' => $data['parent_name'],
                 ]);
+
                 return back()->with('toast', __('stu.toast.added', ['name' => $data['name']]));
             }
+
             return back()
                 ->with('error', __('stu.toast.duplicate', ['name' => $data['name']]))
                 ->withInput();
@@ -119,16 +125,16 @@ class StudentsController extends Controller
         // /SMS volume against the host quota.
         if ($me->school->isAtStudentCap()) {
             return back()
-                ->with('error', __('stu.toast.capReached', ['cap' => \App\Models\School::STUDENT_CAP]))
+                ->with('error', __('stu.toast.capReached', ['cap' => School::STUDENT_CAP]))
                 ->withInput();
         }
 
         $id = (string) Str::uuid();
         Student::create(array_merge($data, [
-            'id'              => $id,
-            'school_id'       => $me->school_id,
+            'id' => $id,
+            'school_id' => $me->school_id,
             'parent_language' => $data['parent_language'] ?? 'am',
-            'is_active'       => true,
+            'is_active' => true,
         ]));
 
         $sms->send(
@@ -137,8 +143,8 @@ class StudentsController extends Controller
             $data['parent_phone'],
             'welcome_new_student',
             [
-                'childName'   => $data['name'],
-                'schoolName'  => $me->school->name,
+                'childName' => $data['name'],
+                'schoolName' => $me->school->name,
                 'schoolPhone' => $me->school->phone,
             ],
             $data['parent_language'] ?? 'am',
@@ -152,7 +158,7 @@ class StudentsController extends Controller
     public function update(StudentUpdateRequest $request, string $student)
     {
         $data = $request->validated();
-        $me   = $request->attributes->get('me');
+        $me = $request->attributes->get('me');
 
         // The student must belong to this school. firstOrFail covers
         // "doesn't exist" and "belongs to another school" identically.
@@ -167,20 +173,26 @@ class StudentsController extends Controller
             $classOk = SchoolClass::where('id', $data['class_id'])
                 ->where('school_id', $me->school_id)
                 ->exists();
-            if (! $classOk) abort(403);
+            if (! $classOk) {
+                abort(403);
+            }
         }
 
         $row->update($data);
+
         return back()->with('toast', __('stu.toast.updated'));
     }
 
     public function destroy(Request $request, string $student)
     {
         $me = $request->attributes->get('me');
-        if (! $me->isPrincipal()) abort(403);
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
 
         $row = Student::where('id', $student)->where('school_id', $me->school_id)->firstOrFail();
         $row->update(['is_active' => false]);
+
         return back()->with('toast', __('stu.toast.removed', ['name' => $row->name]));
     }
 
@@ -208,7 +220,9 @@ class StudentsController extends Controller
             $isAssigned = $me->classes()
                 ->where('classes.id', $profile->class_id)
                 ->exists();
-            if (! $isAssigned) abort(403);
+            if (! $isAssigned) {
+                abort(403);
+            }
         }
 
         $data = $request->validate([
@@ -228,10 +242,10 @@ class StudentsController extends Controller
             $profile->parent_phone,
             'teacher_note_to_parent',
             [
-                'childName'   => $profile->name,
-                'message'     => $msg,
+                'childName' => $profile->name,
+                'message' => $msg,
                 'teacherName' => $me->name,
-                'schoolName'  => $me->school->name,
+                'schoolName' => $me->school->name,
             ],
             $profile->parent_language ?? 'am',
             $profile->id,
@@ -241,6 +255,7 @@ class StudentsController extends Controller
         if (! $result['ok']) {
             return back()->with('error', __('stu.note.failed', ['error' => $result['error'] ?? '']));
         }
+
         return back()->with('toast', __('stu.note.sent', ['parent' => $profile->parent_name]));
     }
 
@@ -258,13 +273,17 @@ class StudentsController extends Controller
             'class_id' => 'required|string',
         ]);
         $me = $request->attributes->get('me');
-        if (! $me->isPrincipal()) abort(403);
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
 
         // Verify the chosen class actually belongs to this school.
         $classOk = SchoolClass::where('id', $request->input('class_id'))
             ->where('school_id', $me->school_id)
             ->exists();
-        if (! $classOk) abort(403);
+        if (! $classOk) {
+            abort(403);
+        }
 
         $path = $request->file('csv_file')->getPathname();
         $raw = file_get_contents($path);
@@ -310,6 +329,7 @@ class StudentsController extends Controller
         $missing = array_diff($required, $headers);
         if ($missing) {
             fclose($fh);
+
             return back()->with('toast', __('stu.import.toast.missingHeaders', [
                 'cols' => implode(', ', $missing),
             ]));
@@ -323,7 +343,7 @@ class StudentsController extends Controller
         // up front so a 1000-row CSV doesn't run a count() per row.
         $remainingSlots = max(
             0,
-            \App\Models\School::STUDENT_CAP - $me->school->activeStudentCount()
+            School::STUDENT_CAP - $me->school->activeStudentCount()
         );
 
         // Pre-fetch every existing (name, parent_phone) for this school once
@@ -348,29 +368,35 @@ class StudentsController extends Controller
             // ('0911000111 in a cell becomes "'0911000111" in the CSV).
             $r = array_map(fn ($v) => self::sanitizeCell((string) $v), $r);
 
-            if (count($r) === 1 && $r[0] === '') continue; // blank line
+            if (count($r) === 1 && $r[0] === '') {
+                continue;
+            } // blank line
 
             $row = @array_combine($headers, array_pad($r, count($headers), ''));
             if ($row === false) {
                 $skipped[] = ['line' => $line, 'name' => '?', 'reason' => __('stu.import.error.malformed')];
+
                 continue;
             }
 
-            $name        = (string) ($row['name'] ?? '');
-            $parentName  = (string) ($row['parent_name'] ?? '');
-            $rawPhone    = (string) ($row['parent_phone'] ?? '');
+            $name = (string) ($row['name'] ?? '');
+            $parentName = (string) ($row['parent_name'] ?? '');
+            $rawPhone = (string) ($row['parent_phone'] ?? '');
             $parentPhone = EthiopianPhone::normalize($rawPhone);
 
             if (! $name) {
                 $skipped[] = ['line' => $line, 'name' => '?', 'reason' => __('stu.import.error.noName')];
+
                 continue;
             }
             if (! $parentName) {
                 $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.noParentName')];
+
                 continue;
             }
             if (! $parentPhone) {
                 $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.badPhone', ['phone' => $rawPhone ?: '(empty)'])];
+
                 continue;
             }
 
@@ -380,6 +406,7 @@ class StudentsController extends Controller
             $key = mb_strtolower($name).'|'.$parentPhone;
             if (isset($seenKeys[$key])) {
                 $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.duplicate')];
+
                 continue;
             }
 
@@ -389,43 +416,49 @@ class StudentsController extends Controller
                 // and move them to the chosen class. Otherwise just skip.
                 if (! $existing->is_active) {
                     if ($remainingSlots <= 0) {
-                        $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.capReached', ['cap' => \App\Models\School::STUDENT_CAP])];
+                        $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.capReached', ['cap' => School::STUDENT_CAP])];
+
                         continue;
                     }
                     $toReactivate[] = [
-                        'id'          => $existing->id,
-                        'class_id'    => $classIdStr,
+                        'id' => $existing->id,
+                        'class_id' => $classIdStr,
                         'parent_name' => $parentName,
                     ];
                     $seenKeys[$key] = true;
                     $created++;
                     $remainingSlots--;
+
                     continue;
                 }
                 $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.duplicate')];
+
                 continue;
             }
 
             if ($remainingSlots <= 0) {
-                $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.capReached', ['cap' => \App\Models\School::STUDENT_CAP])];
+                $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.capReached', ['cap' => School::STUDENT_CAP])];
+
                 continue;
             }
 
             $lang = strtolower((string) ($row['parent_language'] ?? 'am'));
-            if (! in_array($lang, ['am', 'en'], true)) $lang = 'am';
+            if (! in_array($lang, ['am', 'en'], true)) {
+                $lang = 'am';
+            }
 
             $uuid = (string) Str::uuid();
             $toInsert[] = [
-                'id'              => $uuid,
-                'school_id'       => $me->school_id,
-                'class_id'        => $classIdStr,
-                'name'            => $name,
-                'parent_name'     => $parentName,
-                'parent_phone'    => $parentPhone,
+                'id' => $uuid,
+                'school_id' => $me->school_id,
+                'class_id' => $classIdStr,
+                'name' => $name,
+                'parent_name' => $parentName,
+                'parent_phone' => $parentPhone,
                 'parent_language' => $lang,
                 'tuition_overdue' => false,
-                'is_active'       => true,
-                'created_at'      => now(),
+                'is_active' => true,
+                'created_at' => now(),
             ];
             $toInsertMeta[$uuid] = ['line' => $line, 'name' => $name];
             $seenKeys[$key] = true;
@@ -459,8 +492,8 @@ class StudentsController extends Controller
                 // the old path's per-row SELECT-then-UPDATE.
                 foreach ($toReactivate as $r) {
                     Student::where('id', $r['id'])->update([
-                        'is_active'   => true,
-                        'class_id'    => $r['class_id'],
+                        'is_active' => true,
+                        'class_id' => $r['class_id'],
                         'parent_name' => $r['parent_name'],
                     ]);
                 }
@@ -508,16 +541,18 @@ class StudentsController extends Controller
         $v = preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $v) ?? $v;
         $v = ltrim($v, "'");
         $v = preg_replace('/^["\x{201C}\x{201D}](.*)["\x{201C}\x{201D}]$/u', '$1', $v) ?? $v;
+
         return $lower ? strtolower($v) : $v;
     }
 
     /** Download a starter CSV with the right headers + one example row. */
     public function importTemplate()
     {
-        $csv  = "name,parent_name,parent_phone,parent_language\n";
+        $csv = "name,parent_name,parent_phone,parent_language\n";
         $csv .= "Abel Bekele,Bekele Tadesse,0911000111,am\n";
+
         return response($csv, 200, [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="temhirt-students-template.csv"',
         ]);
     }
@@ -531,11 +566,13 @@ class StudentsController extends Controller
     public function setTuition(Request $request, string $student)
     {
         $me = $request->attributes->get('me');
-        if (! $me->isPrincipal()) abort(403);
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
 
         $data = $request->validate([
             'overdue' => 'required|boolean',
-            'note'    => 'nullable|string|max:200',
+            'note' => 'nullable|string|max:200',
         ]);
 
         $row = Student::where('id', $student)
@@ -547,11 +584,11 @@ class StudentsController extends Controller
             // Clear the note when marking as cleared — stale context
             // following a paid student is misleading. Keep the note when
             // marking overdue so the principal can update it.
-            'tuition_note'    => $data['overdue'] ? ($data['note'] ?? null) : null,
+            'tuition_note' => $data['overdue'] ? ($data['note'] ?? null) : null,
         ]);
 
         return back()->with('toast', $data['overdue']
-            ? __('stu.tuition.toast.marked',  ['name' => $row->name])
+            ? __('stu.tuition.toast.marked', ['name' => $row->name])
             : __('stu.tuition.toast.cleared', ['name' => $row->name]));
     }
 
@@ -564,7 +601,9 @@ class StudentsController extends Controller
     public function sendTuitionReminder(Request $request, string $student, SmsService $sms)
     {
         $me = $request->attributes->get('me');
-        if (! $me->isPrincipal()) abort(403);
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
 
         $row = Student::where('id', $student)
             ->where('school_id', $me->school_id)
@@ -581,10 +620,10 @@ class StudentsController extends Controller
             $row->parent_phone,
             'tuition_overdue',
             [
-                'childName'   => $row->name,
-                'note'        => $row->tuition_note ?? '',
+                'childName' => $row->name,
+                'note' => $row->tuition_note ?? '',
                 'schoolPhone' => $me->school->phone ?? '',
-                'schoolName'  => $me->school->name,
+                'schoolName' => $me->school->name,
             ],
             $row->parent_language ?? 'am',
             $row->id,
@@ -594,6 +633,7 @@ class StudentsController extends Controller
         if (! $result['ok']) {
             return back()->with('error', __('stu.tuition.toast.sendFailed', ['error' => $result['error'] ?? '']));
         }
+
         return back()->with('toast', __('stu.tuition.toast.reminderSent', ['parent' => $row->parent_name]));
     }
 
@@ -606,7 +646,9 @@ class StudentsController extends Controller
     public function sendTuitionRemindersBulk(Request $request)
     {
         $me = $request->attributes->get('me');
-        if (! $me->isPrincipal()) abort(403);
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
 
         $q = Student::where('school_id', $me->school_id)
             ->where('is_active', true)
@@ -627,23 +669,23 @@ class StudentsController extends Controller
         // body has child-specific fields (childName, tuition_note), so
         // the shared-body broadcast() path doesn't apply.
         $recipients = $rows->map(fn ($row) => [
-            'name'      => $row->parent_name,
-            'phone'     => $row->parent_phone,
-            'language'  => $row->parent_language ?? 'am',
-            'vars'      => [
+            'name' => $row->parent_name,
+            'phone' => $row->parent_phone,
+            'language' => $row->parent_language ?? 'am',
+            'vars' => [
                 'childName' => $row->name,
-                'note'      => $row->tuition_note ?? '',
+                'note' => $row->tuition_note ?? '',
             ],
             'relatedId' => $row->id,
         ])->all();
 
-        \App\Jobs\SendPerRecipientSms::dispatch(
+        SendPerRecipientSms::dispatch(
             $me->school_id,
             $recipients,
             'tuition_overdue',
             [
                 'schoolPhone' => $me->school->phone ?? '',
-                'schoolName'  => $me->school->name,
+                'schoolName' => $me->school->name,
             ],
             $me->id,
         );

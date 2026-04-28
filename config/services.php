@@ -7,24 +7,24 @@ return [
     // App\Services\Sms\) to swap providers — no controller / view / template
     // changes are needed because the rest of the app talks to SmsGateway.
     'sms' => [
-        'driver'        => env('SMS_DRIVER', 'afromessage'),
-        'api_key'       => env('SMS_API_KEY', env('AFRO_SMS_API_KEY')),
-        'sender'        => env('SMS_SENDER', env('AFRO_SMS_SENDER', 'SCHOOL')),
+        'driver' => env('SMS_DRIVER', 'afromessage'),
+        'api_key' => env('SMS_API_KEY', env('AFRO_SMS_API_KEY')),
+        'sender' => env('SMS_SENDER', env('AFRO_SMS_SENDER', 'SCHOOL')),
 
         // Cost + capacity book-keeping for the platform-side dashboard.
         // These come from the AfroMessage tier you're currently on; update
         // SMS_TIER in .env when you upgrade. Per-SMS rate is in birr,
         // pre-VAT. Daily cap is the gateway's hard cap on total sends.
-        'tier'          => env('SMS_TIER', 'small'),         // small | medium | enterprise
+        'tier' => env('SMS_TIER', 'small'),         // small | medium | enterprise
         'unit_cost_etb' => (float) env('SMS_UNIT_COST_ETB', 0.1725),
-        'plan_fee_etb'  => (float) env('SMS_PLAN_FEE_ETB', 1999),
-        'daily_cap'     => (int)   env('SMS_DAILY_CAP', 1000),
-        'vat_pct'       => (float) env('SMS_VAT_PCT', 15),
+        'plan_fee_etb' => (float) env('SMS_PLAN_FEE_ETB', 1999),
+        'daily_cap' => (int) env('SMS_DAILY_CAP', 1000),
+        'vat_pct' => (float) env('SMS_VAT_PCT', 15),
     ],
 
     'chapa' => [
-        'secret_key'      => env('CHAPA_SECRET_KEY'),
-        'webhook_secret'  => env('CHAPA_WEBHOOK_SECRET'),
+        'secret_key' => env('CHAPA_SECRET_KEY'),
+        'webhook_secret' => env('CHAPA_WEBHOOK_SECRET'),
     ],
 
     // Platform support contact — shown to schools wherever we tell them to

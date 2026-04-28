@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Schema;
  * never produced duplicates (SELECT-then-INSERT in single-request
  * traffic), so this should be a no-op check on real databases.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         $dups = DB::table('students')
@@ -32,10 +33,10 @@ return new class extends Migration {
             $sample = $dups->take(5)->map(
                 fn ($d) => "  - school={$d->school_id} name={$d->name} phone={$d->parent_phone} count={$d->c}"
             )->implode("\n");
-            throw new \RuntimeException(
+            throw new RuntimeException(
                 "Cannot add unique constraint: {$dups->count()} duplicate (school, name, phone) groups exist.\n".
                 "Sample:\n{$sample}\n".
-                "Resolve manually (merge or delete) before running this migration."
+                'Resolve manually (merge or delete) before running this migration.'
             );
         }
 

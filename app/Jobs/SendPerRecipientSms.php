@@ -30,6 +30,7 @@ class SendPerRecipientSms implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
+
     /** @var array<int,int> backoff in seconds between retries */
     public array $backoff = [10, 60, 300];
 
@@ -43,10 +44,10 @@ class SendPerRecipientSms implements ShouldQueue
      *  }>  $recipients
      */
     public function __construct(
-        public string  $schoolId,
-        public array   $recipients,
-        public string  $templateId,
-        public array   $sharedVars = [],
+        public string $schoolId,
+        public array $recipients,
+        public string $templateId,
+        public array $sharedVars = [],
         public ?string $sentBy = null,
     ) {}
 

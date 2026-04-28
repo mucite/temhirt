@@ -4,9 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Announcement;
 use App\Models\Attendance;
-use App\Models\Student;
-use App\Models\SmsMessage;
 use App\Models\SchoolClass;
+use App\Models\SmsMessage;
+use App\Models\Student;
+use App\Models\User;
+use App\Services\BillingGate;
+use App\Services\SmsService;
+use App\Support\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -20,33 +24,33 @@ class DashboardController extends Controller
 {
     public function show(Request $request): View
     {
-        /** @var \App\Models\User $me */
+        /** @var User $me */
         $me = $request->attributes->get('me');
         /** @var ?SchoolClass $activeClass */
         $activeClass = $request->attributes->get('activeClass');
 
         if (! $activeClass) {
             return view('dashboard', [
-                'me'           => $me,
-                'activeClass'  => null,
-                'metrics'      => null,
-                'announcements'=> collect(),
+                'me' => $me,
+                'activeClass' => null,
+                'metrics' => null,
+                'announcements' => collect(),
             ]);
         }
 
-        $today        = now()->toDateString();
+        $today = now()->toDateString();
         $sevenDaysAgo = now()->subDays(7)->toDateString();
         $startOfMonth = now()->startOfMonth();
-        $startOfDay   = now()->startOfDay();
+        $startOfDay = now()->startOfDay();
 
         // ── Students: total + tuition-overdue count in one row ────
         // Two count() calls collapsed into one CASE-aggregate query.
         $studentRow = Student::where('class_id', $activeClass->id)
             ->where('is_active', true)
-            ->selectRaw("
+            ->selectRaw('
                 count(*)                                                as total,
                 sum(case when tuition_overdue = 1 then 1 else 0 end)    as tuition_overdue
-            ")
+            ')
             ->first();
 
         // ── Attendance: present, absent, AND 7-day rate, all at once ──
@@ -55,37 +59,45 @@ class DashboardController extends Controller
         // instead of three.
         $attRows = Attendance::where('class_id', $activeClass->id)
             ->where('date', '>=', $sevenDaysAgo)
-            ->selectRaw("date, status, count(*) as c")
+            ->selectRaw('date, status, count(*) as c')
             ->groupBy('date', 'status')
             ->get();
 
-        $presentToday = 0; $absentToday = 0;
-        $totalAtt = 0; $presentAtt = 0;
+        $presentToday = 0;
+        $absentToday = 0;
+        $totalAtt = 0;
+        $presentAtt = 0;
         foreach ($attRows as $r) {
-            $totalAtt   += (int) $r->c;
-            if ($r->status === 'present') $presentAtt += (int) $r->c;
+            $totalAtt += (int) $r->c;
+            if ($r->status === 'present') {
+                $presentAtt += (int) $r->c;
+            }
             if ($r->date === $today) {
-                if ($r->status === 'present') $presentToday = (int) $r->c;
-                if ($r->status === 'absent')  $absentToday  = (int) $r->c;
+                if ($r->status === 'present') {
+                    $presentToday = (int) $r->c;
+                }
+                if ($r->status === 'absent') {
+                    $absentToday = (int) $r->c;
+                }
             }
         }
         $attendanceRate7d = $totalAtt > 0 ? (int) round(($presentAtt / $totalAtt) * 100) : 0;
 
         $metrics = [
-            'totalStudents'      => (int) ($studentRow->total ?? 0),
-            'presentToday'       => $presentToday,
-            'absentToday'        => $absentToday,
-            'tuitionOverdue'     => (int) ($studentRow->tuition_overdue ?? 0),
-            'attendanceRate7d'   => $attendanceRate7d,
+            'totalStudents' => (int) ($studentRow->total ?? 0),
+            'presentToday' => $presentToday,
+            'absentToday' => $absentToday,
+            'tuitionOverdue' => (int) ($studentRow->tuition_overdue ?? 0),
+            'attendanceRate7d' => $attendanceRate7d,
 
-            'smsSentToday'       => SmsMessage::where('school_id', $me->school_id)
-                                        ->where('created_at', '>=', $startOfDay)
-                                        ->whereIn('status', ['sent', 'delivered'])
-                                        ->count(),
+            'smsSentToday' => SmsMessage::where('school_id', $me->school_id)
+                ->where('created_at', '>=', $startOfDay)
+                ->whereIn('status', ['sent', 'delivered'])
+                ->count(),
 
             'announcementsMonth' => Announcement::where('school_id', $me->school_id)
-                                        ->where('created_at', '>=', $startOfMonth)
-                                        ->count(),
+                ->where('created_at', '>=', $startOfMonth)
+                ->count(),
         ];
 
         $announcements = Announcement::where('school_id', $me->school_id)
@@ -106,7 +118,7 @@ class DashboardController extends Controller
         // SMS depends on it), surfaced as info/warning/danger based on
         // current state. Computed once here so the view stays clean.
         $billing = $me->isPrincipal()
-            ? \App\Services\BillingGate::status($me->school_id)
+            ? BillingGate::status($me->school_id)
             : null;
 
         // Whether today counts as a class day for this school. Drives the
@@ -129,38 +141,38 @@ class DashboardController extends Controller
      */
     private function smsUsageReadout(): array
     {
-        $startOfDay   = now()->startOfDay();
+        $startOfDay = now()->startOfDay();
         $startOfMonth = now()->startOfMonth();
 
         // We DO NOT want this readout to be tenant-scoped — it's the
         // platform-wide bill view. Run outside TenantContext.
-        return \App\Support\TenantContext::runWithout(function () use ($startOfDay, $startOfMonth) {
+        return TenantContext::runWithout(function () use ($startOfDay, $startOfMonth) {
             $today = SmsMessage::where('created_at', '>=', $startOfDay)
                 ->whereIn('status', ['sent', 'delivered'])->count();
-            $mtd   = SmsMessage::where('created_at', '>=', $startOfMonth)
+            $mtd = SmsMessage::where('created_at', '>=', $startOfMonth)
                 ->whereIn('status', ['sent', 'delivered'])->count();
 
-            $unit  = (float) config('services.sms.unit_cost_etb', 0.1725);
-            $vat   = 1 + ((float) config('services.sms.vat_pct', 15) / 100);
-            $cap   = (int) config('services.sms.daily_cap', 1000);
-            $tier  = (string) config('services.sms.tier', 'small');
-            $plan  = (float) config('services.sms.plan_fee_etb', 1999);
+            $unit = (float) config('services.sms.unit_cost_etb', 0.1725);
+            $vat = 1 + ((float) config('services.sms.vat_pct', 15) / 100);
+            $cap = (int) config('services.sms.daily_cap', 1000);
+            $tier = (string) config('services.sms.tier', 'small');
+            $plan = (float) config('services.sms.plan_fee_etb', 1999);
 
             // Days elapsed in the month (use 1 minimum so day-1 doesn't divide-by-zero).
             $daysIn = max(1, (int) now()->day);
             $projectedMonth = (int) round(($mtd / $daysIn) * (int) now()->daysInMonth);
 
             return [
-                'tier'              => $tier,
-                'today'             => $today,
-                'mtd'               => $mtd,
-                'projectedMonth'    => $projectedMonth,
-                'cap'               => $cap,
-                'capPct'            => $cap > 0 ? min(100, (int) round(($today / $cap) * 100)) : 0,
-                'todayCostEtb'      => round($today * $unit * $vat, 2),
-                'mtdCostEtb'        => round($mtd * $unit * $vat, 2),
-                'projMonthCostEtb'  => round($projectedMonth * $unit * $vat, 2),
-                'planFeeEtb'        => round($plan * $vat, 2),
+                'tier' => $tier,
+                'today' => $today,
+                'mtd' => $mtd,
+                'projectedMonth' => $projectedMonth,
+                'cap' => $cap,
+                'capPct' => $cap > 0 ? min(100, (int) round(($today / $cap) * 100)) : 0,
+                'todayCostEtb' => round($today * $unit * $vat, 2),
+                'mtdCostEtb' => round($mtd * $unit * $vat, 2),
+                'projMonthCostEtb' => round($projectedMonth * $unit * $vat, 2),
+                'planFeeEtb' => round($plan * $vat, 2),
             ];
         });
     }
@@ -175,7 +187,7 @@ class DashboardController extends Controller
      * Restricted to the user's own phone (phones table is not exposed
      * to free-text input here).
      */
-    public function sendTestSms(Request $request, \App\Services\SmsService $sms)
+    public function sendTestSms(Request $request, SmsService $sms)
     {
         $me = $request->attributes->get('me');
 

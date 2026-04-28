@@ -38,10 +38,10 @@ class AttendanceSaveRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'class_id'         => 'required|string',
-            'date'             => 'required|date_format:Y-m-d',
-            'records'          => 'required|array',
-            'records.*.id'     => 'required|string',
+            'class_id' => 'required|string',
+            'date' => 'required|date_format:Y-m-d',
+            'records' => 'required|array',
+            'records.*.id' => 'required|string',
             'records.*.status' => 'required|in:present,absent',
         ];
     }
@@ -59,10 +59,13 @@ class AttendanceSaveRequest extends FormRequest
     public function withValidator(Validator $v): void
     {
         $v->after(function (Validator $v) {
-            if (! $v->errors()->isEmpty()) return; // skip if rules failed
+            if (! $v->errors()->isEmpty()) {
+                return;
+            } // skip if rules failed
 
             if ($this->input('date') !== now()->toDateString()) {
                 $v->errors()->add('date', __('att.error.notToday'));
+
                 return;
             }
 

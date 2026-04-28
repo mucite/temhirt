@@ -39,7 +39,9 @@ trait BelongsToSchool
         // do — see SmsService::broadcast and AttendanceController::save).
         static::saving(function ($model) {
             $ctx = TenantContext::get();
-            if ($ctx === null) return;       // CLI / signup / webhook
+            if ($ctx === null) {
+                return;
+            }       // CLI / signup / webhook
             $rowSchool = $model->getAttribute('school_id');
             if ($rowSchool !== null && $rowSchool !== $ctx) {
                 throw new \RuntimeException(

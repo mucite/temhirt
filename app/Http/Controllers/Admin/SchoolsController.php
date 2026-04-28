@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Controller;
 use App\Models\AdminAction;
 use App\Models\School;
@@ -42,14 +43,14 @@ class SchoolsController extends Controller
 
         $q = trim((string) $request->query('q', ''));
 
-        $graceCutoff = now()->subDays(\App\Services\BillingGate::GRACE_DAYS);
+        $graceCutoff = now()->subDays(BillingGate::GRACE_DAYS);
 
         $base = School::query()
             ->where('id', '!=', 'platform-admin')   // hide internal
             ->when($status, fn ($s) => $s->where('kyc_status', $status))
             ->when($attention, function ($s) use ($graceCutoff) {
                 $s->where('plan', '!=', 'trial')
-                  ->where('current_period_end', '<', $graceCutoff);
+                    ->where('current_period_end', '<', $graceCutoff);
             })
             ->when($q !== '', function ($s) use ($q) {
                 $like = '%'.$q.'%';
@@ -64,8 +65,8 @@ class SchoolsController extends Controller
         match ($sort) {
             'recent' => $base->orderByDesc('created_at'),
             'oldest' => $base->orderBy('created_at'),
-            'name'   => $base->orderBy('name'),
-            default  => $base
+            'name' => $base->orderBy('name'),
+            default => $base
                 ->orderByRaw("FIELD(kyc_status, 'pending', 'rejected', 'verified')")
                 ->orderBy('created_at'),
         };
@@ -75,7 +76,7 @@ class SchoolsController extends Controller
         // Decorate each row in one batch — student counts + principal phone
         // + this-month SMS usage. Avoids N+1 across the page.
         $schoolIds = $schools->pluck('id');
-        $studentCounts = \App\Models\Student::whereIn('school_id', $schoolIds)
+        $studentCounts = Student::whereIn('school_id', $schoolIds)
             ->where('is_active', true)
             ->selectRaw('school_id, count(*) as c')
             ->groupBy('school_id')
@@ -91,7 +92,7 @@ class SchoolsController extends Controller
         // Monthly SMS usage per school — same window as BillingGate uses
         // (calendar month in Africa/Addis_Ababa). Cheap aggregate.
         $monthStart = now()->setTimezone('Africa/Addis_Ababa')->startOfMonth();
-        $monthlyUsed = \App\Models\SmsMessage::whereIn('school_id', $schoolIds)
+        $monthlyUsed = SmsMessage::whereIn('school_id', $schoolIds)
             ->whereIn('status', ['sent', 'delivered'])
             ->where('created_at', '>=', $monthStart)
             ->selectRaw('school_id, count(*) as c')
@@ -101,16 +102,16 @@ class SchoolsController extends Controller
         $schools->getCollection()->each(function ($s) use ($studentCounts, $principalPhones, $monthlyUsed) {
             $s->student_count = (int) ($studentCounts[$s->id] ?? 0);
             $p = $principalPhones[$s->id] ?? null;
-            $s->principal_name  = $p->name  ?? null;
+            $s->principal_name = $p->name ?? null;
             $s->principal_phone = $p->phone ?? null;
             $s->principal_email = $p->email ?? null;
 
             // Per-school SMS usage decoration. Only meaningful for paid
             // schools (trial uses a different gate). Trial rows get null
             // and the view skips the badge.
-            $cap = \App\Services\BillingGate::MONTHLY_SMS_CAP;
+            $cap = BillingGate::MONTHLY_SMS_CAP;
             $s->monthly_sms_used = $s->plan === 'trial' ? null : (int) ($monthlyUsed[$s->id] ?? 0);
-            $s->monthly_sms_pct  = $s->plan === 'trial' ? null
+            $s->monthly_sms_pct = $s->plan === 'trial' ? null
                 : ($cap > 0 ? (int) round((($monthlyUsed[$s->id] ?? 0) / $cap) * 100) : 0);
 
             // Lifecycle state — same shape as BillingGate::status() returns
@@ -145,13 +146,13 @@ class SchoolsController extends Controller
             ->count();
 
         return view('admin.schools.index', [
-            'schools'        => $schools,
-            'status'         => $status,
-            'attention'      => $attention,
+            'schools' => $schools,
+            'status' => $status,
+            'attention' => $attention,
             'attentionCount' => $attentionCount,
-            'sort'           => $sort,
-            'q'              => $q,
-            'counts'         => array_merge(
+            'sort' => $sort,
+            'q' => $q,
+            'counts' => array_merge(
                 ['pending' => 0, 'verified' => 0, 'rejected' => 0],
                 array_map('intval', $counts)
             ),
@@ -169,23 +170,33 @@ class SchoolsController extends Controller
         $now = now();
         if ($s->plan === 'trial') {
             $end = $s->trial_ends_at;
-            if (! $end) return ['label' => 'trial', 'days' => 0, 'urgent' => false];
+            if (! $end) {
+                return ['label' => 'trial', 'days' => 0, 'urgent' => false];
+            }
             $days = (int) ceil($now->diffInSeconds($end, false) / 86400);
+
             return [
                 'label' => $end->isPast() ? 'trial_expired' : 'trial',
-                'days'  => max(0, $days),
-                'urgent'=> $end->isPast(),
+                'days' => max(0, $days),
+                'urgent' => $end->isPast(),
             ];
         }
 
         $end = $s->current_period_end;
-        if (! $end) return ['label' => 'paid_expired', 'days' => 0, 'urgent' => true];
+        if (! $end) {
+            return ['label' => 'paid_expired', 'days' => 0, 'urgent' => true];
+        }
 
         $days = (int) ceil($now->diffInSeconds($end, false) / 86400);
-        $graceEnd = $end->copy()->addDays(\App\Services\BillingGate::GRACE_DAYS);
+        $graceEnd = $end->copy()->addDays(BillingGate::GRACE_DAYS);
 
-        if ($end->isFuture()) return ['label' => 'paid', 'days' => max(0, $days), 'urgent' => false];
-        if ($graceEnd->isFuture()) return ['label' => 'paid_grace', 'days' => 0, 'urgent' => true];
+        if ($end->isFuture()) {
+            return ['label' => 'paid', 'days' => max(0, $days), 'urgent' => false];
+        }
+        if ($graceEnd->isFuture()) {
+            return ['label' => 'paid_grace', 'days' => 0, 'urgent' => true];
+        }
+
         return ['label' => 'paid_expired', 'days' => 0, 'urgent' => true];
     }
 
@@ -221,18 +232,18 @@ class SchoolsController extends Controller
             ->get();
 
         return view('admin.schools.show', [
-            'school'       => $row,
-            'principal'    => $principal,
+            'school' => $row,
+            'principal' => $principal,
             'studentCount' => $studentCount,
-            'subs'         => $subs,
-            'smsTotals'    => $smsTotals,
+            'subs' => $subs,
+            'smsTotals' => $smsTotals,
             'adminActions' => $adminActions,
         ]);
     }
 
     public function verify(Request $request, string $school, SmsService $sms)
     {
-        $me  = $request->attributes->get('me');
+        $me = $request->attributes->get('me');
         $row = School::findOrFail($school);
 
         $data = $request->validate([
@@ -240,10 +251,10 @@ class SchoolsController extends Controller
         ]);
 
         $row->update([
-            'kyc_status'      => 'verified',
+            'kyc_status' => 'verified',
             'kyc_verified_at' => now(),
             'kyc_verified_by' => $me->id,
-            'kyc_notes'       => self::appendNote($row->kyc_notes, $me, 'verified', $data['note'] ?? null),
+            'kyc_notes' => self::appendNote($row->kyc_notes, $me, 'verified', $data['note'] ?? null),
         ]);
 
         // Notify the principal so they know to subscribe — phone is the
@@ -264,7 +275,7 @@ class SchoolsController extends Controller
                     $principal->phone ?? $row->phone,
                     'school_verified_notice',
                     [
-                        'name'       => explode(' ', $principal->name)[0] ?? $principal->name,
+                        'name' => explode(' ', $principal->name)[0] ?? $principal->name,
                         'schoolName' => $row->name,
                     ],
                     'am',
@@ -279,7 +290,7 @@ class SchoolsController extends Controller
 
     public function reject(Request $request, string $school, SmsService $sms)
     {
-        $me  = $request->attributes->get('me');
+        $me = $request->attributes->get('me');
         $row = School::findOrFail($school);
 
         $data = $request->validate([
@@ -287,10 +298,10 @@ class SchoolsController extends Controller
         ]);
 
         $row->update([
-            'kyc_status'      => 'rejected',
+            'kyc_status' => 'rejected',
             'kyc_verified_at' => null,
             'kyc_verified_by' => $me->id,
-            'kyc_notes'       => self::appendNote($row->kyc_notes, $me, 'rejected', $data['note']),
+            'kyc_notes' => self::appendNote($row->kyc_notes, $me, 'rejected', $data['note']),
         ]);
 
         // SMS the principal with a short reason so they can fix and re-apply.
@@ -307,9 +318,9 @@ class SchoolsController extends Controller
                     $principal->phone ?? $row->phone,
                     'school_rejected_notice',
                     [
-                        'name'       => explode(' ', $principal->name)[0] ?? $principal->name,
+                        'name' => explode(' ', $principal->name)[0] ?? $principal->name,
                         'schoolName' => $row->name,
-                        'reason'     => mb_substr($data['note'], 0, 80),
+                        'reason' => mb_substr($data['note'], 0, 80),
                     ],
                     'am',
                     $row->id,
@@ -339,20 +350,22 @@ class SchoolsController extends Controller
         foreach (['school_phone', 'principal_phone'] as $field) {
             if ($raw = $request->input($field)) {
                 $n = EthiopianPhone::normalize($raw);
-                if ($n) $request->merge([$field => $n]);
+                if ($n) {
+                    $request->merge([$field => $n]);
+                }
             }
         }
 
         $data = $request->validate([
-            'school_name'     => 'required|string|max:255',
-            'school_phone'    => 'required|regex:/^0\d{9}$/',
-            'license_number'  => 'required|string|max:64',
-            'region'          => 'required|in:'.implode(',', \App\Http\Controllers\AuthController::REGIONS),
-            'city'            => 'required|string|max:64',
-            'principal_name'  => 'required|string|max:255',
+            'school_name' => 'required|string|max:255',
+            'school_phone' => 'required|regex:/^0\d{9}$/',
+            'license_number' => 'required|string|max:64',
+            'region' => 'required|in:'.implode(',', AuthController::REGIONS),
+            'city' => 'required|string|max:64',
+            'principal_name' => 'required|string|max:255',
             'principal_phone' => 'required|regex:/^0\d{9}$/',
-            'email'           => 'required|email|max:320|unique:users,email',
-            'password'        => ['required', 'string', Password::defaults()],
+            'email' => 'required|email|max:320|unique:users,email',
+            'password' => ['required', 'string', Password::defaults()],
         ]);
 
         $me = $request->attributes->get('me');
@@ -360,30 +373,30 @@ class SchoolsController extends Controller
 
         DB::transaction(function () use ($data, $schoolId, $me) {
             School::create([
-                'id'              => $schoolId,
-                'name'            => $data['school_name'],
-                'phone'           => $data['school_phone'],
-                'license_number'  => $data['license_number'],
-                'region'          => $data['region'],
-                'city'            => $data['city'],
+                'id' => $schoolId,
+                'name' => $data['school_name'],
+                'phone' => $data['school_phone'],
+                'license_number' => $data['license_number'],
+                'region' => $data['region'],
+                'city' => $data['city'],
                 // Auto-verified: super-admin vouched for them by hand.
-                'kyc_status'      => 'verified',
+                'kyc_status' => 'verified',
                 'kyc_verified_at' => now(),
                 'kyc_verified_by' => $me->id,
-                'kyc_notes'       => '['.now()->format('Y-m-d H:i').'] created + verified by '
+                'kyc_notes' => '['.now()->format('Y-m-d H:i').'] created + verified by '
                                      .$me->name.' (white-glove onboarding)',
-                'plan'            => 'trial',
-                'trial_ends_at'   => now()->addDays(14),
+                'plan' => 'trial',
+                'trial_ends_at' => now()->addDays(14),
             ]);
 
             User::create([
-                'id'                => (string) Str::uuid(),
-                'school_id'         => $schoolId,
-                'name'              => $data['principal_name'],
-                'email'             => strtolower($data['email']),
-                'phone'             => $data['principal_phone'],
-                'password_hash'     => Hash::make($data['password']),
-                'role'              => 'principal',
+                'id' => (string) Str::uuid(),
+                'school_id' => $schoolId,
+                'name' => $data['principal_name'],
+                'email' => strtolower($data['email']),
+                'phone' => $data['principal_phone'],
+                'password_hash' => Hash::make($data['password']),
+                'role' => 'principal',
                 // Phone counts as verified — we just got it from the
                 // founder face-to-face. Skips the OTP onboarding step.
                 'phone_verified_at' => now(),
@@ -402,8 +415,11 @@ class SchoolsController extends Controller
     private static function appendNote(?string $existing, User $actor, string $action, ?string $note): string
     {
         $stamp = now()->format('Y-m-d H:i');
-        $line  = "[{$stamp}] {$action} by {$actor->name}";
-        if ($note) $line .= ': '.$note;
+        $line = "[{$stamp}] {$action} by {$actor->name}";
+        if ($note) {
+            $line .= ': '.$note;
+        }
+
         return $existing ? trim($existing).PHP_EOL.$line : $line;
     }
 
@@ -429,15 +445,15 @@ class SchoolsController extends Controller
     public function compTopup(Request $request, string $school)
     {
         $row = School::findOrFail($school);
-        $me  = $request->attributes->get('me');
+        $me = $request->attributes->get('me');
 
         $data = $request->validate([
             'credits' => 'required|integer|min:1|max:10000',
-            'reason'  => 'nullable|string|max:500',
+            'reason' => 'nullable|string|max:500',
         ]);
 
         DB::table('schools')->where('id', $row->id)->update([
-            'sms_topup_balance'  => DB::raw('sms_topup_balance + '.(int) $data['credits']),
+            'sms_topup_balance' => DB::raw('sms_topup_balance + '.(int) $data['credits']),
             'topup_purchased_at' => now(),
         ]);
 
@@ -447,7 +463,7 @@ class SchoolsController extends Controller
 
         return back()->with('toast', __('admin.schools.toast.compTopup', [
             'credits' => number_format((int) $data['credits']),
-            'name'    => $row->name,
+            'name' => $row->name,
         ]));
     }
 
@@ -460,28 +476,28 @@ class SchoolsController extends Controller
     public function extendTrial(Request $request, string $school)
     {
         $row = School::findOrFail($school);
-        $me  = $request->attributes->get('me');
+        $me = $request->attributes->get('me');
 
         if ($row->plan !== 'trial') {
             return back()->with('error', __('admin.schools.error.notTrial'));
         }
 
         $data = $request->validate([
-            'days'   => 'required|integer|min:1|max:90',
+            'days' => 'required|integer|min:1|max:90',
             'reason' => 'required|string|min:3|max:500',
         ]);
 
         $base = $row->trial_ends_at && $row->trial_ends_at->isFuture()
             ? $row->trial_ends_at
             : now();
-        $new  = $base->copy()->addDays((int) $data['days']);
+        $new = $base->copy()->addDays((int) $data['days']);
 
         $row->update(['trial_ends_at' => $new]);
 
         $this->logAdminAction($me, $row, 'extend_trial', [
-            'days'         => (int) $data['days'],
-            'previous'     => optional($row->getOriginal('trial_ends_at'))->toIso8601String(),
-            'new'          => $new->toIso8601String(),
+            'days' => (int) $data['days'],
+            'previous' => optional($row->getOriginal('trial_ends_at'))->toIso8601String(),
+            'new' => $new->toIso8601String(),
         ], $data['reason']);
 
         return back()->with('toast', __('admin.schools.toast.extendTrial', [
@@ -501,28 +517,28 @@ class SchoolsController extends Controller
     public function extendPeriod(Request $request, string $school)
     {
         $row = School::findOrFail($school);
-        $me  = $request->attributes->get('me');
+        $me = $request->attributes->get('me');
 
         $data = $request->validate([
-            'days'   => 'required|integer|min:1|max:730',
+            'days' => 'required|integer|min:1|max:730',
             'reason' => 'required|string|min:3|max:500',
         ]);
 
         $base = $row->current_period_end && $row->current_period_end->isFuture()
             ? $row->current_period_end
             : now();
-        $new  = $base->copy()->addDays((int) $data['days']);
+        $new = $base->copy()->addDays((int) $data['days']);
 
         $row->update([
-            'plan'               => 'school',
+            'plan' => 'school',
             'current_period_end' => $new,
         ]);
 
         $this->logAdminAction($me, $row, 'extend_period', [
-            'days'     => (int) $data['days'],
+            'days' => (int) $data['days'],
             'previous' => optional($row->getOriginal('current_period_end'))->toIso8601String(),
-            'new'      => $new->toIso8601String(),
-            'priorPlan'=> $row->getOriginal('plan'),
+            'new' => $new->toIso8601String(),
+            'priorPlan' => $row->getOriginal('plan'),
         ], $data['reason']);
 
         return back()->with('toast', __('admin.schools.toast.extendPeriod', [
@@ -539,7 +555,7 @@ class SchoolsController extends Controller
     public function suspend(Request $request, string $school)
     {
         $row = School::findOrFail($school);
-        $me  = $request->attributes->get('me');
+        $me = $request->attributes->get('me');
 
         $data = $request->validate([
             'reason' => 'required|string|min:3|max:500',
@@ -550,9 +566,9 @@ class SchoolsController extends Controller
         }
 
         $row->update([
-            'suspended_at'     => now(),
+            'suspended_at' => now(),
             'suspended_reason' => $data['reason'],
-            'suspended_by'     => $me->id,
+            'suspended_by' => $me->id,
         ]);
 
         $this->logAdminAction($me, $row, 'suspend', [], $data['reason']);
@@ -567,7 +583,7 @@ class SchoolsController extends Controller
     public function unsuspend(Request $request, string $school)
     {
         $row = School::findOrFail($school);
-        $me  = $request->attributes->get('me');
+        $me = $request->attributes->get('me');
 
         $data = $request->validate([
             'reason' => 'nullable|string|max:500',
@@ -580,9 +596,9 @@ class SchoolsController extends Controller
         $priorReason = $row->suspended_reason;
 
         $row->update([
-            'suspended_at'     => null,
+            'suspended_at' => null,
             'suspended_reason' => null,
-            'suspended_by'     => null,
+            'suspended_by' => null,
         ]);
 
         $this->logAdminAction($me, $row, 'unsuspend', [
@@ -596,11 +612,11 @@ class SchoolsController extends Controller
     private function logAdminAction(User $admin, School $school, string $action, array $payload, ?string $reason): void
     {
         AdminAction::create([
-            'admin_id'   => $admin->id,
-            'school_id'  => $school->id,
-            'action'     => $action,
-            'payload'    => $payload,
-            'reason'     => $reason ? mb_substr($reason, 0, 500) : null,
+            'admin_id' => $admin->id,
+            'school_id' => $school->id,
+            'action' => $action,
+            'payload' => $payload,
+            'reason' => $reason ? mb_substr($reason, 0, 500) : null,
             'created_at' => now(),
         ]);
     }

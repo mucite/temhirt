@@ -19,6 +19,7 @@ class GuestUiLang
             : 'am';
         app()->setLocale($lang);
         view()->share('uiLang', $lang);
+
         return $next($request);
     }
 }

@@ -9,18 +9,21 @@ namespace App\Sms;
 final class Subjects
 {
     private const EN_TO_AM = [
-        'Mathematics'         => 'ሒሳብ',
-        'English'             => 'እንግሊዝኛ',
-        'Science'             => 'ሳይንስ',
-        'Amharic'             => 'አማርኛ',
-        'Social Studies'      => 'ማህበራዊ ጥናት',
-        'Art'                 => 'ስነ ጥበብ',
-        'Physical Education'  => 'ስፖርት',
+        'Mathematics' => 'ሒሳብ',
+        'English' => 'እንግሊዝኛ',
+        'Science' => 'ሳይንስ',
+        'Amharic' => 'አማርኛ',
+        'Social Studies' => 'ማህበራዊ ጥናት',
+        'Art' => 'ስነ ጥበብ',
+        'Physical Education' => 'ስፖርት',
     ];
 
     public static function localize(string $subject, string $lang): string
     {
-        if ($lang !== 'am') return $subject;
+        if ($lang !== 'am') {
+            return $subject;
+        }
+
         return self::EN_TO_AM[$subject] ?? $subject;
     }
 }

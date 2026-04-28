@@ -4,7 +4,10 @@ namespace App\Services;
 
 use App\Models\School;
 use App\Models\Subscription;
+use App\Models\User;
 use App\Support\EthiopianPhone;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -34,8 +37,8 @@ final class ChapaService
      * @var array<string, array{name:string, price:int, cadenceMonths:int, smsCredits?:int}>
      */
     public const PLANS = [
-        'school'    => ['name' => 'School Pass',          'price' => 11500, 'cadenceMonths' => 3],
-        'topup_1k'  => ['name' => 'SMS Top-up · 1,000',   'price' => 800,   'cadenceMonths' => 0, 'smsCredits' => 1000],
+        'school' => ['name' => 'School Pass',          'price' => 11500, 'cadenceMonths' => 3],
+        'topup_1k' => ['name' => 'SMS Top-up · 1,000',   'price' => 800,   'cadenceMonths' => 0, 'smsCredits' => 1000],
     ];
 
     public const BILLING_PERIOD_DAYS = 90;
@@ -48,18 +51,17 @@ final class ChapaService
     public const CHECKOUT_TTL_MINUTES = 50;
 
     /**
-     * @param string      $webhookBase Used for Chapa's server-to-server
-     *                                 callback. Must be the canonical
-     *                                 publicly-reachable URL (APP_URL).
-     * @param string|null $returnBase  Where the browser lands after
-     *                                 payment. Defaults to $webhookBase
-     *                                 if not supplied. Pass the live
-     *                                 request host so the user returns
-     *                                 to the same origin they came from
-     *                                 (cookies stay attached) — otherwise
-     *                                 they'll hit /login on a host where
-     *                                 their session cookie was never set.
-     *
+     * @param  string  $webhookBase  Used for Chapa's server-to-server
+     *                               callback. Must be the canonical
+     *                               publicly-reachable URL (APP_URL).
+     * @param  string|null  $returnBase  Where the browser lands after
+     *                                   payment. Defaults to $webhookBase
+     *                                   if not supplied. Pass the live
+     *                                   request host so the user returns
+     *                                   to the same origin they came from
+     *                                   (cookies stay attached) — otherwise
+     *                                   they'll hit /login on a host where
+     *                                   their session cookie was never set.
      * @return array{ok:bool, checkoutUrl?:string, txRef:string, error?:string}
      */
     public function initialize(string $schoolId, string $userId, string $plan, string $webhookBase, ?string $returnBase = null): array
@@ -73,29 +75,30 @@ final class ChapaService
         $apiKey = (string) config('services.chapa.secret_key', '');
         if ($apiKey === '') {
             Log::error('[CHAPA] CHAPA_SECRET_KEY is not set — cannot initialize checkout.');
+
             return [
-                'ok'    => false,
+                'ok' => false,
                 'txRef' => '',
                 'error' => 'Billing is not configured. Ask the platform admin to set CHAPA_SECRET_KEY.',
             ];
         }
 
         $school = School::find($schoolId);
-        $user   = \App\Models\User::find($userId);
+        $user = User::find($userId);
         if (! $school || ! $user) {
             return ['ok' => false, 'txRef' => '', 'error' => 'School or user not found'];
         }
 
-        $txRef = 'tmh_' . Str::lower(Str::random(8)) . '_' . substr(md5(uniqid()), 0, 12);
+        $txRef = 'tmh_'.Str::lower(Str::random(8)).'_'.substr(md5(uniqid()), 0, 12);
 
         // Pre-create the pending row so the webhook always finds it.
         Subscription::create([
-            'id'           => $txRef,
-            'school_id'    => $schoolId,
-            'plan'         => $plan,
-            'amount'       => $def['price'],
-            'currency'     => 'ETB',
-            'status'       => 'pending',
+            'id' => $txRef,
+            'school_id' => $schoolId,
+            'plan' => $plan,
+            'amount' => $def['price'],
+            'currency' => 'ETB',
+            'status' => 'pending',
             'initiated_by' => $userId,
         ]);
 
@@ -117,22 +120,24 @@ final class ChapaService
         $cleanDesc = preg_replace('/[^A-Za-z0-9 _.\-]+/u', ' ', $rawDesc) ?? '';
         $cleanDesc = preg_replace('/\s+/', ' ', $cleanDesc) ?? '';
         $cleanDesc = trim($cleanDesc);
-        if ($cleanDesc === '') $cleanDesc = 'School Pass';
+        if ($cleanDesc === '') {
+            $cleanDesc = 'School Pass';
+        }
 
         // Chapa accepts requests with only first_name/last_name/phone_number;
         // email is optional. We deliberately omit it because schools often
         // sign up with internal email domains that Chapa's email validator
         // rejects ("validation.email"). Phone is the durable identity here.
         $payload = [
-            'amount'       => (string) $def['price'],
-            'currency'     => 'ETB',
-            'tx_ref'       => $txRef,
+            'amount' => (string) $def['price'],
+            'currency' => 'ETB',
+            'tx_ref' => $txRef,
             'callback_url' => $webhookBase.'/api/webhooks/chapa',
-            'return_url'   => $returnBase.'/settings/billing?tx_ref='.urlencode($txRef),
-            'first_name'   => $names['first'],
-            'last_name'    => $names['last'],
-            'customization'=> [
-                'title'       => mb_substr('Temhirt', 0, 16),
+            'return_url' => $returnBase.'/settings/billing?tx_ref='.urlencode($txRef),
+            'first_name' => $names['first'],
+            'last_name' => $names['last'],
+            'customization' => [
+                'title' => mb_substr('Temhirt', 0, 16),
                 'description' => mb_substr($cleanDesc, 0, 50),
             ],
         ];
@@ -142,7 +147,7 @@ final class ChapaService
 
         try {
             Log::info('[CHAPA] init', ['tx_ref' => $txRef, 'phone' => $payload['phone_number'] ?? null]);
-            $res  = Http::withToken($apiKey)
+            $res = Http::withToken($apiKey)
                 ->acceptJson()
                 ->timeout(15)
                 ->retry(2, 200, throw: false)
@@ -156,13 +161,14 @@ final class ChapaService
                 // resume the same Chapa session instead of starting a new
                 // 11,500 ETB pending row from scratch.
                 Subscription::where('id', $txRef)->update([
-                    'checkout_url'        => $checkoutUrl,
+                    'checkout_url' => $checkoutUrl,
                     'checkout_expires_at' => now()->addMinutes(self::CHECKOUT_TTL_MINUTES),
                 ]);
+
                 return [
-                    'ok'          => true,
+                    'ok' => true,
                     'checkoutUrl' => $checkoutUrl,
-                    'txRef'       => $txRef,
+                    'txRef' => $txRef,
                 ];
             }
 
@@ -174,10 +180,12 @@ final class ChapaService
             $err = self::extractError($data);
             Log::warning('[CHAPA] init failed', ['tx_ref' => $txRef, 'http' => $res->status(), 'body' => $data]);
             $this->fail($txRef, $err);
+
             return ['ok' => false, 'txRef' => $txRef, 'error' => $err];
         } catch (\Throwable $e) {
             Log::error('[CHAPA] init exception', ['tx_ref' => $txRef, 'msg' => $e->getMessage()]);
             $this->fail($txRef, $e->getMessage());
+
             return ['ok' => false, 'txRef' => $txRef, 'error' => $e->getMessage()];
         }
     }
@@ -194,32 +202,36 @@ final class ChapaService
     public function activate(string $txRef, ?string $providerRef = null): array
     {
         $sub = Subscription::find($txRef);
-        if (! $sub) return ['ok' => false, 'error' => 'Subscription not found'];
+        if (! $sub) {
+            return ['ok' => false, 'error' => 'Subscription not found'];
+        }
         if ($sub->status === 'paid') {
             return ['ok' => true, 'alreadyApplied' => true, 'schoolId' => $sub->school_id];
         }
 
         $school = School::find($sub->school_id);
-        if (! $school) return ['ok' => false, 'error' => 'School not found'];
+        if (! $school) {
+            return ['ok' => false, 'error' => 'School not found'];
+        }
 
         $def = self::PLANS[$sub->plan] ?? null;
         if (($def['cadenceMonths'] ?? 0) === 0 && ! empty($def['smsCredits'])) {
             return $this->creditTopup($sub, $school, $def, $providerRef);
         }
 
-        $now      = now();
+        $now = now();
         $existing = $school->current_period_end?->getTimestamp() ?? 0;
-        $base     = $existing > $now->getTimestamp() ? $existing : $now->getTimestamp();
-        $periodEnd = \Carbon\Carbon::createFromTimestamp($base)->addDays(self::BILLING_PERIOD_DAYS);
+        $base = $existing > $now->getTimestamp() ? $existing : $now->getTimestamp();
+        $periodEnd = Carbon::createFromTimestamp($base)->addDays(self::BILLING_PERIOD_DAYS);
 
         $sub->update([
-            'status'       => 'paid',
+            'status' => 'paid',
             'provider_ref' => $providerRef ?? $sub->provider_ref,
-            'period_end'   => $periodEnd,
-            'paid_at'      => $now,
+            'period_end' => $periodEnd,
+            'paid_at' => $now,
         ]);
         $school->update([
-            'plan'               => $sub->plan,
+            'plan' => $sub->plan,
             'current_period_end' => $periodEnd,
         ]);
 
@@ -234,38 +246,38 @@ final class ChapaService
      * to avoid the read-modify-write race if anyone ever calls this
      * outside the webhook path.
      *
-     * @param array{name:string,price:int,cadenceMonths:int,smsCredits?:int} $def
+     * @param  array{name:string,price:int,cadenceMonths:int,smsCredits?:int}  $def
      */
     private function creditTopup(Subscription $sub, School $school, array $def, ?string $providerRef): array
     {
         $credits = (int) ($def['smsCredits'] ?? 0);
-        $now     = now();
+        $now = now();
 
         $sub->update([
-            'status'       => 'paid',
+            'status' => 'paid',
             'provider_ref' => $providerRef ?? $sub->provider_ref,
-            'paid_at'      => $now,
+            'paid_at' => $now,
         ]);
 
-        \Illuminate\Support\Facades\DB::table('schools')
+        DB::table('schools')
             ->where('id', $school->id)
             ->update([
-                'sms_topup_balance'  => \Illuminate\Support\Facades\DB::raw('sms_topup_balance + '.$credits),
+                'sms_topup_balance' => DB::raw('sms_topup_balance + '.$credits),
                 'topup_purchased_at' => $now,
             ]);
 
         return [
-            'ok'              => true,
-            'alreadyApplied'  => false,
-            'schoolId'        => $school->id,
-            'topupCredited'   => $credits,
+            'ok' => true,
+            'alreadyApplied' => false,
+            'schoolId' => $school->id,
+            'topupCredited' => $credits,
         ];
     }
 
     public function fail(string $txRef, string $reason): void
     {
         Subscription::where('id', $txRef)->update([
-            'status'       => 'failed',
+            'status' => 'failed',
             'provider_ref' => substr($reason, 0, 200),
         ]);
     }
@@ -290,7 +302,9 @@ final class ChapaService
     public function findResumablePending(string $schoolId, string $plan): ?Subscription
     {
         $def = self::PLANS[$plan] ?? null;
-        if (! $def) return null;
+        if (! $def) {
+            return null;
+        }
 
         return Subscription::where('school_id', $schoolId)
             ->where('plan', $plan)
@@ -310,9 +324,12 @@ final class ChapaService
     public function supersedePendings(string $schoolId, ?string $keepTxRef = null): int
     {
         $q = Subscription::where('school_id', $schoolId)->where('status', 'pending');
-        if ($keepTxRef) $q->where('id', '!=', $keepTxRef);
+        if ($keepTxRef) {
+            $q->where('id', '!=', $keepTxRef);
+        }
+
         return $q->update([
-            'status'       => 'cancelled',
+            'status' => 'cancelled',
             'provider_ref' => 'superseded by new checkout',
         ]);
     }
@@ -325,16 +342,17 @@ final class ChapaService
     public function cancelStalePendings(): int
     {
         $cutoff = now()->subMinutes(self::CHECKOUT_TTL_MINUTES);
+
         return Subscription::where('status', 'pending')
             ->where(function ($q) use ($cutoff) {
                 $q->where('checkout_expires_at', '<=', now())
-                  ->orWhere(function ($q2) use ($cutoff) {
-                      $q2->whereNull('checkout_expires_at')
-                         ->where('created_at', '<=', $cutoff);
-                  });
+                    ->orWhere(function ($q2) use ($cutoff) {
+                        $q2->whereNull('checkout_expires_at')
+                            ->where('created_at', '<=', $cutoff);
+                    });
             })
             ->update([
-                'status'       => 'cancelled',
+                'status' => 'cancelled',
                 'provider_ref' => 'checkout link expired',
             ]);
     }
@@ -344,11 +362,15 @@ final class ChapaService
         $secret = (string) config('services.chapa.webhook_secret', '');
         if ($secret === '') {
             Log::error('[CHAPA] CHAPA_WEBHOOK_SECRET is not set — rejecting webhook.');
+
             return false;
         }
-        if (! $header) return false;
+        if (! $header) {
+            return false;
+        }
 
         $expected = hash_hmac('sha256', $rawBody, $secret);
+
         return hash_equals($expected, $header);
     }
 
@@ -362,21 +384,30 @@ final class ChapaService
     {
         $candidates = [];
         $msg = $data['message'] ?? null;
-        if (is_string($msg) && $msg !== '') $candidates[] = ['', $msg];
+        if (is_string($msg) && $msg !== '') {
+            $candidates[] = ['', $msg];
+        }
         if (is_array($msg)) {
             foreach ($msg as $field => $errs) {
-                foreach ((array) $errs as $e) $candidates[] = [(string) $field, (string) $e];
+                foreach ((array) $errs as $e) {
+                    $candidates[] = [(string) $field, (string) $e];
+                }
             }
         }
         if (! empty($data['data']) && is_array($data['data'])) {
             foreach ($data['data'] as $field => $errs) {
-                foreach ((array) $errs as $e) $candidates[] = [(string) $field, (string) $e];
+                foreach ((array) $errs as $e) {
+                    $candidates[] = [(string) $field, (string) $e];
+                }
             }
         }
 
-        if (empty($candidates)) return 'Chapa rejected the request.';
+        if (empty($candidates)) {
+            return 'Chapa rejected the request.';
+        }
 
         [$field, $code] = $candidates[0];
+
         return self::friendlyError($field, $code);
     }
 
@@ -386,17 +417,19 @@ final class ChapaService
 
         // Most-seen Chapa validation strings, mapped to actionable copy.
         $map = [
-            'validation.email'        => "Chapa wouldn't accept the principal's email address. Update Settings → Account with a real email (e.g. gmail.com) and try again.",
-            'validation.required'     => "Chapa is missing a required field ({$field}). Fill in the school's profile and try again.",
-            'validation.numeric'      => "Chapa expected a number for {$field}.",
-            'validation.regex'        => "{$field} is in the wrong format for Chapa.",
-            'validation.phone'        => "Chapa rejected the phone number. Use international format like +251911000111.",
-            'validation.unique'       => "Chapa says this transaction reference was already used. Refresh the page and try again.",
-            'invalid api key'         => 'Your Chapa secret key is invalid. Double-check CHAPA_SECRET_KEY in .env.',
-            'unauthenticated.'        => 'Chapa rejected the API key. Double-check CHAPA_SECRET_KEY in .env.',
+            'validation.email' => "Chapa wouldn't accept the principal's email address. Update Settings → Account with a real email (e.g. gmail.com) and try again.",
+            'validation.required' => "Chapa is missing a required field ({$field}). Fill in the school's profile and try again.",
+            'validation.numeric' => "Chapa expected a number for {$field}.",
+            'validation.regex' => "{$field} is in the wrong format for Chapa.",
+            'validation.phone' => 'Chapa rejected the phone number. Use international format like +251911000111.',
+            'validation.unique' => 'Chapa says this transaction reference was already used. Refresh the page and try again.',
+            'invalid api key' => 'Your Chapa secret key is invalid. Double-check CHAPA_SECRET_KEY in .env.',
+            'unauthenticated.' => 'Chapa rejected the API key. Double-check CHAPA_SECRET_KEY in .env.',
         ];
 
-        if (isset($map[$code])) return $map[$code];
+        if (isset($map[$code])) {
+            return $map[$code];
+        }
 
         // Otherwise just return what Chapa said with the field name attached
         // so support has something to grep — better than swallowing it.
@@ -416,8 +449,13 @@ final class ChapaService
     {
         $parts = preg_split('/\s+/', trim($name)) ?: [];
         $parts = array_values(array_filter($parts, fn ($p) => $p !== ''));
-        if (count($parts) === 0) return ['first' => 'School', 'last' => 'Admin'];
-        if (count($parts) === 1) return ['first' => $parts[0], 'last' => $parts[0]];
+        if (count($parts) === 0) {
+            return ['first' => 'School', 'last' => 'Admin'];
+        }
+        if (count($parts) === 1) {
+            return ['first' => $parts[0], 'last' => $parts[0]];
+        }
+
         return ['first' => $parts[0], 'last' => implode(' ', array_slice($parts, 1))];
     }
 
@@ -429,7 +467,7 @@ final class ChapaService
             return ['ok' => false, 'status' => 'unconfigured', 'error' => 'CHAPA_SECRET_KEY is not set'];
         }
         try {
-            $res  = Http::withToken($apiKey)
+            $res = Http::withToken($apiKey)
                 ->acceptJson()
                 ->timeout(15)
                 ->retry(2, 200, throw: false)
@@ -445,15 +483,16 @@ final class ChapaService
 
             if (($data['status'] ?? null) === 'success' && $innerStatus === 'success') {
                 return [
-                    'ok'        => true,
-                    'status'    => 'success',
-                    'amount'    => (float) ($inner['amount'] ?? 0),
+                    'ok' => true,
+                    'status' => 'success',
+                    'amount' => (float) ($inner['amount'] ?? 0),
                     'reference' => $inner['reference'] ?? $inner['tx_ref'] ?? null,
                 ];
             }
             if (in_array($innerStatus, ['pending', 'processing'], true)) {
                 return ['ok' => true, 'status' => 'pending'];
             }
+
             return ['ok' => false, 'status' => 'failed',
                 'error' => $data['message'] ?? "status={$innerStatus}"];
         } catch (\Throwable $e) {

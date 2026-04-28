@@ -12,14 +12,15 @@ use Illuminate\Support\Facades\DB;
 class SmsLogController extends Controller
 {
     public const PER_PAGE = 50;
-    public const ALLOWED_TYPES = ['absent','grade','announce','fee','welcome','custom','note'];
+
+    public const ALLOWED_TYPES = ['absent', 'grade', 'announce', 'fee', 'welcome', 'custom', 'note'];
 
     public function show(Request $request)
     {
         $me = $request->attributes->get('me');
         $active = $request->attributes->get('activeClass');
 
-        $statusFilter = in_array($request->query('status'), ['pending','sent','delivered','failed','skipped'], true)
+        $statusFilter = in_array($request->query('status'), ['pending', 'sent', 'delivered', 'failed', 'skipped'], true)
             ? $request->query('status') : null;
         $typeFilter = in_array($request->query('type'), self::ALLOWED_TYPES, true)
             ? $request->query('type') : null;
@@ -31,7 +32,9 @@ class SmsLogController extends Controller
         $senderFilter = null;
         if ($me->isPrincipal() && ($s = $request->query('sender'))) {
             $exists = User::where('id', $s)->where('school_id', $me->school_id)->exists();
-            if ($exists) $senderFilter = $s;
+            if ($exists) {
+                $senderFilter = $s;
+            }
         }
 
         // "All SMS to this parent" filter — ?recipient=<phone>. Used by
@@ -83,16 +86,28 @@ class SmsLogController extends Controller
 
         $applyScope = function ($query) use ($me, $allowedRelated, $activeRelated) {
             $query->where('school_id', $me->school_id);
-            if ($allowedRelated !== null) $query->whereIn('related_id', $allowedRelated);
-            if ($activeRelated  !== null) $query->whereIn('related_id', $activeRelated);
+            if ($allowedRelated !== null) {
+                $query->whereIn('related_id', $allowedRelated);
+            }
+            if ($activeRelated !== null) {
+                $query->whereIn('related_id', $activeRelated);
+            }
         };
 
         $base = SmsMessage::query();
         $applyScope($base);
-        if ($statusFilter)    $base->where('status', $statusFilter);
-        if ($typeFilter)      $base->where('type', $typeFilter);
-        if ($senderFilter)    $base->where('sent_by', $senderFilter);
-        if ($recipientFilter) $base->where('recipient_phone', $recipientFilter);
+        if ($statusFilter) {
+            $base->where('status', $statusFilter);
+        }
+        if ($typeFilter) {
+            $base->where('type', $typeFilter);
+        }
+        if ($senderFilter) {
+            $base->where('sent_by', $senderFilter);
+        }
+        if ($recipientFilter) {
+            $base->where('recipient_phone', $recipientFilter);
+        }
 
         // Status totals reflect visibility/active-class scope only — they
         // don't change as the user toggles status/type chips, which keeps
@@ -101,7 +116,7 @@ class SmsLogController extends Controller
         $applyScope($countQ);
         $rows = $countQ->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status')->all();
         $counts = array_merge(
-            ['pending'=>0,'sent'=>0,'delivered'=>0,'failed'=>0,'skipped'=>0],
+            ['pending' => 0, 'sent' => 0, 'delivered' => 0, 'failed' => 0, 'skipped' => 0],
             array_map('intval', $rows),
         );
 
@@ -140,14 +155,14 @@ class SmsLogController extends Controller
         }
 
         return view('sms-log', [
-            'messages'        => $messages,
-            'counts'          => $counts,
-            'statusFilter'    => $statusFilter,
-            'typeFilter'      => $typeFilter,
-            'senderFilter'    => $senderFilter,
+            'messages' => $messages,
+            'counts' => $counts,
+            'statusFilter' => $statusFilter,
+            'typeFilter' => $typeFilter,
+            'senderFilter' => $senderFilter,
             'recipientFilter' => $recipientFilter,
-            'topSenders'      => $topSenders,
-            'topRecipients'   => $topRecipients,
+            'topSenders' => $topSenders,
+            'topRecipients' => $topRecipients,
         ]);
     }
 }

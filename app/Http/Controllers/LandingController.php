@@ -28,7 +28,9 @@ class LandingController extends Controller
      */
     public function index(Request $request)
     {
-        if ($redirect = $this->redirectAuthed($request)) return $redirect;
+        if ($redirect = $this->redirectAuthed($request)) {
+            return $redirect;
+        }
 
         // Pin locale by URL on the landing — overrides cookie, so a
         // first-time visitor from Google sees the Amharic version even
@@ -40,7 +42,9 @@ class LandingController extends Controller
 
     public function indexEn(Request $request)
     {
-        if ($redirect = $this->redirectAuthed($request)) return $redirect;
+        if ($redirect = $this->redirectAuthed($request)) {
+            return $redirect;
+        }
 
         app()->setLocale('en');
 
@@ -56,6 +60,7 @@ class LandingController extends Controller
                 return redirect('/dashboard');
             }
         }
+
         return null;
     }
 
@@ -67,6 +72,7 @@ class LandingController extends Controller
     private function renderLanding(string $locale)
     {
         $response = response()->view('landing.index', ['localeForUrl' => $locale]);
+
         return $response
             ->header('Cache-Control', 'public, max-age=300, s-maxage=600, must-revalidate')
             ->header('Last-Modified', gmdate('D, d M Y H:i:s', filemtime(resource_path('views/landing/index.blade.php'))).' GMT');
@@ -91,8 +97,8 @@ class LandingController extends Controller
     {
         $base = url('/');
         $bilingualAlternates = [
-            'am'        => "{$base}/",
-            'en'        => "{$base}/en",
+            'am' => "{$base}/",
+            'en' => "{$base}/en",
             'x-default' => "{$base}/",
         ];
 
@@ -114,9 +120,9 @@ class LandingController extends Controller
     public function sitemap()
     {
         $today = now()->toDateString();
-        $urls  = self::publicUrls();
+        $urls = self::publicUrls();
 
-        $xml  = '<?xml version="1.0" encoding="UTF-8"?>'."\n";
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n";
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'."\n";
         foreach ($urls as [$loc, $alts, $priority, $freq]) {
             $xml .= "  <url>\n";

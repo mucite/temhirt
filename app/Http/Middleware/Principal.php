@@ -15,6 +15,7 @@ class Principal
         if (! $me || ! $me->isPrincipal()) {
             abort(403, 'Principal access required');
         }
+
         return $next($request);
     }
 }

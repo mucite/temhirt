@@ -9,6 +9,7 @@ use App\Services\SmsService;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -23,9 +24,10 @@ class AppServiceProvider extends ServiceProvider
         // under App\Services\Sms\ and one match arm here.
         $this->app->singleton(SmsGateway::class, function () {
             $driver = (string) config('services.sms.driver', 'afromessage');
+
             return match ($driver) {
-                'afromessage' => new AfroGateway(),
-                default       => throw new \RuntimeException("Unknown SMS driver: {$driver}"),
+                'afromessage' => new AfroGateway,
+                default => throw new \RuntimeException("Unknown SMS driver: {$driver}"),
             };
         });
     }
@@ -37,8 +39,8 @@ class AppServiceProvider extends ServiceProvider
         // length + at least one letter + one number — strong enough to
         // resist trivial attacks without locking out non-tech-savvy
         // principals with overly complex rules.
-        \Illuminate\Validation\Rules\Password::defaults(function () {
-            return \Illuminate\Validation\Rules\Password::min(8)->letters()->numbers();
+        Password::defaults(function () {
+            return Password::min(8)->letters()->numbers();
         });
 
         // Cookie names that must NOT be encrypted by Laravel.

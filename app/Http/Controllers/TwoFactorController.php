@@ -35,6 +35,7 @@ class TwoFactorController extends Controller
             return redirect()->route('login')
                 ->with('error', __('auth.tfa.expired'));
         }
+
         return view('auth.two-factor', ['pending' => true]);
     }
 
@@ -52,6 +53,7 @@ class TwoFactorController extends Controller
         $user = User::find($pending['user_id']);
         if (! $user || ! $user->hasTotpEnabled()) {
             Cache::forget(self::pendingKey($request));
+
             return redirect()->route('login');
         }
 
@@ -60,6 +62,7 @@ class TwoFactorController extends Controller
         }
 
         Cache::forget(self::pendingKey($request));
+
         return $auth->beginSessionPublic($user, $pending['next'] ?? '/dashboard');
     }
 
@@ -74,7 +77,7 @@ class TwoFactorController extends Controller
 
         // Stash a fresh secret on the session for this enrollment — only
         // commit to the DB after the user proves they can read it back.
-        $g2fa  = new Google2FA();
+        $g2fa = new Google2FA;
         $secret = session('tfa.setup.secret') ?: $g2fa->generateSecretKey();
         session(['tfa.setup.secret' => $secret]);
 
@@ -92,14 +95,16 @@ class TwoFactorController extends Controller
 
         return view('auth.two-factor-setup', [
             'secret' => $secret,
-            'qrSrc'  => $qr,
+            'qrSrc' => $qr,
         ]);
     }
 
     public function submitSetup(Request $request)
     {
         $me = $request->attributes->get('me');
-        if ($me->hasTotpEnabled()) return redirect()->route('admin.dashboard');
+        if ($me->hasTotpEnabled()) {
+            return redirect()->route('admin.dashboard');
+        }
 
         $secret = session('tfa.setup.secret');
         if (! $secret) {
@@ -109,7 +114,7 @@ class TwoFactorController extends Controller
 
         $data = $request->validate(['code' => 'required|string|min:6|max:6']);
 
-        $g2fa = new Google2FA();
+        $g2fa = new Google2FA;
         // Window of 1 = ±30s tolerance; covers typical phone clock skew.
         if (! $g2fa->verifyKey($secret, $data['code'], 1)) {
             return back()->with('error', __('auth.tfa.invalid'));
@@ -124,14 +129,15 @@ class TwoFactorController extends Controller
         // casts apply. Mass builder updates (User::where->update) bypass casts
         // and would write plaintext, then DecryptException on read.
         $fresh = User::find($me->id);
-        $fresh->totp_secret     = $secret;
+        $fresh->totp_secret = $secret;
         $fresh->totp_enabled_at = now();
-        $fresh->totp_recovery   = $hashed;
+        $fresh->totp_recovery = $hashed;
         $fresh->save();
 
         // Show plain codes ONCE — user must print/save before continuing.
         // Stashed on flash so refreshing the destination doesn't leak.
         session()->forget('tfa.setup.secret');
+
         return redirect()->route('admin.security.recovery')
             ->with('tfa.recovery.codes', $plain);
     }
@@ -142,6 +148,7 @@ class TwoFactorController extends Controller
         if (! $codes) {
             return redirect()->route('admin.dashboard');
         }
+
         return view('auth.two-factor-recovery', ['codes' => $codes]);
     }
 
@@ -156,10 +163,11 @@ class TwoFactorController extends Controller
         }
         // Eloquent instance save so the encrypted casts run on the way down.
         $fresh = User::find($me->id);
-        $fresh->totp_secret     = null;
+        $fresh->totp_secret = null;
         $fresh->totp_enabled_at = null;
-        $fresh->totp_recovery   = null;
+        $fresh->totp_recovery = null;
         $fresh->save();
+
         return back()->with('toast', __('auth.tfa.disable.done'));
     }
 
@@ -173,7 +181,7 @@ class TwoFactorController extends Controller
     {
         $code = trim($code);
 
-        $g2fa = new Google2FA();
+        $g2fa = new Google2FA;
         if (mb_strlen($code) === 6 && ctype_digit($code)) {
             return (bool) $g2fa->verifyKey($user->totp_secret, $code, 1);
         }
@@ -188,9 +196,11 @@ class TwoFactorController extends Controller
                 $fresh = User::find($user->id);
                 $fresh->totp_recovery = $codes;
                 $fresh->save();
+
                 return true;
             }
         }
+
         return false;
     }
 
@@ -207,7 +217,7 @@ class TwoFactorController extends Controller
     {
         Cache::put(self::pendingKey($request), [
             'user_id' => $user->id,
-            'next'    => $next,
+            'next' => $next,
             'started' => now()->toIso8601String(),
         ], self::PENDING_TTL);
     }

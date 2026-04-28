@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\TenantContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,8 +13,11 @@ class School extends Model
     use HasUuids;
 
     protected $table = 'schools';
+
     public $timestamps = false;
+
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
@@ -26,17 +31,17 @@ class School extends Model
     ];
 
     protected $casts = [
-        'trial_ends_at'      => 'datetime',
+        'trial_ends_at' => 'datetime',
         'current_period_end' => 'datetime',
-        'kyc_verified_at'    => 'datetime',
-        'created_at'         => 'datetime',
+        'kyc_verified_at' => 'datetime',
+        'created_at' => 'datetime',
         'topup_purchased_at' => 'datetime',
-        'sms_topup_balance'  => 'integer',
-        'suspended_at'       => 'datetime',
-        'subjects'           => 'array',
-        'grade_levels'       => 'array',
-        'sections'           => 'array',
-        'class_days'         => 'array',
+        'sms_topup_balance' => 'integer',
+        'suspended_at' => 'datetime',
+        'subjects' => 'array',
+        'grade_levels' => 'array',
+        'sections' => 'array',
+        'class_days' => 'array',
     ];
 
     /**
@@ -71,10 +76,13 @@ class School extends Model
     public function effectiveClassDays(): array
     {
         $d = $this->class_days;
-        if (! is_array($d) || empty($d)) return self::DEFAULT_CLASS_DAYS;
+        if (! is_array($d) || empty($d)) {
+            return self::DEFAULT_CLASS_DAYS;
+        }
         $clean = collect($d)->map(fn ($x) => (int) $x)
             ->filter(fn ($x) => $x >= 0 && $x <= 6)
             ->unique()->values()->all();
+
         return empty($clean) ? self::DEFAULT_CLASS_DAYS : $clean;
     }
 
@@ -84,14 +92,17 @@ class School extends Model
 
     private function holidayDateSet(): array
     {
-        if ($this->holidayDateCache !== null) return $this->holidayDateCache;
+        if ($this->holidayDateCache !== null) {
+            return $this->holidayDateCache;
+        }
         // Run outside the tenant scope so isClassDay() returns the correct
         // answer in CLI / cron / webhook paths where TenantContext is unset
         // (or set to a different school). The where('school_id', ...) below
         // is the actual tenant guard.
-        $rows = \App\Support\TenantContext::runWithout(
+        $rows = TenantContext::runWithout(
             fn () => Holiday::where('school_id', $this->id)->pluck('date')->all()
         );
+
         return $this->holidayDateCache = array_flip($rows);
     }
 
@@ -108,8 +119,11 @@ class School extends Model
      */
     public function isClassDay(\DateTimeInterface $date): bool
     {
-        $d = \Carbon\CarbonImmutable::instance($date)->setTimezone('Africa/Addis_Ababa');
-        if (! in_array($d->dayOfWeek, $this->effectiveClassDays(), true)) return false;
+        $d = CarbonImmutable::instance($date)->setTimezone('Africa/Addis_Ababa');
+        if (! in_array($d->dayOfWeek, $this->effectiveClassDays(), true)) {
+            return false;
+        }
+
         return ! isset($this->holidayDateSet()[$d->toDateString()]);
     }
 
@@ -126,6 +140,7 @@ class School extends Model
     public function effectiveSmsSender(): ?string
     {
         $s = trim((string) $this->sms_sender);
+
         return ($s === '' || $s === 'SCHOOL') ? null : $s;
     }
 
@@ -145,8 +160,11 @@ class School extends Model
         $all = is_array($this->subjects) ? $this->subjects : [];
         if ($gradeLevel !== null && isset($all[$gradeLevel]) && is_array($all[$gradeLevel])) {
             $list = array_values(array_filter(array_map('trim', $all[$gradeLevel])));
-            if (! empty($list)) return $list;
+            if (! empty($list)) {
+                return $list;
+            }
         }
+
         // Platform defaults — keep in sync with App\Sms\Subjects::EN_TO_AM keys.
         return ['Mathematics', 'English', 'Science', 'Amharic', 'Social Studies', 'Art', 'Physical Education'];
     }
@@ -157,14 +175,20 @@ class School extends Model
      */
     public function hasCustomSubjects(?string $gradeLevel = null): bool
     {
-        if (! is_array($this->subjects)) return false;
+        if (! is_array($this->subjects)) {
+            return false;
+        }
         if ($gradeLevel !== null) {
             $list = $this->subjects[$gradeLevel] ?? [];
+
             return is_array($list) && count(array_filter($list)) > 0;
         }
         foreach ($this->subjects as $list) {
-            if (is_array($list) && count(array_filter($list)) > 0) return true;
+            if (is_array($list) && count(array_filter($list)) > 0) {
+                return true;
+            }
         }
+
         return false;
     }
 
@@ -192,6 +216,7 @@ class School extends Model
         $list = is_array($this->sections)
             ? array_values(array_filter(array_map(fn ($s) => trim((string) $s), $this->sections)))
             : [];
+
         return ! empty($list) ? $list : ['A', 'B'];
     }
 
@@ -205,10 +230,33 @@ class School extends Model
         return is_array($this->sections) && count(array_filter($this->sections)) > 0;
     }
 
-    public function users():        HasMany { return $this->hasMany(User::class); }
-    public function classes():      HasMany { return $this->hasMany(SchoolClass::class); }
-    public function students():     HasMany { return $this->hasMany(Student::class); }
-    public function announcements():HasMany { return $this->hasMany(Announcement::class); }
-    public function smsMessages():  HasMany { return $this->hasMany(SmsMessage::class); }
-    public function subscriptions():HasMany { return $this->hasMany(Subscription::class); }
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    public function classes(): HasMany
+    {
+        return $this->hasMany(SchoolClass::class);
+    }
+
+    public function students(): HasMany
+    {
+        return $this->hasMany(Student::class);
+    }
+
+    public function announcements(): HasMany
+    {
+        return $this->hasMany(Announcement::class);
+    }
+
+    public function smsMessages(): HasMany
+    {
+        return $this->hasMany(SmsMessage::class);
+    }
+
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
 }

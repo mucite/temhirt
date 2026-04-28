@@ -26,9 +26,9 @@ class AccountController extends Controller
         $me = $request->attributes->get('me');
 
         $data = $request->validate([
-            'name'             => 'required|string|max:255',
+            'name' => 'required|string|max:255',
             'current_password' => 'nullable|string',
-            'new_password'     => ['nullable', 'string', Password::defaults()],
+            'new_password' => ['nullable', 'string', Password::defaults()],
         ]);
 
         $patch = ['name' => $data['name']];
@@ -43,7 +43,9 @@ class AccountController extends Controller
         // Eloquent save() so future encrypted casts (if any get added to
         // these columns later) apply. Mass builder ->update would skip them.
         $fresh = User::find($me->id);
-        foreach ($patch as $k => $v) $fresh->{$k} = $v;
+        foreach ($patch as $k => $v) {
+            $fresh->{$k} = $v;
+        }
         $fresh->save();
 
         return back()->with('toast', __('common.saved'));

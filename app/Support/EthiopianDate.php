@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use Andegna\Constants;
 use Andegna\DateTime as EthDateTime;
+use Andegna\DateTimeFactory;
 use Carbon\Carbon;
 use DateTime;
 use DateTimeInterface;
@@ -23,8 +25,8 @@ final class EthiopianDate
     /** Latin transliteration of EC months 1..13, used for the `en` locale. */
     private const MONTHS_EN = [
         1 => 'Meskerem', 'Tikimt',  'Hidar',  'Tahsas',
-             'Tir',      'Yakatit', 'Magabit','Miyazya',
-             'Genbot',   'Sene',    'Hamle',  'Nahase', 'Pagume',
+        'Tir',      'Yakatit', 'Magabit', 'Miyazya',
+        'Genbot',   'Sene',    'Hamle',  'Nahase', 'Pagume',
     ];
 
     /** Latin transliteration of EC weekdays. Andegna's getDayOfWeek() returns
@@ -49,7 +51,9 @@ final class EthiopianDate
      */
     public static function format(DateTimeInterface|string|null $date, string $style = 'short', ?string $locale = null): string
     {
-        if ($date === null) return '';
+        if ($date === null) {
+            return '';
+        }
         if (! $date instanceof DateTimeInterface) {
             $date = Carbon::parse($date);
         }
@@ -66,31 +70,32 @@ final class EthiopianDate
         // and month names.
         if ($locale === 'am') {
             $spec = match ($style) {
-                'long'      => 'F j, Y',
-                'short'     => 'j/n/Y',
+                'long' => 'F j, Y',
+                'short' => 'j/n/Y',
                 'date_time' => 'j/n/Y, H:i',
-                'weekday'   => 'l፣ F j',
-                default     => $style,
+                'weekday' => 'l፣ F j',
+                default => $style,
             };
+
             return $eth->format($spec);
         }
 
         // Other locales (en/…): same EC numbers, with Latin transliteration
         // for month and weekday names. Built piecewise to avoid Andegna's
         // formatter parsing letters inside our substituted English words.
-        $day     = $eth->getDay();
+        $day = $eth->getDay();
         $monthNo = $eth->getMonth();
-        $year    = $eth->getYear();
+        $year = $eth->getYear();
         $monthEn = self::MONTHS_EN[$monthNo] ?? '';
-        $wdayEn  = self::WEEKDAYS_EN[$eth->getDayOfWeek()] ?? '';
-        $time    = $native->format('H:i');
+        $wdayEn = self::WEEKDAYS_EN[$eth->getDayOfWeek()] ?? '';
+        $time = $native->format('H:i');
 
         return match ($style) {
-            'long'      => "{$monthEn} {$day}, {$year}",
-            'short'     => "{$day}/{$monthNo}/{$year}",
+            'long' => "{$monthEn} {$day}, {$year}",
+            'short' => "{$day}/{$monthNo}/{$year}",
             'date_time' => "{$day}/{$monthNo}/{$year}, {$time}",
-            'weekday'   => "{$wdayEn}, {$monthEn} {$day}",
-            default     => "{$day}/{$monthNo}/{$year}",
+            'weekday' => "{$wdayEn}, {$monthEn} {$day}",
+            default => "{$day}/{$monthNo}/{$year}",
         };
     }
 
@@ -103,6 +108,7 @@ final class EthiopianDate
     public static function fromGregorian(int $y, int $m, int $d): array
     {
         $eth = new EthDateTime(new DateTime(sprintf('%04d-%02d-%02d', $y, $m, $d)));
+
         return [$eth->getYear(), $eth->getMonth(), $eth->getDay()];
     }
 
@@ -113,15 +119,17 @@ final class EthiopianDate
      */
     public static function toGregorianIso(int $ecYear, int $ecMonth, int $ecDay): string
     {
-        $eth = \Andegna\DateTimeFactory::of($ecYear, $ecMonth, $ecDay);
+        $eth = DateTimeFactory::of($ecYear, $ecMonth, $ecDay);
+
         return $eth->toGregorian()->format('Y-m-d');
     }
 
     /** Returns the EC components for the given moment ('now' by default). */
     public static function nowEc(?DateTimeInterface $now = null): array
     {
-        $now ??= new DateTime();
+        $now ??= new DateTime;
         $eth = new EthDateTime($now instanceof DateTime ? $now : new DateTime('@'.$now->getTimestamp()));
+
         return [$eth->getYear(), $eth->getMonth(), $eth->getDay(), $eth->isLeapYear()];
     }
 
@@ -133,7 +141,7 @@ final class EthiopianDate
     public static function monthNames(string $locale = 'am'): array
     {
         return $locale === 'am'
-            ? \Andegna\Constants::MONTHS_NAME
+            ? Constants::MONTHS_NAME
             : self::MONTHS_EN;
     }
 }

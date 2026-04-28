@@ -67,7 +67,7 @@ class SecurityHeaders
             "frame-ancestors 'self'",
             "base-uri 'self'",
             "object-src 'none'",
-            "upgrade-insecure-requests",
+            'upgrade-insecure-requests',
         ]);
         $response->headers->set('Content-Security-Policy', $csp);
 

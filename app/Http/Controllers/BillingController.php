@@ -31,7 +31,7 @@ class BillingController extends Controller
             }
         }
 
-        $status     = BillingGate::status($me->school_id);
+        $status = BillingGate::status($me->school_id);
         $recentSubs = Subscription::where('school_id', $me->school_id)
             ->orderByDesc('created_at')->limit(5)->get();
 
@@ -45,16 +45,16 @@ class BillingController extends Controller
         // verify call above will have already flipped the row to paid.
         $resumable = $chapa->findResumablePending($me->school_id, 'school');
 
-        $plan      = ChapaService::PLANS['school'];
+        $plan = ChapaService::PLANS['school'];
         $topupPlan = ChapaService::PLANS['topup_1k'] ?? null;
 
         return view('settings.billing', [
-            'status'     => $status,
+            'status' => $status,
             'recentSubs' => $recentSubs,
-            'justPaid'   => $justPaid,
-            'resumable'  => $resumable,
-            'plan'       => $plan,
-            'topupPlan'  => $topupPlan,
+            'justPaid' => $justPaid,
+            'resumable' => $resumable,
+            'plan' => $plan,
+            'topupPlan' => $topupPlan,
         ]);
     }
 
@@ -92,7 +92,7 @@ class BillingController extends Controller
         //     now, otherwise the tmh_session cookie won't be sent on
         //     return and they'd hit /login instead of /settings/billing.
         $webhookBase = config('app.url') ?: $request->getSchemeAndHttpHost();
-        $returnBase  = $request->getSchemeAndHttpHost();
+        $returnBase = $request->getSchemeAndHttpHost();
         $r = $chapa->initialize($me->school_id, $me->id, 'school', $webhookBase, $returnBase);
 
         if (! $r['ok']) {
@@ -120,6 +120,7 @@ class BillingController extends Controller
     {
         $me = $request->attributes->get('me');
         $chapa->supersedePendings($me->school_id);
+
         return redirect()->route('settings.billing')
             ->with('toast', __('bill.pendingCancelled'));
     }
@@ -155,7 +156,7 @@ class BillingController extends Controller
         }
 
         $webhookBase = config('app.url') ?: $request->getSchemeAndHttpHost();
-        $returnBase  = $request->getSchemeAndHttpHost();
+        $returnBase = $request->getSchemeAndHttpHost();
         $r = $chapa->initialize($me->school_id, $me->id, 'topup_1k', $webhookBase, $returnBase);
 
         if (! $r['ok']) {

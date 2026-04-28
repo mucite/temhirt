@@ -21,18 +21,20 @@ class StudentUpdateRequest extends FormRequest
     {
         if ($raw = $this->input('parent_phone')) {
             $normalized = EthiopianPhone::normalize($raw);
-            if ($normalized) $this->merge(['parent_phone' => $normalized]);
+            if ($normalized) {
+                $this->merge(['parent_phone' => $normalized]);
+            }
         }
     }
 
     public function rules(): array
     {
         return [
-            'name'             => 'sometimes|string|min:2|max:100',
-            'parent_name'      => 'sometimes|string|min:2|max:100',
-            'parent_phone'     => 'sometimes|regex:/^0\d{9}$/',
-            'class_id'         => 'sometimes|string',
-            'parent_language'  => 'sometimes|in:am,en',
+            'name' => 'sometimes|string|min:2|max:100',
+            'parent_name' => 'sometimes|string|min:2|max:100',
+            'parent_phone' => 'sometimes|regex:/^0\d{9}$/',
+            'class_id' => 'sometimes|string',
+            'parent_language' => 'sometimes|in:am,en',
         ];
     }
 }

@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Schema;
  * Composite indexes covering the actual query shapes the controllers run.
  * Each one is justified by a real call site — no speculative coverage.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         // Dashboard's present/absent counts and AttendanceController::show
@@ -29,10 +30,10 @@ return new class extends Migration {
         // (school_id, status) and (school_id, type). The single-column
         // status/created_at indexes don't compose well for these.
         Schema::table('sms_messages', function (Blueprint $t) {
-            $t->index('related_id',                       'sms_related_idx');
-            $t->index(['school_id', 'status'],            'sms_school_status_idx');
-            $t->index(['school_id', 'type'],              'sms_school_type_idx');
-            $t->index(['school_id', 'created_at'],        'sms_school_created_idx');
+            $t->index('related_id', 'sms_related_idx');
+            $t->index(['school_id', 'status'], 'sms_school_status_idx');
+            $t->index(['school_id', 'type'], 'sms_school_type_idx');
+            $t->index(['school_id', 'created_at'], 'sms_school_created_idx');
         });
 
         // Student profile shows recent grades; settings.grades may filter by
@@ -40,14 +41,14 @@ return new class extends Migration {
         // covers most reads but adding created_at lets MySQL skip the sort.
         Schema::table('grades', function (Blueprint $t) {
             $t->index(['student_id', 'created_at'], 'grades_student_created_idx');
-            $t->index(['class_id', 'subject'],       'grades_class_subject_idx');
+            $t->index(['class_id', 'subject'], 'grades_class_subject_idx');
         });
 
         // Announcements list orders by created_at within a school; the
         // school_id index alone forces a sort.
         Schema::table('announcements', function (Blueprint $t) {
             $t->index(['school_id', 'created_at'], 'announcements_school_created_idx');
-            $t->index('class_id',                   'announcements_class_idx');
+            $t->index('class_id', 'announcements_class_idx');
         });
     }
 

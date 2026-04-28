@@ -1,0 +1,33 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - phpstan-baseline.neon
+
+parameters:
+    # Level 5 is a sensible Laravel-app starting line: catches missing types,
+    # bad nullable handling, undefined methods/properties, dead code. Higher
+    # levels (6-9) demand more aggressive type annotations than this codebase
+    # currently has — raise after a baseline pass.
+    level: 5
+
+    paths:
+        - app
+        - routes
+        - tests
+        - database/migrations
+
+    # Lock down test runs to the same dirs CI cares about. Anything outside
+    # is third-party code we don't ship guarantees for.
+    excludePaths:
+        - vendor
+        - bootstrap/cache
+        - storage
+        - node_modules
+        - public/build
+
+    # Capture the current state of analyser findings as accepted, so CI fails
+    # only on NEW issues introduced after this point. The baseline is loaded
+    # only if it exists — generate or refresh with:
+    #   ./vendor/bin/phpstan analyse --generate-baseline phpstan-baseline.neon
+
+    # Treat any PHP error reporting (E_DEPRECATED etc.) as analysis findings.
+    reportUnmatchedIgnoredErrors: false

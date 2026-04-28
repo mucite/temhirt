@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Log;
  */
 final class AfroGateway implements SmsGateway
 {
-    private const ENDPOINT      = 'https://api.afromessage.com/api/send';
+    private const ENDPOINT = 'https://api.afromessage.com/api/send';
+
     private const BULK_ENDPOINT = 'https://api.afromessage.com/api/bulk_send';
 
     public function send(string $to, string $body, ?string $senderOverride = null): array
@@ -27,8 +28,8 @@ final class AfroGateway implements SmsGateway
             $res = Http::withToken($apiKey)
                 ->timeout(10)
                 ->get(self::ENDPOINT, [
-                    'sender'  => $sender,
-                    'to'      => $to,
+                    'sender' => $sender,
+                    'to' => $to,
                     'message' => $body,
                 ]);
 
@@ -41,12 +42,13 @@ final class AfroGateway implements SmsGateway
             if (! is_array($data)) {
                 $snippet = mb_substr(preg_replace('/\s+/', ' ', $raw), 0, 200);
                 Log::warning('[SMS] provider returned non-JSON', ['status' => $res->status(), 'body' => $raw]);
+
                 return ['success' => false, 'error' => "SMS provider non-JSON ({$res->status()}): {$snippet}"];
             }
 
             if (($data['acknowledge'] ?? null) === 'success') {
                 return [
-                    'success'     => true,
+                    'success' => true,
                     'providerRef' => $data['response']['message_id'] ?? null,
                 ];
             }
@@ -54,6 +56,7 @@ final class AfroGateway implements SmsGateway
             $reason = $data['response']['errors'][0]['description']
                 ?? $data['message']
                 ?? "status {$res->status()}";
+
             return ['success' => false, 'error' => "SMS provider: {$reason}"];
         } catch (\Throwable $e) {
             return ['success' => false, 'error' => $e->getMessage()];
@@ -63,7 +66,7 @@ final class AfroGateway implements SmsGateway
     public function bulkSendSameBody(array $phones, string $body, ?string $senderOverride = null, ?string $campaignName = null): array
     {
         return $this->bulkPost([
-            'to'      => array_values($phones),
+            'to' => array_values($phones),
             'message' => $body,
         ], $senderOverride, $campaignName, count($phones));
     }
@@ -71,6 +74,7 @@ final class AfroGateway implements SmsGateway
     public function bulkSendPersonalized(array $items, ?string $senderOverride = null, ?string $campaignName = null): array
     {
         $to = array_map(fn ($i) => ['to' => $i['phone'], 'message' => $i['body']], $items);
+
         return $this->bulkPost(['to' => $to], $senderOverride, $campaignName, count($items));
     }
 
@@ -87,7 +91,7 @@ final class AfroGateway implements SmsGateway
         // The Bearer JWT already encodes the identifier — passing a `from`
         // makes AfroMessage return 401-12.
         $body = array_merge($payload, [
-            'sender'   => $sender,
+            'sender' => $sender,
             'campaign' => $campaignName ?: 'temhirt_'.now()->format('Ymd_His'),
         ]);
 
@@ -102,12 +106,13 @@ final class AfroGateway implements SmsGateway
             if (! is_array($data)) {
                 $snippet = mb_substr(preg_replace('/\s+/', ' ', $res->body() ?: ''), 0, 200);
                 Log::warning('[SMS] provider returned non-JSON (bulk)', ['status' => $res->status(), 'body' => $res->body() ?: '']);
+
                 return ['success' => false, 'error' => "SMS provider bulk non-JSON ({$res->status()}): {$snippet}"];
             }
 
             if (($data['acknowledge'] ?? null) === 'success') {
                 return [
-                    'success'    => true,
+                    'success' => true,
                     'campaignId' => $data['response']['campaign_id'] ?? null,
                 ];
             }
@@ -116,6 +121,7 @@ final class AfroGateway implements SmsGateway
                 ?? $data['response']['message']
                 ?? $data['message']
                 ?? "status {$res->status()}";
+
             return ['success' => false, 'error' => "SMS provider bulk: {$reason}"];
         } catch (\Throwable $e) {
             return ['success' => false, 'error' => $e->getMessage()];

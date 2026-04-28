@@ -12,7 +12,9 @@ class User extends Model
     use HasUuids;
 
     public $timestamps = false;
+
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
@@ -26,45 +28,52 @@ class User extends Model
     protected $hidden = ['password_hash', 'totp_secret', 'totp_recovery'];
 
     protected $casts = [
-        'created_at'         => 'datetime',
-        'deactivated_at'     => 'datetime',
-        'phone_verified_at'  => 'datetime',
-        'email_verified_at'  => 'datetime',
-        'totp_enabled_at'    => 'datetime',
+        'created_at' => 'datetime',
+        'deactivated_at' => 'datetime',
+        'phone_verified_at' => 'datetime',
+        'email_verified_at' => 'datetime',
+        'totp_enabled_at' => 'datetime',
         // Encrypted at rest — even if the DB leaks, the secret + recovery
         // hashes aren't useful. Cast handles encrypt/decrypt transparently.
-        'totp_secret'        => 'encrypted',
-        'totp_recovery'      => 'encrypted:array',
+        'totp_secret' => 'encrypted',
+        'totp_recovery' => 'encrypted:array',
     ];
 
-    public function isActive(): bool {
+    public function isActive(): bool
+    {
         return $this->deactivated_at === null;
     }
 
-    public function isPhoneVerified(): bool {
+    public function isPhoneVerified(): bool
+    {
         return $this->phone_verified_at !== null;
     }
 
-    public function school(): BelongsTo {
+    public function school(): BelongsTo
+    {
         return $this->belongsTo(School::class);
     }
 
-    public function classes(): BelongsToMany {
+    public function classes(): BelongsToMany
+    {
         return $this->belongsToMany(SchoolClass::class, 'teacher_classes', 'teacher_id', 'class_id')
             ->withPivot('is_primary', 'subjects', 'created_at');
     }
 
-    public function isPrincipal(): bool {
+    public function isPrincipal(): bool
+    {
         return in_array($this->role, ['principal', 'admin'], true);
     }
 
     /** Platform operator (sees every school, gates KYC, runs the business). */
-    public function isSuperAdmin(): bool {
+    public function isSuperAdmin(): bool
+    {
         return $this->role === 'super_admin';
     }
 
     /** True once the user has completed TOTP enrollment. */
-    public function hasTotpEnabled(): bool {
+    public function hasTotpEnabled(): bool
+    {
         return $this->totp_enabled_at !== null && ! empty($this->totp_secret);
     }
 }
