@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\AttendanceSaveRequest;
+use App\Jobs\SendPerRecipientSms;
 use App\Models\Attendance;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
-use App\Services\SmsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -101,7 +101,7 @@ class AttendanceController extends Controller
         ]);
     }
 
-    public function save(AttendanceSaveRequest $request, SmsService $sms)
+    public function save(AttendanceSaveRequest $request)
     {
         // Structural validation, JSON-decode, same-day check, and noon
         // cutoff are all handled in AttendanceSaveRequest. What remains
@@ -174,43 +174,45 @@ class AttendanceController extends Controller
             Attendance::insert($rows);
         });
 
-        // Send SMS to absent students' parents — re-scope the lookup so
-        // even if the validation above ever drifts, the SMS query refuses
-        // cross-school student IDs as a backstop.
+        // Queue SMS to absent students' parents instead of sending inline.
+        // 30 absent kids × ~200ms gateway round-trip = a 6-second hang for
+        // the teacher who just clicked Save. Off the request thread, the
+        // click returns instantly; the queue worker handles the gateway
+        // calls. Re-scope the student lookup so even if validation above
+        // ever drifts, cross-school IDs are refused as a backstop.
         $absentIds = collect($data['records'])->where('status', 'absent')->pluck('id');
-        $smsSent = 0;
-        $smsFailed = 0;
 
         if ($absentIds->isNotEmpty()) {
             $absentStudents = Student::where('school_id', $me->school_id)
                 ->where('class_id', $data['class_id'])
                 ->whereIn('id', $absentIds)
-                ->get();
+                ->get(['id', 'name', 'parent_name', 'parent_phone', 'parent_language']);
             $school = School::find($me->school_id);
 
-            foreach ($absentStudents as $s) {
-                $r = $sms->send(
-                    $me->school_id,
-                    $s->parent_name,
-                    $s->parent_phone,
-                    'absent_alert',
-                    [
-                        'childName'   => $s->name,
-                        'schoolName'  => $school->name,
-                        'schoolPhone' => $school->phone,
-                    ],
-                    $s->parent_language,
-                    $s->id,
-                    $me->id,
-                );
-                $r['ok'] ? $smsSent++ : $smsFailed++;
-            }
+            $recipients = $absentStudents->map(fn ($s) => [
+                'name'      => $s->parent_name,
+                'phone'     => $s->parent_phone,
+                'language'  => $s->parent_language ?? 'am',
+                'vars'      => ['childName' => $s->name],
+                'relatedId' => $s->id,
+            ])->all();
+
+            SendPerRecipientSms::dispatch(
+                $me->school_id,
+                $recipients,
+                'absent_alert',
+                [
+                    'schoolName'  => $school->name,
+                    'schoolPhone' => $school->phone,
+                ],
+                $me->id,
+            );
         }
 
         return back()->with('toast',
             $absentIds->isEmpty()
                 ? __('att.toast.allPresent')
-                : __('att.toast.savedSms', ['sent' => $smsSent, 'absent' => $absentIds->count()])
+                : __('att.toast.savedSms', ['absent' => $absentIds->count()])
         );
     }
 }

@@ -116,24 +116,94 @@ final class SmsService
         return in_array($type, ['welcome', 'phone_otp', 'custom'], true);
     }
 
-    private function recentlySentSameType(string $schoolId, string $phone, string $type, int $minutes): bool
+    /**
+     * Per-recipient anti-spam counters in a single SQL aggregate. Replaces
+     * the previous pair (recentlySentSameType EXISTS + dailyCountTo COUNT)
+     * which fired two indexed queries per send. With this, the two values
+     * come from one indexed scan over the same (school_id, recipient_phone)
+     * range — the daily window subsumes the cooldown window in every
+     * realistic config.
+     *
+     * @return array{cooldownHits:int, dailyCount:int}
+     */
+    private function gateCounts(string $schoolId, string $phone, string $type, int $cooldownMinutes): array
     {
-        if ($minutes <= 0) return false;
-        return SmsMessage::where('school_id', $schoolId)
+        $now = now();
+        $dailyThreshold    = $now->copy()->subDay();
+        $cooldownThreshold = $cooldownMinutes > 0
+            ? $now->copy()->subMinutes($cooldownMinutes)
+            : null;
+        // Older of the two windows bounds the SQL scan; the SUM(CASE ...)
+        // expressions split the result back into the two counters.
+        $oldest = $cooldownThreshold !== null && $cooldownThreshold->lt($dailyThreshold)
+            ? $cooldownThreshold
+            : $dailyThreshold;
+
+        $row = \Illuminate\Support\Facades\DB::table('sms_messages')
+            ->where('school_id', $schoolId)
             ->where('recipient_phone', $phone)
-            ->where('type', $type)
             ->whereIn('status', ['sent', 'pending', 'delivered'])
-            ->where('created_at', '>=', now()->subMinutes($minutes))
-            ->exists();
+            ->where('created_at', '>=', $oldest)
+            ->selectRaw(
+                'SUM(CASE WHEN type = ? AND created_at >= ? THEN 1 ELSE 0 END) AS cooldown_hits, '.
+                'SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS daily_count',
+                [$type, $cooldownThreshold ?? $now, $dailyThreshold]
+            )
+            ->first();
+
+        return [
+            'cooldownHits' => (int) ($row->cooldown_hits ?? 0),
+            'dailyCount'   => (int) ($row->daily_count   ?? 0),
+        ];
     }
 
-    private function dailyCountTo(string $schoolId, string $phone): int
+    /**
+     * Batch version of gateCounts() — one query for many phones in the
+     * same school, returning a map keyed by phone. Used by broadcast()
+     * and sendPerRecipient() to replace per-recipient EXISTS+COUNT loops.
+     *
+     * @param  array<int,string>  $phones
+     * @return array<string, array{cooldownHits:int, dailyCount:int}>
+     */
+    private function gateCountsBatch(string $schoolId, array $phones, string $type, int $cooldownMinutes): array
     {
-        return SmsMessage::where('school_id', $schoolId)
-            ->where('recipient_phone', $phone)
+        $phones = array_values(array_unique($phones));
+        if (empty($phones)) return [];
+
+        $now = now();
+        $dailyThreshold    = $now->copy()->subDay();
+        $cooldownThreshold = $cooldownMinutes > 0
+            ? $now->copy()->subMinutes($cooldownMinutes)
+            : null;
+        $oldest = $cooldownThreshold !== null && $cooldownThreshold->lt($dailyThreshold)
+            ? $cooldownThreshold
+            : $dailyThreshold;
+
+        $rows = \Illuminate\Support\Facades\DB::table('sms_messages')
+            ->where('school_id', $schoolId)
+            ->whereIn('recipient_phone', $phones)
             ->whereIn('status', ['sent', 'pending', 'delivered'])
-            ->where('created_at', '>=', now()->subDay())
-            ->count();
+            ->where('created_at', '>=', $oldest)
+            ->groupBy('recipient_phone')
+            ->selectRaw(
+                'recipient_phone, '.
+                'SUM(CASE WHEN type = ? AND created_at >= ? THEN 1 ELSE 0 END) AS cooldown_hits, '.
+                'SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS daily_count',
+                [$type, $cooldownThreshold ?? $now, $dailyThreshold]
+            )
+            ->get();
+
+        $out = [];
+        foreach ($phones as $p) {
+            $out[$p] = ['cooldownHits' => 0, 'dailyCount' => 0];
+        }
+        foreach ($rows as $r) {
+            $out[$r->recipient_phone] = [
+                'cooldownHits' => (int) $r->cooldown_hits,
+                'dailyCount'   => (int) $r->daily_count,
+            ];
+        }
+        return $out;
     }
 
     /**
@@ -185,11 +255,15 @@ final class SmsService
             return ['id' => $smsId, 'ok' => false, 'error' => $quiet];
         }
 
-        // Anti-spam: per-type cooldown to the same parent. Same status
-        // semantics as the quiet-hour skip — `skipped`, not `failed`. The
-        // gateway never saw the request; we held it back on purpose.
+        // Anti-spam gates: per-type cooldown + per-recipient daily cap.
+        // Both counters come from one combined query (gateCounts) instead
+        // of the previous EXISTS + COUNT pair. Same `skipped` status
+        // semantics as the quiet-hour gate — we held it back on purpose,
+        // the gateway never saw the request.
         $cooldown = self::dedupeMinutesFor($type);
-        if ($this->recentlySentSameType($schoolId, $phone, $type, $cooldown)) {
+        $counts = $this->gateCounts($schoolId, $phone, $type, $cooldown);
+
+        if ($cooldown > 0 && $counts['cooldownHits'] > 0) {
             $reason = __('sms.gate.cooldown', ['minutes' => $cooldown]);
             SmsMessage::create([
                 'id'              => $smsId,
@@ -206,10 +280,8 @@ final class SmsService
             return ['id' => $smsId, 'ok' => false, 'error' => $reason];
         }
 
-        // Anti-spam: per-recipient daily cap. Bypassed for one-time and
-        // auth flows (welcome, phone_otp, custom).
         if (! self::bypassesDailyCap($type)
-            && $this->dailyCountTo($schoolId, $phone) >= self::RECIPIENT_DAILY_CAP) {
+            && $counts['dailyCount'] >= self::RECIPIENT_DAILY_CAP) {
             $reason = __('sms.gate.dailyCap', ['cap' => self::RECIPIENT_DAILY_CAP]);
             SmsMessage::create([
                 'id'              => $smsId,
@@ -444,19 +516,29 @@ final class SmsService
         }
 
         // Anti-spam: split recipients into "ok to send" and "skip (already
-        // capped today)". Per-type cooldown applies to those that have it
-        // configured; the daily cap applies to everything except bypass
-        // types. Skipped rows are logged as failed so the principal can
-        // see "Bekele received the cap on Wednesday — we held back."
+        // capped today)". One batched query (gateCountsBatch) covers all
+        // phones at once instead of two queries per recipient — at 800
+        // recipients that's 1 query down from 1,600. Per-type cooldown
+        // applies to those that have it configured; the daily cap applies
+        // to everything except bypass types. Skipped rows are logged so
+        // the principal can see "Bekele received the cap on Wednesday —
+        // we held back."
         $cooldown = self::dedupeMinutesFor($type);
         $bypassCap = self::bypassesDailyCap($type);
+        $countsByPhone = $this->gateCountsBatch(
+            $schoolId,
+            $normalized->pluck('phone')->all(),
+            $type,
+            $cooldown,
+        );
         $okRecipients = collect();
         $blockedRows  = [];
         foreach ($normalized as $r) {
+            $c = $countsByPhone[$r['phone']] ?? ['cooldownHits' => 0, 'dailyCount' => 0];
             $blockReason = null;
-            if ($cooldown > 0 && $this->recentlySentSameType($schoolId, $r['phone'], $type, $cooldown)) {
+            if ($cooldown > 0 && $c['cooldownHits'] > 0) {
                 $blockReason = __('sms.gate.cooldown', ['minutes' => $cooldown]);
-            } elseif (! $bypassCap && $this->dailyCountTo($schoolId, $r['phone']) >= self::RECIPIENT_DAILY_CAP) {
+            } elseif (! $bypassCap && $c['dailyCount'] >= self::RECIPIENT_DAILY_CAP) {
                 $blockReason = __('sms.gate.dailyCap', ['cap' => self::RECIPIENT_DAILY_CAP]);
             }
             if ($blockReason !== null) {
@@ -563,6 +645,246 @@ final class SmsService
 
         return [
             'total'     => count($rows) + $blocked,
+            'succeeded' => $succeeded,
+            'failed'    => $failed + $blocked,
+        ];
+    }
+
+    /**
+     * Send a templated SMS to many recipients with per-recipient variables
+     * (e.g. childName for absent_alert, tuition_note for tuition_overdue).
+     * Mirrors broadcast() — same gates, same logging, same topup billing —
+     * but renders one body per recipient and uses the gateway's
+     * bulkSendPersonalized endpoint, which accepts {phone, body} pairs in
+     * a single HTTP request. Net effect: a 30-recipient batch goes from
+     * 30 sequential gateway calls (~6 seconds) to one (~300ms).
+     *
+     * @param  array<int,array{
+     *     name:string, phone:string, language?:string,
+     *     vars?:array<string,mixed>, relatedId?:?string
+     * }>  $recipients
+     * @return array{total:int, succeeded:int, failed:int}
+     */
+    public function sendPerRecipient(
+        string  $schoolId,
+        array   $recipients,
+        string  $templateId,
+        array   $sharedVars = [],
+        ?string $sentBy = null,
+    ): array {
+        $normalized = collect($recipients)->map(fn ($r) => [
+            'name'      => $r['name'],
+            'phone'     => EthiopianPhone::normalize($r['phone']),
+            'language'  => $r['language']  ?? 'am',
+            'vars'      => $r['vars']      ?? [],
+            'relatedId' => $r['relatedId'] ?? null,
+        ])->filter(fn ($r) => $r['phone'] !== null)->values();
+
+        if ($normalized->isEmpty()) {
+            return ['total' => 0, 'succeeded' => 0, 'failed' => 0];
+        }
+
+        $type   = Templates::meta($templateId)['type'];
+        $sender = $this->school($schoolId)?->effectiveSmsSender();
+
+        // Render each recipient's body once, up front. Subsequent gates
+        // (quiet-hours, billing, anti-spam) need the body so the SMS log
+        // shows what would have been sent — log even on refusal.
+        $rendered = $normalized->map(fn ($r) => array_merge($r, [
+            'body' => Templates::render(
+                $templateId,
+                array_merge($sharedVars, $r['vars']),
+                $r['language'],
+            ),
+        ]));
+
+        // Quiet-hour gate (Sunday in Africa/Addis_Ababa).
+        if ($quiet = self::quietReason()) {
+            $rows = $rendered->map(fn ($r) => [
+                'id'              => (string) Str::uuid(),
+                'school_id'       => $schoolId,
+                'recipient_name'  => $r['name'],
+                'recipient_phone' => $r['phone'],
+                'body'            => $r['body'],
+                'type'            => $type,
+                'status'          => 'skipped',
+                'error_message'   => $quiet,
+                'related_id'      => $r['relatedId'],
+                'sent_by'         => $sentBy,
+                'created_at'      => now(),
+            ])->all();
+            SmsMessage::insert($rows);
+            return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
+        }
+
+        // Plan gate. Same shape as broadcast(): refuse the whole batch if
+        // sending it would overshoot the trial cap, the daily cap, or the
+        // paid monthly+topup bucket. Logs each recipient as failed so the
+        // SMS log explains why nobody got the message.
+        $plan   = BillingGate::status($schoolId);
+        $needed = $rendered->count();
+
+        $trialOvershoot = ($plan['plan'] ?? null) === 'trial'
+            && isset($plan['smsUsed'], $plan['smsCap'])
+            && (($plan['smsUsed'] + $needed) > $plan['smsCap']);
+
+        $paidOvershoot = ($plan['plan'] ?? null) !== 'trial'
+            && ($plan['active'] ?? false)
+            && isset($plan['effectiveRemaining'])
+            && ($needed > $plan['effectiveRemaining']);
+
+        if (! $plan['active'] || $trialOvershoot || $paidOvershoot) {
+            if ($trialOvershoot) {
+                $reason = __('sms.gate.broadcastOverCap', [
+                    'remaining' => max(0, ($plan['smsCap'] ?? 0) - ($plan['smsUsed'] ?? 0)),
+                    'needed'    => $needed,
+                ]);
+            } elseif ($paidOvershoot) {
+                $dailyBound = isset($plan['dailyRemaining'])
+                    && ($plan['dailyRemaining'] <= ($plan['monthlyRemaining'] + $plan['topupBalance']));
+                $reason = $dailyBound
+                    ? __('sms.gate.broadcastOverDaily', [
+                        'remaining' => $plan['dailyRemaining'],
+                        'needed'    => $needed,
+                        'cap'       => $plan['dailyCap'] ?? BillingGate::DAILY_SMS_CAP,
+                    ])
+                    : __('sms.gate.broadcastOverMonthly', [
+                        'remaining' => $plan['effectiveRemaining'],
+                        'needed'    => $needed,
+                    ]);
+            } else {
+                $reason = $plan['reason'] ?? 'Send blocked';
+            }
+            $rows = $rendered->map(fn ($r) => [
+                'id'              => (string) Str::uuid(),
+                'school_id'       => $schoolId,
+                'recipient_name'  => $r['name'],
+                'recipient_phone' => $r['phone'],
+                'body'            => $r['body'],
+                'type'            => $type,
+                'status'          => 'failed',
+                'error_message'   => $reason,
+                'related_id'      => $r['relatedId'],
+                'sent_by'         => $sentBy,
+                'created_at'      => now(),
+            ])->all();
+            SmsMessage::insert($rows);
+            return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
+        }
+
+        // Anti-spam (cooldown + per-recipient daily cap) — one batched
+        // query covers every phone in the input.
+        $cooldown  = self::dedupeMinutesFor($type);
+        $bypassCap = self::bypassesDailyCap($type);
+        $countsByPhone = $this->gateCountsBatch(
+            $schoolId,
+            $rendered->pluck('phone')->all(),
+            $type,
+            $cooldown,
+        );
+
+        $okRecipients = collect();
+        $blockedRows  = [];
+        foreach ($rendered as $r) {
+            $c = $countsByPhone[$r['phone']] ?? ['cooldownHits' => 0, 'dailyCount' => 0];
+            $blockReason = null;
+            if ($cooldown > 0 && $c['cooldownHits'] > 0) {
+                $blockReason = __('sms.gate.cooldown', ['minutes' => $cooldown]);
+            } elseif (! $bypassCap && $c['dailyCount'] >= self::RECIPIENT_DAILY_CAP) {
+                $blockReason = __('sms.gate.dailyCap', ['cap' => self::RECIPIENT_DAILY_CAP]);
+            }
+            if ($blockReason !== null) {
+                $blockedRows[] = [
+                    'id'              => (string) Str::uuid(),
+                    'school_id'       => $schoolId,
+                    'recipient_name'  => $r['name'],
+                    'recipient_phone' => $r['phone'],
+                    'body'            => $r['body'],
+                    'type'            => $type,
+                    'status'          => 'skipped',
+                    'error_message'   => $blockReason,
+                    'related_id'      => $r['relatedId'],
+                    'sent_by'         => $sentBy,
+                    'created_at'      => now(),
+                ];
+                continue;
+            }
+            $okRecipients->push($r);
+        }
+        if (! empty($blockedRows)) {
+            SmsMessage::insert($blockedRows);
+        }
+        if ($okRecipients->isEmpty()) {
+            return [
+                'total'     => count($blockedRows),
+                'succeeded' => 0,
+                'failed'    => count($blockedRows),
+            ];
+        }
+
+        // Persist 'pending' rows up-front so the SMS log shows the attempt
+        // before the gateway call.
+        $pendingRows = $okRecipients->map(fn ($r) => [
+            'id'              => (string) Str::uuid(),
+            'school_id'       => $schoolId,
+            'recipient_name'  => $r['name'],
+            'recipient_phone' => $r['phone'],
+            'body'            => $r['body'],
+            'type'            => $type,
+            'status'          => 'pending',
+            'related_id'      => $r['relatedId'],
+            'sent_by'         => $sentBy,
+            'created_at'      => now(),
+        ])->all();
+        SmsMessage::insert($pendingRows);
+        $pendingIds = array_column($pendingRows, 'id');
+
+        // ── One personalized HTTP call ─────────────────────────────────
+        // bulk_send_personalized accepts {phone, body} pairs in a single
+        // request. The previous loop fired one /api/send per recipient,
+        // serially. For 30 absent students at ~200ms per round-trip that
+        // was ~6 seconds; this is one ~300ms call regardless of N.
+        $items = array_map(
+            fn ($r) => ['phone' => $r['phone'], 'body' => $r['body']],
+            $okRecipients->all(),
+        );
+
+        $succeeded = 0;
+        $failed    = 0;
+
+        if (count($items) === 1) {
+            // Single-recipient → /api/send (the bulk endpoint misbehaves
+            // on single-entry payloads — same constraint as broadcast()).
+            $result = $this->gateway->send($items[0]['phone'], $items[0]['body'], $sender);
+            $providerRef = $result['providerRef'] ?? null;
+        } else {
+            $campaign = "temhirt_{$type}_personalized_".now()->format('Ymd_His');
+            $result = $this->gateway->bulkSendPersonalized($items, $sender, $campaign);
+            $providerRef = $result['campaignId'] ?? null;
+        }
+
+        if ($result['success']) {
+            SmsMessage::whereIn('id', $pendingIds)->update([
+                'status'       => 'sent',
+                'provider_ref' => $providerRef,
+                'sent_at'      => now(),
+            ]);
+            $succeeded = count($pendingIds);
+        } else {
+            SmsMessage::whereIn('id', $pendingIds)->update([
+                'status'        => 'failed',
+                'error_message' => $result['error'] ?? 'unknown error',
+            ]);
+            $failed = count($pendingIds);
+        }
+
+        if (($plan['plan'] ?? null) !== 'trial' && isset($plan['monthlyUsed']) && $succeeded > 0) {
+            $this->chargeTopupOverage($schoolId, (int) $plan['monthlyUsed'], $succeeded);
+        }
+
+        $blocked = count($blockedRows);
+        return [
+            'total'     => count($pendingRows) + $blocked,
             'succeeded' => $succeeded,
             'failed'    => $failed + $blocked,
         ];

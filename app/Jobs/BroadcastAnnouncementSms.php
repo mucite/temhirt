@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Services\BillingGate;
 use App\Services\SmsService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -40,6 +41,11 @@ class BroadcastAnnouncementSms implements ShouldQueue
 
     public function handle(SmsService $sms): void
     {
+        // Drop any plan/cap state cached by a previous job in the same
+        // worker — the school's topup balance or cap state may have
+        // changed between job invocations.
+        BillingGate::flush();
+
         $sms->broadcast(
             $this->schoolId,
             $this->recipients,

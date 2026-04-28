@@ -158,15 +158,20 @@ if (! function_exists('sendBillingReminder')) {
             ->first();
         if (! $principal || (! $principal->phone && ! $school->phone)) return;
 
-        // Idempotency: don't double-send if today's run hit a row that
-        // yesterday's run already covered (window edges overlap by an hour).
-        $alreadySent = SmsMessage::where('school_id', $school->id)
-            ->where('related_id', $school->id)
-            ->where('body', 'like', '%'.mb_substr($school->name, 0, 40).'%')
-            ->where('type', 'custom')
-            ->where('created_at', '>=', now()->subHours(23))
-            ->exists();
-        if ($alreadySent) return;
+        // Idempotency: don't double-send if today's run hit a school that
+        // yesterday's run already covered (window edges overlap). The
+        // previous version did a `body LIKE '%school_name%'` substring
+        // scan over recent sms_messages — fine today, slow once that
+        // table grows into millions of rows. A cache key per
+        // (school, template) is O(1) and never degrades.
+        $cacheKey = "billing-reminder:{$template}:{$school->id}";
+        if (\Illuminate\Support\Facades\Cache::has($cacheKey)) return;
+
+        // Mark sent BEFORE the gateway call so a transient SMS-provider
+        // failure can't trigger a duplicate on the next cron tick — the
+        // attempt is recorded regardless. The 23-hour TTL guarantees the
+        // next day's run can fire if the calendar has actually advanced.
+        \Illuminate\Support\Facades\Cache::put($cacheKey, true, now()->addHours(23));
 
         $sms = app(SmsService::class);
         $sms->send(

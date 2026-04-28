@@ -12,6 +12,7 @@ use App\Models\SmsMessage;
 use App\Support\EthiopianPhone;
 use App\Services\SmsService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class StudentsController extends Controller
@@ -324,6 +325,23 @@ class StudentsController extends Controller
             0,
             \App\Models\School::STUDENT_CAP - $me->school->activeStudentCount()
         );
+
+        // Pre-fetch every existing (name, parent_phone) for this school once
+        // so the per-row duplicate check is an in-memory map lookup, not a
+        // SELECT per row. STUDENT_CAP is bounded (~800/school), so this
+        // collection comfortably fits in memory; for a 1000-row CSV the old
+        // path ran 1000 SELECTs + 1000 INSERTs.
+        $classId = $request->input('class_id');
+        $classIdStr = (string) $classId;
+        $existingByKey = Student::where('school_id', $me->school_id)
+            ->get(['id', 'name', 'parent_phone', 'is_active'])
+            ->keyBy(fn ($s) => mb_strtolower($s->name).'|'.$s->parent_phone);
+
+        $toInsert = [];     // brand-new students — batch-inserted at the end
+        $toInsertMeta = []; // [uuid => ['line', 'name']] — for post-write skip reporting
+        $toReactivate = []; // soft-deleted matches — bulk-updated at the end
+        $seenKeys = [];     // de-dupe within a single CSV (line 7 == line 12)
+
         while (($r = fgetcsv($fh)) !== false) {
             $line++;
             // Strip leading apostrophe that Excel adds to text-formatted cells
@@ -359,11 +377,14 @@ class StudentsController extends Controller
             // Duplicate check: same school, same name + parent_phone = same kid.
             // Phone alone isn't unique (siblings share a parent), name alone
             // isn't either ("Abel" repeats). Together they're a stable identity.
-            $existing = Student::where('school_id', $me->school_id)
-                ->where('name', $name)
-                ->where('parent_phone', $parentPhone)
-                ->first();
-            if ($existing) {
+            $key = mb_strtolower($name).'|'.$parentPhone;
+            if (isset($seenKeys[$key])) {
+                $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.duplicate')];
+                continue;
+            }
+
+            if (isset($existingByKey[$key])) {
+                $existing = $existingByKey[$key];
                 // If the student was previously soft-deleted, re-activate them
                 // and move them to the chosen class. Otherwise just skip.
                 if (! $existing->is_active) {
@@ -371,11 +392,12 @@ class StudentsController extends Controller
                         $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.capReached', ['cap' => \App\Models\School::STUDENT_CAP])];
                         continue;
                     }
-                    $existing->update([
-                        'is_active'  => true,
-                        'class_id'   => $request->input('class_id'),
-                        'parent_name'=> $parentName,
-                    ]);
+                    $toReactivate[] = [
+                        'id'          => $existing->id,
+                        'class_id'    => $classIdStr,
+                        'parent_name' => $parentName,
+                    ];
+                    $seenKeys[$key] = true;
                     $created++;
                     $remainingSlots--;
                     continue;
@@ -392,24 +414,79 @@ class StudentsController extends Controller
             $lang = strtolower((string) ($row['parent_language'] ?? 'am'));
             if (! in_array($lang, ['am', 'en'], true)) $lang = 'am';
 
-            try {
-                Student::create([
-                    'id'              => (string) Str::uuid(),
-                    'school_id'       => $me->school_id,
-                    'class_id'        => $request->input('class_id'),
-                    'name'            => $name,
-                    'parent_name'     => $parentName,
-                    'parent_phone'    => $parentPhone,
-                    'parent_language' => $lang,
-                    'is_active'       => true,
-                ]);
-                $created++;
-                $remainingSlots--;
-            } catch (\Throwable $e) {
-                $skipped[] = ['line' => $line, 'name' => $name, 'reason' => 'DB: '.$e->getMessage()];
-            }
+            $uuid = (string) Str::uuid();
+            $toInsert[] = [
+                'id'              => $uuid,
+                'school_id'       => $me->school_id,
+                'class_id'        => $classIdStr,
+                'name'            => $name,
+                'parent_name'     => $parentName,
+                'parent_phone'    => $parentPhone,
+                'parent_language' => $lang,
+                'tuition_overdue' => false,
+                'is_active'       => true,
+                'created_at'      => now(),
+            ];
+            $toInsertMeta[$uuid] = ['line' => $line, 'name' => $name];
+            $seenKeys[$key] = true;
+            $created++;
+            $remainingSlots--;
         }
         fclose($fh);
+
+        // ── Batch writes ────────────────────────────────────────────────
+        // Inserts in chunks of 500 to stay under MySQL's max_allowed_packet
+        // and the practical prepared-statement parameter limit. One INSERT
+        // per chunk replaces what was previously 1 INSERT per row — for a
+        // 1000-student CSV that's 2 round-trips instead of 1000.
+        //
+        // insertOrIgnore (MySQL INSERT IGNORE) closes the TOCTOU window
+        // between the pre-fetch above and the write here: if a second
+        // principal imported the same (name, parent_phone) into the same
+        // school in that gap, the unique constraint refuses the duplicate
+        // and the query continues with the rest of the chunk. We then
+        // query back to find which UUIDs actually landed and surface the
+        // losers as skipped rows in the toast.
+        try {
+            DB::transaction(function () use ($toInsert, $toReactivate) {
+                foreach (array_chunk($toInsert, 500) as $chunk) {
+                    Student::insertOrIgnore($chunk);
+                }
+                // Reactivations have per-row class_id + parent_name, so they
+                // can't collapse into a single bulk update. They're rare
+                // (only re-imports of previously soft-deleted rosters), so
+                // a per-row UPDATE here is fine — and still cheaper than
+                // the old path's per-row SELECT-then-UPDATE.
+                foreach ($toReactivate as $r) {
+                    Student::where('id', $r['id'])->update([
+                        'is_active'   => true,
+                        'class_id'    => $r['class_id'],
+                        'parent_name' => $r['parent_name'],
+                    ]);
+                }
+            });
+        } catch (\Throwable $e) {
+            // Whole-batch failure is rare (DB outage, schema drift). Surface
+            // the error so the principal sees it instead of a silent partial.
+            return back()->with('toast', __('stu.import.toast.dbError', ['error' => $e->getMessage()]));
+        }
+
+        // Reconcile inserts: any UUID we generated that isn't present in
+        // the table now lost the race against the unique constraint. Mark
+        // those rows as skipped (with the original CSV line + name) and
+        // reduce $created so the toast count is accurate.
+        if (! empty($toInsert)) {
+            $insertedIds = Student::whereIn('id', array_column($toInsert, 'id'))
+                ->pluck('id')
+                ->flip();
+            foreach ($toInsert as $row) {
+                if (! isset($insertedIds[$row['id']])) {
+                    $meta = $toInsertMeta[$row['id']] ?? ['line' => '?', 'name' => $row['name']];
+                    $skipped[] = $meta + ['reason' => __('stu.import.error.duplicate')];
+                    $created--;
+                }
+            }
+        }
 
         return back()
             ->with('toast', __('stu.import.toast.done', [
@@ -526,7 +603,7 @@ class StudentsController extends Controller
      * same SmsService.send() the per-student route uses, so quiet-hours
      * + billing gates apply uniformly. Returns a count for the toast.
      */
-    public function sendTuitionRemindersBulk(Request $request, SmsService $sms)
+    public function sendTuitionRemindersBulk(Request $request)
     {
         $me = $request->attributes->get('me');
         if (! $me->isPrincipal()) abort(403);
@@ -539,34 +616,40 @@ class StudentsController extends Controller
             $q->where('class_id', $classId);
         }
 
-        $rows = $q->get();
+        $rows = $q->get(['id', 'name', 'parent_name', 'parent_phone', 'parent_language', 'tuition_note']);
         if ($rows->isEmpty()) {
             return back()->with('toast', __('stu.tuition.toast.noneOverdue'));
         }
 
-        $sent = 0; $failed = 0;
-        foreach ($rows as $row) {
-            $r = $sms->send(
-                $me->school_id,
-                $row->parent_name,
-                $row->parent_phone,
-                'tuition_overdue',
-                [
-                    'childName'   => $row->name,
-                    'note'        => $row->tuition_note ?? '',
-                    'schoolPhone' => $me->school->phone ?? '',
-                    'schoolName'  => $me->school->name,
-                ],
-                $row->parent_language ?? 'am',
-                $row->id,
-                $me->id,
-            );
-            $r['ok'] ? $sent++ : $failed++;
-        }
+        // Queued because for a school's whole overdue list this can run
+        // 50+ gateway calls — at ~200ms each, that's > 10s blocking the
+        // principal's request. Per-recipient because tuition_overdue's
+        // body has child-specific fields (childName, tuition_note), so
+        // the shared-body broadcast() path doesn't apply.
+        $recipients = $rows->map(fn ($row) => [
+            'name'      => $row->parent_name,
+            'phone'     => $row->parent_phone,
+            'language'  => $row->parent_language ?? 'am',
+            'vars'      => [
+                'childName' => $row->name,
+                'note'      => $row->tuition_note ?? '',
+            ],
+            'relatedId' => $row->id,
+        ])->all();
+
+        \App\Jobs\SendPerRecipientSms::dispatch(
+            $me->school_id,
+            $recipients,
+            'tuition_overdue',
+            [
+                'schoolPhone' => $me->school->phone ?? '',
+                'schoolName'  => $me->school->name,
+            ],
+            $me->id,
+        );
 
         return back()->with('toast', __('stu.tuition.toast.bulkSent', [
-            'sent'   => $sent,
-            'failed' => $failed,
+            'count' => $rows->count(),
         ]));
     }
 }
