@@ -125,15 +125,15 @@
 
         @if ($isToday && $isPrimaryTeacher && $isClassDay && ! $isAfterNoonToday)
           @php
-            // Reflect what the click will actually do, so the button text
-            // matches reality:
-            //   - 0 absent           → just saving, no SMS work either way
-            //   - 0 absent during quiet hours → same, label stays "save"
-            //   - N>0 during quiet hours → save attendance, but SMS is held
-            //     back by the quiet-hour gate (logged status='skipped').
-            //     "Save & notify" would be a lie here.
-            //   - N>0 in send window → "Save & notify N parents" (real send)
+            // Reflect what the click will actually do — the label must
+            // never promise more than the system delivers:
+            //   - 0 absent              → nothing to send, label stays "save"
+            //   - N>0, send window open → "Save & notify N parents"
+            //   - N>0, after-hours      → SmsService defers each row to
+            //     the next window; label becomes "Save · delivers at :time"
+            //     so the teacher knows the SMS is on autopilot, not lost.
             $isQuietNow = SmsService::isQuietNow();
+            $nextWindowLabel = $isQuietNow ? SmsService::nextWindowOpenLabel() : null;
           @endphp
           <form
             method="POST" action="{{ route('attendance') }}"
@@ -149,7 +149,7 @@
                 (() => {
                   const absent = Object.values(records).filter(v => v === 'absent').length;
                   if (absent === 0) return @js(__('att.cta.allPresent'));
-                  if (@js($isQuietNow)) return @js(__('att.cta.savePaused', ['count' => '__N__'])).replace('__N__', absent);
+                  if (@js($isQuietNow)) return @js(__('att.cta.savePaused', ['count' => '__N__', 'time' => $nextWindowLabel ?? ''])).replace('__N__', absent);
                   return @js(__('att.cta.notify', ['count' => '__N__'])).replace('__N__', absent);
                 })()
               "></span>

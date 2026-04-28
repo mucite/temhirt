@@ -214,16 +214,19 @@ class AttendanceController extends Controller
             );
         }
 
-        // Toast must match what actually happened to the SMS — without
-        // this, "queued for delivery" lies to the teacher when the
-        // per-recipient job will hit the quiet gate and skip every send.
-        // Helper centralises the quiet-hours branch with announcements
-        // and grades so the three paths stay in sync.
+        // Toast tells the truth about when parents will hear from us.
+        // In-window: "queued for SMS — track in the log" (existing).
+        // Out-of-window: SmsService deferred each row to next window;
+        // helper centralises which key applies, label fills :time with
+        // a human "tomorrow at 06:00" / "Monday at 06:00".
         if ($absentIds->isEmpty()) {
             $toast = __('att.toast.allPresent');
         } else {
             $key = SmsService::pausedAwareToastKey('att.toast.savedSms', 'att.toast.savedSmsPaused');
-            $toast = __($key, ['absent' => $absentIds->count()]);
+            $toast = __($key, [
+                'absent' => $absentIds->count(),
+                'time' => SmsService::nextWindowOpenLabel(),
+            ]);
         }
 
         return back()->with('toast', $toast);

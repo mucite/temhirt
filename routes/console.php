@@ -232,6 +232,22 @@ Schedule::call(function () {
     ]);
 })->everyMinute()->name('drain-queue')->withoutOverlapping(60)->onOneServer();
 
+// Deliver SMS rows that were deferred by the after-hours quiet gate.
+// SmsService::send() writes status='scheduled' + scheduled_for=next 06:00
+// when an after-hours weekday/Saturday submit can't fire immediately.
+// This sweep walks due rows during the send window and pushes them to
+// the gateway. Atomic per-row claim (status: scheduled → pending) makes
+// double-tick races safe. Tenant scope is bypassed inside SmsService so
+// one platform-side run can drain every school's backlog.
+Schedule::call(function () {
+    app(SmsService::class)->deliverDue();
+})
+    ->everyFiveMinutes()
+    ->between('06:00', '17:30')->timezone('Africa/Addis_Ababa')
+    ->name('deliver-scheduled-sms')
+    ->withoutOverlapping(10)
+    ->onOneServer();
+
 // Failed jobs older than 30 days. Same in-process pattern — calling
 // Schedule::command here would also try to fork and fail on this host.
 Schedule::call(function () {

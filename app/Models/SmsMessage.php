@@ -23,12 +23,13 @@ class SmsMessage extends Model
     protected $fillable = [
         'id', 'school_id', 'recipient_name', 'recipient_phone', 'body',
         'type', 'status', 'provider_ref', 'error_message', 'related_id',
-        'sent_by', 'created_at', 'sent_at',
+        'sent_by', 'created_at', 'sent_at', 'scheduled_for',
     ];
 
     protected $casts = [
         'created_at' => 'datetime',
         'sent_at' => 'datetime',
+        'scheduled_for' => 'datetime',
     ];
 
     public function school(): BelongsTo

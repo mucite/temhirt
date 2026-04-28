@@ -7,6 +7,7 @@ use App\Models\SmsMessage;
 use App\Services\Sms\SmsGateway;
 use App\Sms\Templates;
 use App\Support\EthiopianPhone;
+use App\Support\TenantContext;
 use Carbon\CarbonImmutable;
 use Carbon\Constants\UnitValue;
 use Illuminate\Support\Facades\DB;
@@ -78,24 +79,22 @@ final class SmsService
     }
 
     /**
-     * Type-specific quiet rule: attendance SMS only goes out before noon.
-     * After 12:00 the school day is more than half over and "absent today"
-     * notifications start to feel like nagging — parents already know by
-     * then. Welcome SMS for new students stays time-of-day-unrestricted.
+     * Per-type quiet rule. The general 06:00–17:30 + Sunday window covers
+     * the "no SMS at midnight" case for every template; this method exists
+     * so future template-specific gates can layer on top without rewriting
+     * call sites.
+     *
+     * Historical note: absentee SMS used to have an extra noon cutoff
+     * ("after 12:00 the school day is more than half over, parent already
+     * knows"). That assumption broke down in real schools — teachers who
+     * took attendance late (chaotic morning, manual roll-call run-over)
+     * found the SMS for genuinely-absent kids silently refused. The
+     * absence of a kid on a given day is a permanent fact; sending the
+     * notice at 13:00 instead of 11:00 is fine. Dropped.
      */
     public static function quietReasonForType(string $type, ?string $templateId = null): ?string
     {
-        if ($r = self::quietReason($templateId)) {
-            return $r;
-        }
-        if ($type === 'absent') {
-            $now = CarbonImmutable::now('Africa/Addis_Ababa');
-            if ($now->hour >= 12) {
-                return __('sms.quiet.afternoon');
-            }
-        }
-
-        return null;
+        return self::quietReason($templateId);
     }
 
     /** Convenience boolean for views/controllers. */
@@ -106,22 +105,86 @@ final class SmsService
 
     /**
      * Pick a translation key based on whether outbound SMS would actually
-     * fire right now. Centralises the "saved · queued" vs "saved · paused"
+     * fire right now. Centralises the "saved · queued" vs "saved · scheduled"
      * pattern so attendance / announcements / grades / future write-paths
      * can't drift apart on the message they show post-save.
      *
      * Why a key, not a fully-rendered string: each call site interpolates
-     * different params (`:count`, `:absent`, `:reason` …), so callers do
-     * the __() themselves. The helper just decides which key.
-     *
-     * Today this only branches on quiet hours (06:00–17:30 send window
-     * + Sunday). When billing-inactive / monthly-cap-reached / similar
-     * post-save messaging needs the same pattern, extend here — every
-     * caller picks up the new branch automatically.
+     * different params (`:count`, `:absent`, `:reason`, `:time` …) so callers
+     * do the __() themselves. The helper just decides which key.
      */
     public static function pausedAwareToastKey(string $sentKey, string $pausedKey): string
     {
         return self::isQuietNow() ? $pausedKey : $sentKey;
+    }
+
+    /**
+     * Any quiet-hour reason defers to the next valid window. Sundays
+     * trickle out Monday at 06:00 in five-minute batches via the
+     * deliver-scheduled-sms scheduler, so parents don't get a
+     * Sunday-evening dump at one go. Engagement-first principle: the
+     * school's action always succeeds, the platform manages timing.
+     */
+    public static function isDeferableNow(): bool
+    {
+        return self::isQuietNow();
+    }
+
+    /**
+     * The next moment the daily SMS window opens, in Addis Ababa time.
+     * Used by SmsService::send() to set scheduled_for, and by views to
+     * tell the user "delivers at :time" in a human-readable shape.
+     *
+     * Skips Sundays — if today is Saturday after 17:30, returns Monday
+     * 06:00. Same algorithm the deliver-scheduled-sms scheduler uses to
+     * decide whether it's currently inside the window.
+     */
+    public static function nextWindowOpen(): CarbonImmutable
+    {
+        $now = CarbonImmutable::now('Africa/Addis_Ababa');
+        [$h, $m] = array_map(
+            fn ($x) => (int) $x,
+            explode(':', (string) config('services.sms.send_window_start', '06:00'))
+        );
+
+        $candidate = $now->setTime($h, $m, 0);
+        if ($candidate->lessThanOrEqualTo($now)) {
+            $candidate = $candidate->addDay();
+        }
+        // Skip over Sundays — the rest day is preserved even when deferring.
+        while ($candidate->dayOfWeek === UnitValue::SUNDAY) {
+            $candidate = $candidate->addDay();
+        }
+
+        return $candidate;
+    }
+
+    /**
+     * Human-readable label for the next time SMS will go out. Used in the
+     * toast and quiet-hour banner copy so principals/teachers see "delivers
+     * tomorrow at 06:00" instead of a raw timestamp. Three buckets:
+     *
+     *   - same-day (i.e. now is before 06:00 today)  → "today at 06:00"
+     *   - +1 day                                     → "tomorrow at 06:00"
+     *   - +2 days (Sat after-hours → Mon, etc.)      → "Monday at 06:00"
+     */
+    public static function nextWindowOpenLabel(): string
+    {
+        $when = self::nextWindowOpen();
+        $now = CarbonImmutable::now('Africa/Addis_Ababa');
+        $time = $when->format('H:i');
+
+        if ($when->toDateString() === $now->toDateString()) {
+            return __('sms.window.todayAt', ['time' => $time]);
+        }
+        if ($when->toDateString() === $now->addDay()->toDateString()) {
+            return __('sms.window.tomorrowAt', ['time' => $time]);
+        }
+
+        return __('sms.window.dayAt', [
+            'day' => ec_date($when, 'weekday'),
+            'time' => $time,
+        ]);
     }
 
     /**
@@ -320,7 +383,13 @@ final class SmsService
     /**
      * Send one SMS using a template.
      *
-     * @return array{id:string, ok:bool, error?:string}
+     * Three outcome shapes:
+     *   ok=true,  no deferred  → handed to the gateway in this request
+     *   ok=true,  deferred=true → row stored as 'scheduled' for next window;
+     *                             the deliver-scheduled-sms task fires it
+     *   ok=false                → policy/billing refusal or bad phone
+     *
+     * @return array{id:string, ok:bool, error?:?string, deferred?:true, scheduledFor?:CarbonImmutable}
      */
     public function send(
         string $schoolId,
@@ -342,21 +411,42 @@ final class SmsService
         $type = Templates::meta($templateId)['type'];
         $sender = $this->school($schoolId)?->effectiveSmsSender();
 
-        // Quiet-hour gate. Sunday for everything, plus the noon-attendance
-        // rule. Logged with status='skipped' (not failed) — this isn't a
-        // gateway error, it's a policy refusal to bother parents on the
-        // school's own quiet day. We deliberately don't queue for Monday:
-        // a message decided on Sunday afternoon may be wrong by Monday
-        // (the parent might have paid, the kid might have transferred),
-        // and the audit trail is cleaner when each row reflects exactly
-        // one human decision.
         // Closure binds the unchanging identity columns once so each gate
         // branch only spells out the status + error message that differs.
-        $row = fn (string $status, ?string $err = null) => self::newSmsRow(
+        $row = fn (string $status, ?string $err = null, ?CarbonImmutable $when = null) => self::newSmsRow(
             $schoolId, $recipientName, $phone, $body, $type, $relatedId, $sentBy, $smsId,
-        ) + ['status' => $status, 'error_message' => $err];
+        ) + ['status' => $status, 'error_message' => $err, 'scheduled_for' => $when];
 
+        // Quiet-hour gate. Two outcomes:
+        //   - "deferable" reason (after-hours on a weekday/Saturday): write
+        //     status='scheduled' + scheduled_for=next 06:00 Addis. The
+        //     deliver-scheduled-sms task picks it up when the window opens
+        //     and runs the gateway call. The school sees their action
+        //     succeed end-to-end without a second click.
+        //   - "hard refusal" reason (Sunday): a full day off-grid + a
+        //     Monday-morning batch from a Sunday compose would feel like
+        //     spam to parents. Stay status='skipped'.
+        // The previous skip-everything path also feared "Sunday-decided
+        // message may be wrong by Monday"; that argument applies cleanly
+        // to fees/announcements but doesn't to attendance. Once the
+        // scheduler can cancel-on-write or supersede, we can revisit.
         if ($quiet = self::quietReasonForType($type, $templateId)) {
+            if (self::isDeferableNow()) {
+                $when = self::nextWindowOpen();
+                // Storage is naïve (DATETIME w/o tz) and the app timezone
+                // is UTC, so convert at the boundary. The deliver-scheduled
+                // task compares against now() (also UTC) to find due rows;
+                // a Addis-stored timestamp would look 3h in the future and
+                // never get picked up.
+                SmsMessage::create($row('scheduled', $quiet, $when->setTimezone('UTC')));
+
+                return [
+                    'id' => $smsId,
+                    'ok' => true,
+                    'deferred' => true,
+                    'scheduledFor' => $when,
+                ];
+            }
             SmsMessage::create($row('skipped', $quiet));
 
             return ['id' => $smsId, 'ok' => false, 'error' => $quiet];
@@ -407,13 +497,106 @@ final class SmsService
         // If this single send landed past the monthly cap, deduct one
         // credit from the top-up balance. Only paid plans have a topup
         // ledger — trial sends never touch this path.
-        if ($result['success']
-            && ($plan['plan'] ?? null) !== 'trial'
-            && isset($plan['monthlyUsed'])) {
-            $this->chargeTopupOverage($schoolId, (int) $plan['monthlyUsed'], 1);
+        if ($result['success']) {
+            $this->chargeTopupIfApplicable($schoolId, $plan, 1);
         }
 
         return ['id' => $smsId, 'ok' => $result['success'], 'error' => $result['error'] ?? null];
+    }
+
+    /**
+     * Apply per-send overage charging only when the school is on a paid
+     * plan with a known monthly counter. Centralised so deliverDue() and
+     * the inline send() path share one rule and phpstan only sees the
+     * "is this trial?"/"isset monthlyUsed?" shape twice in the file.
+     *
+     * @param  array<string, mixed>  $plan  BillingGate::status() return
+     */
+    private function chargeTopupIfApplicable(string $schoolId, array $plan, int $succeeded): void
+    {
+        if (($plan['plan'] ?? null) !== 'trial' && isset($plan['monthlyUsed'])) {
+            $this->chargeTopupOverage($schoolId, (int) $plan['monthlyUsed'], $succeeded);
+        }
+    }
+
+    /**
+     * Run by the every-five-min scheduled task in routes/console.php.
+     * Claims due 'scheduled' rows atomically, then calls the gateway for
+     * each. Bounded batch size (default 50) so a runaway backlog can't
+     * eat the request loop's headroom in a single tick — the next tick
+     * picks up the rest five minutes later.
+     *
+     * Returns counts so the scheduler can log a one-line summary.
+     *
+     * @return array{claimed:int, sent:int, failed:int}
+     */
+    public function deliverDue(int $batch = 50): array
+    {
+        // Cross-tenant scan — running on the platform side, not inside a
+        // school request. Bypass BelongsToSchool's read scope so we see
+        // every school's due rows in one query.
+        $due = TenantContext::runWithout(fn () => SmsMessage::query()
+            ->where('status', 'scheduled')
+            ->where('scheduled_for', '<=', now())
+            ->orderBy('scheduled_for')
+            ->limit($batch)
+            ->get(['id', 'school_id', 'recipient_phone', 'body'])
+        );
+
+        $sent = 0;
+        $failed = 0;
+
+        foreach ($due as $msg) {
+            // Atomic claim — flip from scheduled to pending only if it's
+            // still scheduled. Two scheduler ticks racing each other can't
+            // double-fire the same row; the loser's update affects 0 rows
+            // and we skip.
+            $claimed = TenantContext::runWithout(fn () => SmsMessage::query()
+                ->where('id', $msg->id)
+                ->where('status', 'scheduled')
+                ->update(['status' => 'pending'])
+            );
+            if ($claimed === 0) {
+                continue;
+            }
+
+            // Re-check billing at delivery time. A school that paid in
+            // April might be paid_expired by June; if their plan lapsed
+            // between schedule and deliver, refuse — no surprise sends
+            // on an inactive plan.
+            $plan = BillingGate::status($msg->school_id);
+            if (! $plan['active']) {
+                TenantContext::runWithout(fn () => SmsMessage::query()
+                    ->where('id', $msg->id)
+                    ->update(['status' => 'failed', 'error_message' => $plan['reason']])
+                );
+                $failed++;
+
+                continue;
+            }
+
+            $sender = $this->school($msg->school_id)?->effectiveSmsSender();
+            $result = $this->gateway->send($msg->recipient_phone, $msg->body, $sender);
+
+            TenantContext::runWithout(fn () => SmsMessage::query()
+                ->where('id', $msg->id)
+                ->update([
+                    'status' => $result['success'] ? 'sent' : 'failed',
+                    'provider_ref' => $result['providerRef'] ?? null,
+                    'error_message' => $result['error'] ?? null,
+                    'sent_at' => $result['success'] ? now() : null,
+                ])
+            );
+
+            if ($result['success']) {
+                $sent++;
+                $this->chargeTopupIfApplicable($msg->school_id, $plan, 1);
+            } else {
+                $failed++;
+            }
+        }
+
+        return ['claimed' => $due->count(), 'sent' => $sent, 'failed' => $failed];
     }
 
     /**

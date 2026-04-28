@@ -71,9 +71,9 @@ class AnnouncementSendTest extends TestCase
         Bus::assertDispatched(BroadcastAnnouncementSms::class, 1);
 
         $this->assertStringContainsString(
-            'SMS ቆሟል',
+            'ይደርሳል',
             session('toast') ?? '',
-            'after-hours announcement send should toast that SMS is paused, not "Queued for delivery"'
+            'after-hours announcement send should toast when SMS will deliver, not the misleading "Queued for delivery in the SMS log"'
         );
     }
 }

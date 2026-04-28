@@ -92,12 +92,12 @@ class AttendanceSaveTest extends TestCase
         });
     }
 
-    public function test_save_toast_says_paused_when_outside_send_window(): void
+    public function test_save_toast_tells_when_sms_will_deliver_when_outside_send_window(): void
     {
         Bus::fake();
         // 01:00 UTC = 04:00 Addis Ababa, before the 06:00 send-window
-        // start — quiet, but still on a class day before noon, so the
-        // save itself is allowed.
+        // start. Quiet, but on a class day before noon — save itself is
+        // allowed, just deferred for SMS delivery.
         Carbon::setTestNow('2026-04-15 01:00:00');
 
         $ctx = $this->actingAsPrincipal([
@@ -114,13 +114,15 @@ class AttendanceSaveTest extends TestCase
             ]),
         ])->assertSessionHasNoErrors();
 
-        // Toast must say SMS is paused, not "queued for delivery". The
-        // job still dispatches (and will hit the per-recipient quiet
-        // gate) — that's fine; what matters is the user knows up-front.
+        // Engaging-UX rule: the toast tells the teacher when SMS will go
+        // out, not that it's "paused" / "won't be sent". Anchor on the
+        // unambiguous "ይደርሳል" ("will arrive") in the AM copy — present
+        // only in the deferred-toast variant, not in the "queued for
+        // delivery in the SMS log" in-window variant.
         $this->assertStringContainsString(
-            'SMS ቆሟል',
+            'ይደርሳል',
             session('toast') ?? '',
-            'after-hours attendance save should toast that SMS is paused, not queued'
+            'after-hours attendance save should toast "delivers at :time", not "paused"'
         );
     }
 

@@ -382,16 +382,21 @@ class AnnouncementsController extends Controller
 
         session()->forget('ann.draft.'.$draft->id);
 
-        // SMS-state-aware toast — same helper attendance + grades use,
-        // so all three post-save messages tell the truth about whether
-        // the gateway will actually fire.
+        // SMS-state-aware toast. In-window we say "queued for delivery";
+        // out-of-window the platform has deferred each row to the next
+        // open window via SmsService — pass that human label as :time so
+        // the principal sees "delivers tomorrow at 06:00" instead of a
+        // bare "paused". Same helper attendance uses.
         $key = SmsService::pausedAwareToastKey(
             'ann.compose.toastQueued',
             'ann.compose.toastQueuedPaused',
         );
 
         return redirect()->route('announcements')->with('toast',
-            __($key, ['count' => $recipients->count()])
+            __($key, [
+                'count' => $recipients->count(),
+                'time' => SmsService::nextWindowOpenLabel(),
+            ])
         );
     }
 

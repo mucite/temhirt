@@ -4,9 +4,11 @@ namespace Tests\Unit;
 
 use App\Models\School;
 use App\Models\SmsMessage;
+use App\Services\BillingGate;
 use App\Services\Sms\SmsGateway;
 use App\Services\SmsService;
 use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\FakeSmsGateway;
@@ -47,9 +49,13 @@ class SmsServiceTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_sunday_quiet_hours_skip_logs_skipped_no_gateway(): void
+    public function test_sunday_quiet_hours_defer_logs_scheduled_no_gateway(): void
     {
-        // Pin to a Sunday morning in Addis Ababa.
+        // Pin to a Sunday in Addis Ababa. Per the engaging-UX principle
+        // we defer Sunday sends to Monday's 06:00 window opening (via
+        // the every-five-min deliver-scheduled-sms task) instead of
+        // refusing the row outright. The gateway is still untouched in
+        // the request thread — that's the whole point.
         Carbon::setTestNow('2026-04-19 09:00:00');  // Sunday
         $s = $this->school();
 
@@ -57,10 +63,17 @@ class SmsServiceTest extends TestCase
             'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
         ]);
 
-        $this->assertFalse($r['ok']);
-        $this->assertSame('skipped', SmsMessage::where('id', $r['id'])->value('status'));
+        $this->assertTrue($r['ok'], 'Sunday quiet must defer, not refuse');
+        $this->assertTrue($r['deferred'] ?? false);
+        $this->assertSame('scheduled', SmsMessage::where('id', $r['id'])->value('status'));
+        $scheduledFor = SmsMessage::where('id', $r['id'])->value('scheduled_for');
+        $this->assertNotNull($scheduledFor);
+        // Next window open from a Sunday must be Monday — Sunday-of-Sunday
+        // would still be quiet, so the candidate skips.
+        $this->assertSame('Monday', CarbonImmutable::parse($scheduledFor)->format('l'),
+            'Sunday-deferred row must land on Monday, not the same Sunday at 06:00');
         $this->assertSame(0, $this->gateway()->countOfKind('send'),
-            'quiet hours must short-circuit before any gateway call');
+            'deferred sends must not touch the gateway in the request thread');
     }
 
     public function test_billing_gate_inactive_logs_failed_and_blocks_gateway(): void
@@ -183,11 +196,12 @@ class SmsServiceTest extends TestCase
         $this->assertSame(0, $this->gateway()->countOfKind('bulkSendPersonalized'));
     }
 
-    public function test_after_hours_send_is_skipped_with_window_reason(): void
+    public function test_after_hours_send_is_scheduled_for_next_window(): void
     {
-        // 19:00 UTC = 22:00 Addis Ababa, well past the 17:30 cutoff.
-        // Wednesday so Sunday rule isn't the one that fires — we want
-        // the time-window rule under test.
+        // 19:00 UTC = 22:00 Addis Ababa Wednesday. Past 17:30, so the
+        // window-end rule fires. Per the engaging-UX principle the row
+        // is scheduled (not skipped) — the deliver-scheduled-sms task
+        // picks it up at 06:00 next morning.
         Carbon::setTestNow('2026-04-15 19:00:00');
         $s = $this->school();
 
@@ -195,16 +209,100 @@ class SmsServiceTest extends TestCase
             'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
         ]);
 
-        $this->assertFalse($r['ok']);
-        $this->assertSame('skipped', SmsMessage::where('id', $r['id'])->value('status'));
-        $this->assertStringContainsString('17:30', SmsMessage::where('id', $r['id'])->value('error_message'));
+        $this->assertTrue($r['ok'], 'after-hours weekday send must succeed via deferral');
+        $this->assertTrue($r['deferred'] ?? false);
+        $this->assertSame('scheduled', SmsMessage::where('id', $r['id'])->value('status'));
+        $this->assertNotNull(SmsMessage::where('id', $r['id'])->value('scheduled_for'),
+            'scheduled rows must carry a scheduled_for timestamp for the worker to filter on');
         $this->assertSame(0, $this->gateway()->countOfKind('send'),
-            'after-hours window must short-circuit before the gateway');
+            'deferred sends must not call the gateway in the request thread');
     }
 
-    public function test_before_window_send_is_skipped(): void
+    public function test_deliver_due_walks_scheduled_rows_and_calls_gateway(): void
     {
-        // 02:00 UTC = 05:00 Addis Ababa, before the 06:00 start.
+        // Step 1: at 22:00 Addis Wednesday, four absent_alert sends defer
+        // — each lands as status='scheduled' with scheduled_for=tomorrow
+        // 06:00. The gateway must not have been touched yet.
+        Carbon::setTestNow('2026-04-15 19:00:00'); // 22:00 Addis Wed
+        $s = $this->school();
+        for ($i = 0; $i < 4; $i++) {
+            $r = $this->svc()->send($s->id, "Parent $i", '091100099'.$i, 'absent_alert', [
+                'childName' => "Kid $i", 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+            ]);
+            $this->assertTrue($r['ok']);
+            $this->assertSame('scheduled', SmsMessage::where('id', $r['id'])->value('status'));
+        }
+        $this->assertSame(0, $this->gateway()->countOfKind('send'),
+            'at compose time the gateway must stay untouched — the scheduler delivers later');
+
+        // Step 2: jump to Thursday 07:00 Addis (= 04:00 UTC), inside the
+        // 06:00–17:30 send window. deliverDue() should pick up all 4 due
+        // rows, hand each to the (fake) gateway, and flip every row to
+        // status='sent'.
+        Carbon::setTestNow('2026-04-16 04:00:00');
+        $result = $this->svc()->deliverDue();
+
+        $this->assertSame(['claimed' => 4, 'sent' => 4, 'failed' => 0], $result);
+        $this->assertSame(4, $this->gateway()->countOfKind('send'),
+            'one gateway call per due row');
+        $this->assertSame(4, SmsMessage::where('school_id', $s->id)->where('status', 'sent')->count());
+        $this->assertSame(0, SmsMessage::where('school_id', $s->id)->where('status', 'scheduled')->count(),
+            'no scheduled rows should remain after the worker drains them');
+    }
+
+    public function test_deliver_due_is_idempotent_under_concurrent_ticks(): void
+    {
+        // Schedule a send.
+        Carbon::setTestNow('2026-04-15 19:00:00'); // Wed 22:00 Addis
+        $s = $this->school();
+        $this->svc()->send($s->id, 'Parent', '0911000222', 'absent_alert', [
+            'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+        ]);
+
+        // Two scheduler ticks racing each other inside the same
+        // window-open second. Atomic claim (UPDATE … WHERE status =
+        // 'scheduled') must let exactly one tick own the row; the
+        // loser's claim affects 0 rows and skips. Result: exactly one
+        // gateway call, no duplicate parent SMS.
+        Carbon::setTestNow('2026-04-16 04:00:00'); // Thu 07:00 Addis
+        $a = $this->svc()->deliverDue();
+        $b = $this->svc()->deliverDue();
+
+        $this->assertSame(1, $a['sent'] + $b['sent'],
+            'exactly one of two racing ticks may deliver each scheduled row');
+        $this->assertSame(1, $this->gateway()->countOfKind('send'));
+    }
+
+    public function test_deliver_due_marks_failed_when_billing_lapsed_after_scheduling(): void
+    {
+        // School schedules an SMS while paid. Plan lapses to trial-expired
+        // before the worker runs. Per the engaging-UX rules, billing
+        // remains a hard refusal — we don't ship gateway sends without
+        // a paid plan, so the row flips to status='failed' and the
+        // gateway is left untouched.
+        Carbon::setTestNow('2026-04-15 19:00:00');
+        $s = $this->school();
+        $this->svc()->send($s->id, 'Parent', '0911000222', 'absent_alert', [
+            'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+        ]);
+
+        // Lapse the school's trial — flush BillingGate's static memo so
+        // the worker re-resolves the new state.
+        $s->update(['plan' => 'trial', 'trial_ends_at' => now()->subDay()]);
+        BillingGate::flush();
+
+        Carbon::setTestNow('2026-04-16 04:00:00');
+        $result = $this->svc()->deliverDue();
+
+        $this->assertSame(['claimed' => 1, 'sent' => 0, 'failed' => 1], $result);
+        $this->assertSame(0, $this->gateway()->countOfKind('send'),
+            'an inactive plan must not lead to gateway sends at delivery time');
+    }
+
+    public function test_before_window_send_is_scheduled_for_today_window_open(): void
+    {
+        // 02:00 UTC = 05:00 Addis Ababa, before the 06:00 start. Same
+        // engaging-UX rule: defer to the *same* day's 06:00 (not skip).
         Carbon::setTestNow('2026-04-15 02:00:00');
         $s = $this->school();
 
@@ -212,8 +310,9 @@ class SmsServiceTest extends TestCase
             'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
         ]);
 
-        $this->assertFalse($r['ok']);
-        $this->assertSame('skipped', SmsMessage::where('id', $r['id'])->value('status'));
+        $this->assertTrue($r['ok']);
+        $this->assertTrue($r['deferred'] ?? false);
+        $this->assertSame('scheduled', SmsMessage::where('id', $r['id'])->value('status'));
     }
 
     public function test_phone_otp_template_bypasses_quiet_hours_after_window(): void
