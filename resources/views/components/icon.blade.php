@@ -11,7 +11,7 @@
   $stroke = '1.8';
 @endphp
 
-<svg class="{{ $cls }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+<svg {{ $attributes->except('class') }} class="{{ $cls }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"
      stroke-width="{{ $stroke }}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   @switch($name)
     @case('grid')      <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/> @break
