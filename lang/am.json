@@ -293,6 +293,7 @@
   "sms.quiet.afternoon": "የመገኘት SMS አልተላከም — ከ12 ሰዓት በፊት ብቻ ይላካል።",
   "att.quiet.afternoon": "ከእኩለ ቀን ተላልፏል — የመገኘት SMS አሁን ለወላጆች አይደርስም። መዝገቡን ያስቀምጡ፤ ለቀሩ ተማሪዎች ነገ ጧት SMS ይላካል።",
   "sms.quiet.sunday": "SMS አልተላከም — እሁድ በስርዓታችን ጸጥታ ቀን ነው።",
+  "sms.quiet.afterHours": "SMS አልተላከም — ከዕለት የመላኪያ ሰዓት (:start–:end አዲስ አበባ) ውጭ ነው።",
   "sms.quiet.title": "ዛሬ SMS ቆሟል",
   "sms.quiet.body": "ዛሬ እሁድ ነው — ወጪ SMS ጠፍቷል። የሚያስገቡት ይመዘገባል ግን እስከ ነገ አይደርስም።",
   "sms.gate.broadcastOverCap": "የሙከራ ጣሪያ ላይ ደርሷል — :remaining SMS ብቻ ይቀራል፣ ስርጭት :needed ይፈልጋል። ለመቀጠል እቅድ ያንቁ።",

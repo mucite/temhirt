@@ -335,6 +335,7 @@
   "att.error.afterNoon": "Attendance for today is locked — it had to be marked before noon. Try again tomorrow morning.",
   "att.readonly.afterNoon": "Today's attendance is locked — it had to be marked before noon (Africa/Addis_Ababa).",
   "sms.quiet.sunday": "SMS not sent — Sundays are a quiet day in our system.",
+  "sms.quiet.afterHours": "SMS not sent — outside the daily sending window (:start–:end Addis Ababa).",
   "sms.quiet.afternoon": "Attendance SMS not sent — only goes out before noon, the school day is more than half over.",
   "sms.quiet.title": "SMS pause today",
   "sms.quiet.body": "It's Sunday — outbound SMS is off. Anything you submit will be logged but not delivered until tomorrow.",

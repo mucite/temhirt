@@ -183,6 +183,67 @@ class SmsServiceTest extends TestCase
         $this->assertSame(0, $this->gateway()->countOfKind('bulkSendPersonalized'));
     }
 
+    public function test_after_hours_send_is_skipped_with_window_reason(): void
+    {
+        // 19:00 UTC = 22:00 Addis Ababa, well past the 17:30 cutoff.
+        // Wednesday so Sunday rule isn't the one that fires — we want
+        // the time-window rule under test.
+        Carbon::setTestNow('2026-04-15 19:00:00');
+        $s = $this->school();
+
+        $r = $this->svc()->send($s->id, 'Parent', '0911000222', 'absent_alert', [
+            'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+        ]);
+
+        $this->assertFalse($r['ok']);
+        $this->assertSame('skipped', SmsMessage::where('id', $r['id'])->value('status'));
+        $this->assertStringContainsString('17:30', SmsMessage::where('id', $r['id'])->value('error_message'));
+        $this->assertSame(0, $this->gateway()->countOfKind('send'),
+            'after-hours window must short-circuit before the gateway');
+    }
+
+    public function test_before_window_send_is_skipped(): void
+    {
+        // 02:00 UTC = 05:00 Addis Ababa, before the 06:00 start.
+        Carbon::setTestNow('2026-04-15 02:00:00');
+        $s = $this->school();
+
+        $r = $this->svc()->send($s->id, 'Parent', '0911000222', 'absent_alert', [
+            'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+        ]);
+
+        $this->assertFalse($r['ok']);
+        $this->assertSame('skipped', SmsMessage::where('id', $r['id'])->value('status'));
+    }
+
+    public function test_phone_otp_template_bypasses_quiet_hours_after_window(): void
+    {
+        // 22:00 Addis (after-hours) AND Sunday — both quiet rules active.
+        // Auth flows still need to fire so a midnight signup works.
+        Carbon::setTestNow('2026-04-19 19:00:00'); // Sunday 22:00 Addis
+        $s = $this->school();
+
+        $r = $this->svc()->send($s->id, $s->name, '0911000222', 'phone_otp', [
+            'code' => '123456', 'schoolName' => $s->name,
+        ]);
+
+        $this->assertTrue($r['ok'], 'phone_otp must send any time of day, any day');
+        $this->assertSame(1, $this->gateway()->countOfKind('send'));
+    }
+
+    public function test_password_reset_template_bypasses_quiet_hours(): void
+    {
+        Carbon::setTestNow('2026-04-19 19:00:00'); // Sunday 22:00 Addis
+        $s = $this->school();
+
+        $r = $this->svc()->send($s->id, 'Hiwot', '0911000222', 'password_reset', [
+            'name' => 'Hiwot', 'code' => 'RESET123', 'schoolName' => $s->name,
+        ]);
+
+        $this->assertTrue($r['ok'], 'password_reset must bypass quiet hours');
+        $this->assertSame(1, $this->gateway()->countOfKind('send'));
+    }
+
     public function test_send_per_recipient_marks_all_failed_on_gateway_failure(): void
     {
         Carbon::setTestNow('2026-04-15 05:00:00');

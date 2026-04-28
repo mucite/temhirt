@@ -20,6 +20,13 @@ return [
         'plan_fee_etb' => (float) env('SMS_PLAN_FEE_ETB', 1999),
         'daily_cap' => (int) env('SMS_DAILY_CAP', 1000),
         'vat_pct' => (float) env('SMS_VAT_PCT', 15),
+
+        // Daily quiet-hours window. SMS outside [start, end) is logged as
+        // 'skipped' with an after-hours reason and never reaches the
+        // gateway. Times are Africa/Addis_Ababa "HH:MM" — string compare
+        // works because that format is lexicographically ordered.
+        'send_window_start' => env('SMS_SEND_START_TIME', '06:00'),
+        'send_window_end' => env('SMS_SEND_END_TIME', '17:30'),
     ],
 
     'chapa' => [

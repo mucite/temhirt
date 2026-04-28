@@ -40,15 +40,51 @@ final class SmsService
     }
 
     /**
-     * Quiet-hour gate: SMS is paused on Sundays (school closed). Returns a
-     * reason string when sending is disallowed, or null when it's fine.
-     * Anchored to Africa/Addis_Ababa so it ignores the server's tz config.
+     * Templates that bypass quiet hours entirely. Auth flows (phone OTP at
+     * signup, password reset code) cannot wait for office hours — a
+     * principal who clicks "verify phone" at 9 PM Sunday still needs the
+     * code immediately, otherwise the signup funnel breaks.
+     *
+     * Listed by template ID rather than `type` because both phone_otp
+     * and password_reset share the generic 'custom' type with billing
+     * reminders, which we DO want to honour quiet hours for.
      */
-    public static function quietReason(): ?string
+    private const QUIET_HOURS_BYPASS_TEMPLATES = ['phone_otp', 'password_reset'];
+
+    /**
+     * Quiet-hour gate. Returns a reason string when sending is disallowed,
+     * or null when it's fine. Two stacked rules:
+     *
+     *   1. Sunday — schools are closed, parents shouldn't get absence
+     *      pings on their day off. Hard block regardless of time.
+     *   2. Daily window — outside [SMS_SEND_START_TIME, SMS_SEND_END_TIME)
+     *      Africa/Addis_Ababa, the gateway is paused. Defaults to the
+     *      6:00–17:30 work day; configure via .env.
+     *
+     * Critical auth templates (phone_otp, password_reset) bypass both
+     * rules — see QUIET_HOURS_BYPASS_TEMPLATES.
+     *
+     * @param  ?string  $templateId  Pass the template id where known so
+     *                               auth flows can bypass quiet hours.
+     */
+    public static function quietReason(?string $templateId = null): ?string
     {
+        if ($templateId !== null
+            && in_array($templateId, self::QUIET_HOURS_BYPASS_TEMPLATES, true)) {
+            return null;
+        }
+
         $now = CarbonImmutable::now('Africa/Addis_Ababa');
         if ($now->dayOfWeek === UnitValue::SUNDAY) {
             return __('sms.quiet.sunday');
+        }
+
+        $start = (string) config('services.sms.send_window_start', '06:00');
+        $end = (string) config('services.sms.send_window_end', '17:30');
+        $nowHm = $now->format('H:i');
+        // Lexicographic compare on "HH:MM" matches numeric ordering.
+        if ($nowHm < $start || $nowHm >= $end) {
+            return __('sms.quiet.afterHours', ['start' => $start, 'end' => $end]);
         }
 
         return null;
@@ -60,9 +96,9 @@ final class SmsService
      * notifications start to feel like nagging — parents already know by
      * then. Welcome SMS for new students stays time-of-day-unrestricted.
      */
-    public static function quietReasonForType(string $type): ?string
+    public static function quietReasonForType(string $type, ?string $templateId = null): ?string
     {
-        if ($r = self::quietReason()) {
+        if ($r = self::quietReason($templateId)) {
             return $r;
         }
         if ($type === 'absent') {
@@ -247,7 +283,7 @@ final class SmsService
         // (the parent might have paid, the kid might have transferred),
         // and the audit trail is cleaner when each row reflects exactly
         // one human decision.
-        if ($quiet = self::quietReasonForType($type)) {
+        if ($quiet = self::quietReasonForType($type, $templateId)) {
             SmsMessage::create([
                 'id' => $smsId,
                 'school_id' => $schoolId,
@@ -429,10 +465,10 @@ final class SmsService
         $type = Templates::meta($templateId)['type'];
         $sender = $this->school($schoolId)?->effectiveSmsSender();
 
-        // Quiet-hour gate (Sunday in Africa/Addis_Ababa). Same shape as the
-        // billing gate — bulk-write `failed` rows so the SMS log shows the
-        // attempt and the reason.
-        if ($quiet = self::quietReason()) {
+        // Quiet-hour gate (Sunday + outside the daily send window in
+        // Africa/Addis_Ababa). Same shape as the billing gate — bulk-write
+        // `skipped` rows so the SMS log shows the attempt and the reason.
+        if ($quiet = self::quietReason($templateId)) {
             $bodyByLang = [];
             foreach ($normalized as $r) {
                 $lang = $r['language'];
@@ -719,8 +755,9 @@ final class SmsService
             ),
         ]));
 
-        // Quiet-hour gate (Sunday in Africa/Addis_Ababa).
-        if ($quiet = self::quietReason()) {
+        // Quiet-hour gate (Sunday + outside the daily send window in
+        // Africa/Addis_Ababa).
+        if ($quiet = self::quietReason($templateId)) {
             $rows = $rendered->map(fn ($r) => [
                 'id' => (string) Str::uuid(),
                 'school_id' => $schoolId,
