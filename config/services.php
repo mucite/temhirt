@@ -51,7 +51,7 @@ return [
     // "contact support" (SMS sender setup, billing issues, etc.). Both
     // channels because principals are more likely to call than email.
     'support' => [
-        'email' => env('SUPPORT_EMAIL', 'support@temhirt.com'),
+        'email' => env('SUPPORT_EMAIL', 'admin@temhirt.et'),
         'phone' => env('SUPPORT_PHONE', '+251911000000'),
     ],
 

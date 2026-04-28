@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Hash;
  * Seeds the platform super-admin. Always safe to run — production OR dev.
  *
  * Honors two env vars to avoid baking a known-default credential into prod:
- *   INITIAL_ADMIN_EMAIL    — defaults to admin@temhirt.com
+ *   INITIAL_ADMIN_EMAIL    — defaults to admin@temhirt.et
  *   INITIAL_ADMIN_PASSWORD — defaults to "changeme123" but should be set
  *                            in .env on first deploy so the founder logs in
  *                            with a strong password from the very first day.

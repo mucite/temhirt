@@ -41,7 +41,7 @@ For sales, school-relations, and anyone walking into a principal's office. The t
 
 **No auto-renew.** Each quarter the principal opts in. Stop = service pauses gracefully (1-day grace, then read-only). Data retained for 30 days after stop in case they come back.
 
-**Bigger schools / heavier SMS volume** → custom pricing. Contact `support@temhirt.com`.
+**Bigger schools / heavier SMS volume** → custom pricing. Contact `admin@temhirt.et`.
 
 ---
 

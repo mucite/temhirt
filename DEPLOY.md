@@ -91,7 +91,7 @@ php artisan migrate --force
 # Seed ONLY the platform super-admin in production. The demo school
 # (Bole Primary) is auto-skipped when APP_ENV=production. Set
 # INITIAL_ADMIN_EMAIL + INITIAL_ADMIN_PASSWORD in .env first if you
-# don't want the default "admin@temhirt.com / changeme123" credential
+# don't want the default "admin@temhirt.et / changeme123" credential
 # baked in.
 php artisan db:seed --force
 php artisan config:cache
@@ -277,7 +277,7 @@ After everything's up:
 1. `https://your-domain.com/` — landing page renders
 2. `https://your-domain.com/up` — Laravel health endpoint, returns 200
 3. `https://your-domain.com/login` — login form
-4. Sign in as super-admin (`admin@temhirt.com / changeme123`) → land on `/admin` → set up 2FA → save recovery codes
+4. Sign in as super-admin (`admin@temhirt.et / changeme123`) → land on `/admin` → set up 2FA → save recovery codes
 5. **Change the super-admin password immediately** in `/admin/account`
 6. `php artisan school:list-pending` from the host → should show 0
 7. `php artisan tinker --execute="echo BillingGate::status('demo-school')['state'];"` → `paid_active`

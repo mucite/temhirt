@@ -400,7 +400,7 @@ Artisan::command('school:reject {id} {--note=}', function (string $id) {
 |
 | Usage:
 |   php artisan seo:indexnow                       # all public URLs
-|   php artisan seo:indexnow https://temhirt.com/en
+|   php artisan seo:indexnow https://temhirt.et/en
 |   php artisan seo:indexnow --dry                 # show payload, no POST
 |
 | Run after deploying landing-content updates. Daily auto-pings are
