@@ -405,6 +405,24 @@ final class Templates
     private const QUIET_HOURS_BYPASS_TEMPLATES = ['phone_otp', 'password_reset'];
 
     /**
+     * Templates that lose meaning across day boundaries. When SmsService
+     * tries to defer an after-hours send for one of these, it can only
+     * defer if the next window opens on the same calendar day (in Addis
+     * Ababa) — otherwise the row is skipped instead of scheduled.
+     *
+     * Why: an absent_alert SMS arriving at 06:00 the day AFTER the absence
+     * is archaeology — the kid is presumably home by then and the parent
+     * has had a full evening to notice. The school is best served by
+     * recording attendance for archive and not pinging stale news.
+     *
+     * Announcements ("school closed Friday"), grades ("Term 1 result is
+     * 80/100"), and tuition reminders are NOT in this set — they're
+     * fine sent next morning and beyond, so the engaging-UX deferral
+     * keeps applying.
+     */
+    private const SAME_DAY_DEFERRAL_TYPES = ['absent'];
+
+    /**
      * How many minutes of cooldown apply per recipient + template type.
      * Anti-spam — zero means no cooldown (announcements are batches,
      * grades are per entry, absences are one-per-day-anyway).
@@ -436,6 +454,16 @@ final class Templates
     public static function cooldownMinutesFor(string $type): int
     {
         return self::COOLDOWN_MINUTES_BY_TYPE[$type] ?? 0;
+    }
+
+    /**
+     * True if this type's meaning is bounded by the calendar day — i.e.,
+     * a deferral that would land on a different day must be skipped, not
+     * scheduled. See SAME_DAY_DEFERRAL_TYPES for the rationale.
+     */
+    public static function isSameDayOnly(string $type): bool
+    {
+        return in_array($type, self::SAME_DAY_DEFERRAL_TYPES, true);
     }
 
     /** True if this type is exempt from the per-recipient daily cap. */

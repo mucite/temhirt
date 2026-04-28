@@ -416,6 +416,7 @@
   "att.toast.savedSms": "Attendance saved · :absent parent(s) queued for SMS — track delivery in the SMS log",
   "att.toast.savedSmsPaused": "Attendance saved · :absent parent(s) get the SMS :time.",
   "att.toast.savedSmsHeld": "Attendance saved · :absent parent(s) will be notified Monday morning.",
+  "att.toast.savedSmsTooLate": "Attendance saved for record · :absent parent(s) not notified — too late in the day to be useful.",
   "att.toast.allPresent": "Attendance saved · all present today",
   "att.toast.failed": "Failed to save",
   "att.empty.noStudents.title": "No students in this class",

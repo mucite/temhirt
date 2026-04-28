@@ -431,8 +431,17 @@ final class SmsService
         // to fees/announcements but doesn't to attendance. Once the
         // scheduler can cancel-on-write or supersede, we can revisit.
         if ($quiet = self::quietReasonForType($type, $templateId)) {
-            if (self::isDeferableNow()) {
-                $when = self::nextWindowOpen();
+            // Same-day-only types (absent_alert) lose meaning across the
+            // calendar boundary — sending "Liya was absent yesterday" at
+            // 06:00 the next morning is archaeology. If today's window has
+            // already closed for one of these, skip rather than schedule.
+            // Other types (announcements, grades, tuition) defer freely
+            // and trust the engaging-UX deferral path.
+            $when = self::nextWindowOpen();
+            $sameDayOnly = Templates::isSameDayOnly($type);
+            $sameDay = $when->toDateString() === CarbonImmutable::now('Africa/Addis_Ababa')->toDateString();
+
+            if (self::isDeferableNow() && (! $sameDayOnly || $sameDay)) {
                 // Storage is naïve (DATETIME w/o tz) and the app timezone
                 // is UTC, so convert at the boundary. The deliver-scheduled
                 // task compares against now() (also UTC) to find due rows;

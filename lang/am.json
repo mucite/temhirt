@@ -372,6 +372,7 @@
   "att.toast.savedSms": "መገኘት ተቀምጧል · ለ:absent ወላጅ(ዎች) SMS ተራ ላይ ቀርቧል — በSMS መዝገብ ይመልከቱ",
   "att.toast.savedSmsPaused": "መገኘት ተቀምጧል · ለ:absent ወላጅ(ዎች) :time SMS ይደርሳል።",
   "att.toast.savedSmsHeld": "መገኘት ተቀምጧል · ለ:absent ወላጅ(ዎች) ሰኞ ጠዋት ይደርሳል።",
+  "att.toast.savedSmsTooLate": "መገኘት ለመዝገብ ተቀምጧል · ለ:absent ወላጅ(ዎች) አልተላከም — ዛሬ ለማሳወቅ ሰዓቱ አልፏል።",
   "att.toast.allPresent": "መገኘት ተቀምጧል · ሁሉም ዛሬ ተገኝተዋል",
   "att.toast.failed": "ማስቀመጥ አልተሳካም",
   "att.empty.noStudents.title": "በዚህ ክፍል ውስጥ ተማሪዎች የሉም",

@@ -59,8 +59,9 @@ class SmsServiceTest extends TestCase
         Carbon::setTestNow('2026-04-19 09:00:00');  // Sunday
         $s = $this->school();
 
-        $r = $this->svc()->send($s->id, 'Parent', '0911000222', 'absent_alert', [
-            'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+        $r = $this->svc()->send($s->id, 'Parent', '0911000222', 'grade_result', [
+            'childName' => 'Liya', 'subject' => 'Math', 'score' => 80, 'maxScore' => 100,
+            'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $s->name,
         ]);
 
         $this->assertTrue($r['ok'], 'Sunday quiet must defer, not refuse');
@@ -88,8 +89,9 @@ class SmsServiceTest extends TestCase
             'trial_ends_at' => now()->subDay(),  // expired
         ]);
 
-        $r = $this->svc()->send($s->id, 'Parent', '0911000222', 'absent_alert', [
-            'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+        $r = $this->svc()->send($s->id, 'Parent', '0911000222', 'grade_result', [
+            'childName' => 'Liya', 'subject' => 'Math', 'score' => 80, 'maxScore' => 100,
+            'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $s->name,
         ]);
 
         $this->assertFalse($r['ok']);
@@ -205,8 +207,9 @@ class SmsServiceTest extends TestCase
         Carbon::setTestNow('2026-04-15 19:00:00');
         $s = $this->school();
 
-        $r = $this->svc()->send($s->id, 'Parent', '0911000222', 'absent_alert', [
-            'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+        $r = $this->svc()->send($s->id, 'Parent', '0911000222', 'grade_result', [
+            'childName' => 'Liya', 'subject' => 'Math', 'score' => 80, 'maxScore' => 100,
+            'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $s->name,
         ]);
 
         $this->assertTrue($r['ok'], 'after-hours weekday send must succeed via deferral');
@@ -220,14 +223,17 @@ class SmsServiceTest extends TestCase
 
     public function test_deliver_due_walks_scheduled_rows_and_calls_gateway(): void
     {
-        // Step 1: at 22:00 Addis Wednesday, four absent_alert sends defer
-        // — each lands as status='scheduled' with scheduled_for=tomorrow
-        // 06:00. The gateway must not have been touched yet.
+        // Step 1: at 22:00 Addis Wednesday, four grade_result sends defer
+        // — grade SMS is fine to deliver next morning ("Liya scored 80/100"
+        // is still relevant). absent_alert is intentionally same-day-only
+        // and would skip here instead — see test_absent_alert_is_skipped_
+        // not_scheduled_when_window_crosses_calendar_day for that path.
         Carbon::setTestNow('2026-04-15 19:00:00'); // 22:00 Addis Wed
         $s = $this->school();
         for ($i = 0; $i < 4; $i++) {
-            $r = $this->svc()->send($s->id, "Parent $i", '091100099'.$i, 'absent_alert', [
-                'childName' => "Kid $i", 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+            $r = $this->svc()->send($s->id, "Parent $i", '091100099'.$i, 'grade_result', [
+                'childName' => "Kid $i", 'subject' => 'Math', 'score' => 80, 'maxScore' => 100,
+                'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $s->name,
             ]);
             $this->assertTrue($r['ok']);
             $this->assertSame('scheduled', SmsMessage::where('id', $r['id'])->value('status'));
@@ -255,8 +261,9 @@ class SmsServiceTest extends TestCase
         // Schedule a send.
         Carbon::setTestNow('2026-04-15 19:00:00'); // Wed 22:00 Addis
         $s = $this->school();
-        $this->svc()->send($s->id, 'Parent', '0911000222', 'absent_alert', [
-            'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+        $this->svc()->send($s->id, 'Parent', '0911000222', 'grade_result', [
+            'childName' => 'Liya', 'subject' => 'Math', 'score' => 80, 'maxScore' => 100,
+            'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $s->name,
         ]);
 
         // Two scheduler ticks racing each other inside the same
@@ -282,8 +289,9 @@ class SmsServiceTest extends TestCase
         // gateway is left untouched.
         Carbon::setTestNow('2026-04-15 19:00:00');
         $s = $this->school();
-        $this->svc()->send($s->id, 'Parent', '0911000222', 'absent_alert', [
-            'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+        $this->svc()->send($s->id, 'Parent', '0911000222', 'grade_result', [
+            'childName' => 'Liya', 'subject' => 'Math', 'score' => 80, 'maxScore' => 100,
+            'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $s->name,
         ]);
 
         // Lapse the school's trial — flush BillingGate's static memo so
@@ -299,6 +307,42 @@ class SmsServiceTest extends TestCase
             'an inactive plan must not lead to gateway sends at delivery time');
     }
 
+    public function test_absent_alert_is_skipped_not_scheduled_when_window_crosses_calendar_day(): void
+    {
+        // Wednesday 22:00 Addis. nextWindowOpen() lands on Thursday 06:00.
+        // For absent_alert (Templates::SAME_DAY_DEFERRAL_TYPES), the
+        // cross-day deferral is meaningless — a "Liya was absent yesterday"
+        // SMS at 06:00 the next morning is archaeology. Defer rule is
+        // skipped; row goes status='skipped' so the audit reflects that
+        // we deliberately didn't send.
+        Carbon::setTestNow('2026-04-15 19:00:00'); // 22:00 Addis Wed
+        $s = $this->school();
+
+        $r = $this->svc()->send($s->id, 'Parent', '0911000222', 'absent_alert', [
+            'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+        ]);
+
+        $this->assertFalse($r['ok'], 'cross-day deferral of an absent_alert must refuse, not silently schedule');
+        $this->assertSame('skipped', SmsMessage::where('id', $r['id'])->value('status'));
+        $this->assertNull(SmsMessage::where('id', $r['id'])->value('scheduled_for'));
+    }
+
+    public function test_absent_alert_defers_when_today_window_still_opens_later(): void
+    {
+        // Wednesday 04:00 Addis — quiet (before 06:00) but the next
+        // window is the SAME calendar day. Same-day-only types are
+        // happy with that and the row schedules as normal.
+        Carbon::setTestNow('2026-04-15 01:00:00'); // 04:00 Addis Wed
+        $s = $this->school();
+
+        $r = $this->svc()->send($s->id, 'Parent', '0911000222', 'absent_alert', [
+            'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+        ]);
+
+        $this->assertTrue($r['ok']);
+        $this->assertSame('scheduled', SmsMessage::where('id', $r['id'])->value('status'));
+    }
+
     public function test_before_window_send_is_scheduled_for_today_window_open(): void
     {
         // 02:00 UTC = 05:00 Addis Ababa, before the 06:00 start. Same
@@ -306,8 +350,9 @@ class SmsServiceTest extends TestCase
         Carbon::setTestNow('2026-04-15 02:00:00');
         $s = $this->school();
 
-        $r = $this->svc()->send($s->id, 'Parent', '0911000222', 'absent_alert', [
-            'childName' => 'Liya', 'schoolName' => $s->name, 'schoolPhone' => $s->phone,
+        $r = $this->svc()->send($s->id, 'Parent', '0911000222', 'grade_result', [
+            'childName' => 'Liya', 'subject' => 'Math', 'score' => 80, 'maxScore' => 100,
+            'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $s->name,
         ]);
 
         $this->assertTrue($r['ok']);

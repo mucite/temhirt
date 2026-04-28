@@ -215,18 +215,25 @@ class AttendanceController extends Controller
         }
 
         // Toast tells the truth about when parents will hear from us.
-        // In-window: "queued for SMS — track in the log" (existing).
-        // Out-of-window: SmsService deferred each row to next window;
-        // helper centralises which key applies, label fills :time with
-        // a human "tomorrow at 06:00" / "Monday at 06:00".
+        // Three cases for absent_alert (a same-day-only template):
+        //   - in window:          "queued for SMS — track in the log"
+        //   - quiet, same-day:    "delivers at 06:00 today" (deferred)
+        //   - quiet, next-day:    "saved for record — too late to notify"
+        //                          (skipped — yesterday's absence isn't
+        //                          news at 6am tomorrow, the kid is home)
         if ($absentIds->isEmpty()) {
             $toast = __('att.toast.allPresent');
+        } elseif (! SmsService::isQuietNow()) {
+            $toast = __('att.toast.savedSms', ['absent' => $absentIds->count()]);
         } else {
-            $key = SmsService::pausedAwareToastKey('att.toast.savedSms', 'att.toast.savedSmsPaused');
-            $toast = __($key, [
-                'absent' => $absentIds->count(),
-                'time' => SmsService::nextWindowOpenLabel(),
-            ]);
+            $when = SmsService::nextWindowOpen();
+            $sameDay = $when->toDateString() === CarbonImmutable::now('Africa/Addis_Ababa')->toDateString();
+            $toast = $sameDay
+                ? __('att.toast.savedSmsPaused', [
+                    'absent' => $absentIds->count(),
+                    'time' => SmsService::nextWindowOpenLabel(),
+                ])
+                : __('att.toast.savedSmsTooLate', ['absent' => $absentIds->count()]);
         }
 
         return back()->with('toast', $toast);
