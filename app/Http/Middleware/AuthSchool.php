@@ -74,7 +74,7 @@ class AuthSchool
 
             return redirect()->route('login')
                 ->withCookie(cookie()->forget(self::SESSION_COOKIE))
-                ->with('error', __('auth.login.idleTimeout'));
+                ->with('error', __('auth.login.idleTimeout', ['minutes' => $idleMinutes]));
         }
 
         /** @var ?User $me */

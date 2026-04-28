@@ -754,7 +754,7 @@
   "tch.role.cantDemoteSelf": "You can't demote yourself. Ask another principal to do it.",
   "tch.role.lastPrincipal": "Can't demote the last active principal — promote another teacher first.",
   "auth.login.deactivated": "This account has been deactivated. Contact your school's principal.",
-  "auth.login.idleTimeout": "You were signed out after 30 minutes of inactivity. Sign in again to continue.",
+  "auth.login.idleTimeout": "You were signed out after :minutes minutes of inactivity. Sign in again to continue.",
   "auth.verify.title": "Verify your phone",
   "auth.verify.subtitle": "Enter the 6-digit code we just sent by SMS to :phone.",
   "auth.verify.code": "Verification code",

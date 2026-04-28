@@ -710,7 +710,7 @@
   "tch.role.cantDemoteSelf": "የራስዎን ሚና ማውረድ አይችሉም። ሌላ ርዕሰ መምህር ይዟቸው።",
   "tch.role.lastPrincipal": "የመጨረሻውን ንቁ ርዕሰ መምህር ማውረድ አይቻልም — መጀመሪያ ሌላ መምህር ያሳድጉ።",
   "auth.login.deactivated": "ይህ መለያ ተዘግቷል። ከትምህርት ቤትዎ ርዕሰ መምህር ጋር ይነጋገሩ።",
-  "auth.login.idleTimeout": "ለ30 ደቂቃ እንቅስቃሴ ስላልነበር ከስርዓቱ ወጥተዋል። እንደገና ይግቡ።",
+  "auth.login.idleTimeout": "ለ:minutes ደቂቃ እንቅስቃሴ ስላልነበር ከስርዓቱ ወጥተዋል። እንደገና ይግቡ።",
   "auth.verify.title": "ስልክዎን ያረጋግጡ",
   "auth.verify.subtitle": "በ:phone ላይ የላክነውን 6-አሃዝ ኮድ ያስገቡ።",
   "auth.verify.code": "የማረጋገጫ ኮድ",
