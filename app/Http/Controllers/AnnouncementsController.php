@@ -275,7 +275,7 @@ class AnnouncementsController extends Controller
         $me = $request->attributes->get('me');
         $draft = $this->loadOwnedDraft($announcement, $me);
 
-        $school = School::find($me->school_id);
+        $school = $me->school;
         $recipients = $this->buildRecipients($draft, $me->school_id);
 
         // Pull the date/time the form supplied (stashed in session by store).
@@ -323,7 +323,7 @@ class AnnouncementsController extends Controller
         $me = $request->attributes->get('me');
         $draft = $this->loadOwnedDraft($announcement, $me);
 
-        $school = School::find($me->school_id);
+        $school = $me->school;
         $recipients = $this->buildRecipients($draft, $me->school_id);
         $extra = session('ann.draft.'.$draft->id, []);
 

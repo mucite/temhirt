@@ -12,6 +12,7 @@ use App\Services\BillingGate;
 use App\Services\SmsService;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -147,10 +148,20 @@ class DashboardController extends Controller
         // We DO NOT want this readout to be tenant-scoped — it's the
         // platform-wide bill view. Run outside TenantContext.
         return TenantContext::runWithout(function () use ($startOfDay, $startOfMonth) {
-            $today = SmsMessage::where('created_at', '>=', $startOfDay)
-                ->whereIn('status', ['sent', 'delivered'])->count();
-            $mtd = SmsMessage::where('created_at', '>=', $startOfMonth)
-                ->whereIn('status', ['sent', 'delivered'])->count();
+            // Today + month-to-date in one aggregate (today rows are a
+            // subset of MTD rows, so we scan once and split with a CASE).
+            // Replaces two separate count() round-trips.
+            $row = DB::table('sms_messages')
+                ->where('created_at', '>=', $startOfMonth)
+                ->whereIn('status', ['sent', 'delivered'])
+                ->selectRaw(
+                    'COUNT(*) AS mtd, '.
+                    'SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today',
+                    [$startOfDay]
+                )
+                ->first();
+            $today = (int) ($row->today ?? 0);
+            $mtd = (int) ($row->mtd ?? 0);
 
             $unit = (float) config('services.sms.unit_cost_etb', 0.1725);
             $vat = 1 + ((float) config('services.sms.vat_pct', 15) / 100);

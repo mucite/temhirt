@@ -152,7 +152,7 @@ class GradesController extends Controller
             }
         }
 
-        $school = School::find($me->school_id);
+        $school = $me->school;
         $rowIds = [];
 
         // Term suffix is appended to the SMS so parents know which term/period

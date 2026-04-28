@@ -195,7 +195,7 @@ class AttendanceController extends Controller
                 ->where('class_id', $data['class_id'])
                 ->whereIn('id', $absentIds)
                 ->get(['id', 'name', 'parent_name', 'parent_phone', 'parent_language']);
-            $school = School::find($me->school_id);
+            $school = $me->school;
 
             $recipients = $absentStudents
                 ->map(fn ($s) => $s->toSmsRecipient(['childName' => $s->name]))
