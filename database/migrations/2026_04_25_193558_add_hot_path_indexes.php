@@ -79,7 +79,20 @@ return new class extends Migration
         });
         Schema::table('announcements', function (Blueprint $t) {
             $t->dropIndex('announcements_school_created_idx');
+        });
+        // Same pattern as the attendance block above: the original
+        // create_announcements migration didn't add a single-column
+        // index on class_id, so MySQL latched onto announcements_class_idx
+        // as the FK's covering index and refuses to drop it while the FK
+        // exists. Drop the FK first, drop the index, re-add the FK so
+        // MySQL auto-creates a single-column index to back it.
+        // Note: announcements.class_id is nullOnDelete (a school-wide
+        // announcement has class_id = null), not cascadeOnDelete like
+        // attendance — must restore the same constraint shape.
+        Schema::table('announcements', function (Blueprint $t) {
+            $t->dropForeign(['class_id']);
             $t->dropIndex('announcements_class_idx');
+            $t->foreign('class_id')->references('id')->on('classes')->nullOnDelete();
         });
     }
 };
