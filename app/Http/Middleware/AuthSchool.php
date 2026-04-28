@@ -63,7 +63,7 @@ class AuthSchool
         // stamps `chapa_checkout_until` before the redirect; while it's
         // in the future, we skip the idle kill so they don't return from
         // a successful payment to a /login page.
-        $idleMinutes = (int) config('auth.idle_minutes', 30);
+        $idleMinutes = (int) config('auth.idle_minutes', 60);
         $inChapaGrace = $session->chapa_checkout_until !== null
             && $session->chapa_checkout_until->isFuture();
         $stale = ! $inChapaGrace

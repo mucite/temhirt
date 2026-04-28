@@ -7,8 +7,25 @@ return [
     'session_days' => (int) env('SESSION_DAYS', 30),
 
     // Idle timeout — how long a session can sit without activity before
-    // the next request bounces the user to login. Industry standard for
-    // SaaS holding student/parent PII is 30 minutes (banking apps run
-    // 5–10 min; consumer SaaS runs 60). Override via IDLE_MINUTES.
-    'idle_minutes' => (int) env('IDLE_MINUTES', 30),
+    // the next request bounces the user to login. 60 min is the right
+    // calibration here:
+    //
+    //   - Banking apps run 5–10 min; we're not a bank. The actor is a
+    //     teacher walking between classrooms, taking parent calls, going
+    //     to recess. Bouncing them mid-attendance is hostile.
+    //   - Consumer SaaS runs 60–120 min; we're closer to that than to
+    //     financial software. Student PII is sensitive but the threat
+    //     model is "shared computer left logged in", not "live attacker
+    //     watching the screen for an active session to take over".
+    //   - Sessions still hard-expire after SESSION_DAYS (30 days) on top
+    //     of this idle window, so the absolute-lifetime ceiling stays
+    //     intact regardless of how active the user is.
+    //   - Chapa-checkout grace already handles the legitimate >30-min
+    //     off-site case (see AuthSchool::handle), so extending here
+    //     doesn't risk a stranded payment flow.
+    //
+    // Drop to 30 if you ever onboard a tier of customers handling more
+    // sensitive data (e.g. medical records). Bump to 120 if school
+    // principals complain. Override via IDLE_MINUTES in .env.
+    'idle_minutes' => (int) env('IDLE_MINUTES', 60),
 ];
