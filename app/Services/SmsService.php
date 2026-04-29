@@ -244,19 +244,32 @@ final class SmsService
         ?string $sentBy,
         string $status,
         string $reason,
+        ?CarbonImmutable $scheduledFor = null,
     ): array {
         $rows = [];
         foreach ($recipients as $r) {
             $rows[] = self::newSmsRow(
                 $schoolId, $r['name'], $r['phone'], $r['body'],
                 $type, $r['relatedId'] ?? null, $sentBy,
-            ) + ['status' => $status, 'error_message' => $reason];
+            ) + [
+                'status' => $status,
+                'error_message' => $reason,
+                'scheduled_for' => $scheduledFor?->setTimezone('UTC'),
+            ];
         }
         if (! empty($rows)) {
             SmsMessage::insert($rows);
         }
 
-        return ['total' => count($rows), 'succeeded' => 0, 'failed' => count($rows)];
+        // Treat 'scheduled' rows as a successful soft-delivery so the
+        // controller's toast logic doesn't read "all failed". Only true
+        // refusals (skipped / failed) count toward $failed.
+        $count = count($rows);
+        if ($status === 'scheduled') {
+            return ['total' => $count, 'succeeded' => $count, 'failed' => 0, 'deferred' => $count];
+        }
+
+        return ['total' => $count, 'succeeded' => 0, 'failed' => $count];
     }
 
     /**
@@ -662,15 +675,25 @@ final class SmsService
         $type = Templates::meta($templateId)['type'];
         $sender = $this->school($schoolId)?->effectiveSmsSender();
 
-        // Quiet-hour gate (Sunday + outside the daily send window in
-        // Africa/Addis_Ababa). Same shape as the billing gate — bulk-write
-        // `skipped` rows so the SMS log shows the attempt and the reason.
+        // Quiet-hour gate. After-hours bulk sends defer to the next 06:00
+        // (same engaging-UX rule the per-recipient send() path uses): each
+        // row goes status='scheduled' + scheduled_for, and the deliver-
+        // scheduled-sms task drains them when the window opens. Only the
+        // small set of same-day-only types (currently absent_alert) skip
+        // when the deferral would cross calendar days — announcements,
+        // grades, tuition reminders all defer freely.
         if ($quiet = self::quietReason($templateId)) {
             $bodyByLang = [];
             foreach ($normalized as $r) {
                 $lang = $r['language'];
                 $bodyByLang[$lang] ??= Templates::render($templateId, $variables, $lang);
             }
+
+            $when = self::nextWindowOpen();
+            $crossesDay = Templates::isSameDayOnly($type)
+                && $when->toDateString() !== CarbonImmutable::now('Africa/Addis_Ababa')->toDateString();
+
+            $rowStatus = $crossesDay ? 'skipped' : 'scheduled';
 
             return self::bulkLogAndReturn(
                 $normalized->map(fn ($r) => [
@@ -679,7 +702,8 @@ final class SmsService
                     'body' => $bodyByLang[$r['language']],
                     'relatedId' => $relatedId,
                 ]),
-                $schoolId, $type, $sentBy, 'skipped', $quiet,
+                $schoolId, $type, $sentBy, $rowStatus, $quiet,
+                $rowStatus === 'scheduled' ? $when : null,
             );
         }
 
@@ -923,10 +947,22 @@ final class SmsService
             ),
         ]));
 
-        // Quiet-hour gate (Sunday + outside the daily send window in
-        // Africa/Addis_Ababa).
+        // Quiet-hour gate — same deferral semantics as broadcast() and
+        // the per-recipient send() path. Bulk sends compose their per-
+        // recipient bodies up-front, so we already have everything we
+        // need to write status='scheduled' rows the deliver-scheduled-
+        // sms task can later push through the gateway one-by-one.
         if ($quiet = self::quietReason($templateId)) {
-            return self::bulkLogAndReturn($rendered, $schoolId, $type, $sentBy, 'skipped', $quiet);
+            $when = self::nextWindowOpen();
+            $crossesDay = Templates::isSameDayOnly($type)
+                && $when->toDateString() !== CarbonImmutable::now('Africa/Addis_Ababa')->toDateString();
+
+            $rowStatus = $crossesDay ? 'skipped' : 'scheduled';
+
+            return self::bulkLogAndReturn(
+                $rendered, $schoolId, $type, $sentBy, $rowStatus, $quiet,
+                $rowStatus === 'scheduled' ? $when : null,
+            );
         }
 
         // Plan gate. Same shape as broadcast(): refuse the whole batch if
