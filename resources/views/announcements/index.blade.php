@@ -26,15 +26,72 @@
 @else
   <div class="space-y-2">
     @foreach ($items as $a)
+      @php
+        // Per-status counts for this announcement's per-recipient SMS rows.
+        // Empty for very old announcements that pre-date scheduled-status,
+        // OR brand-new ones whose worker hasn't claimed yet — handle both
+        // gracefully with ?? 0 fallbacks.
+        $stats = $deliveryStats[$a->id] ?? collect();
+        $byStatus = $stats->mapWithKeys(fn ($r) => [$r->status => (int) $r->c]);
+        $delivered = ($byStatus['delivered'] ?? 0) + ($byStatus['sent'] ?? 0);
+        $scheduled = $byStatus['scheduled'] ?? 0;
+        $cancelled = $byStatus['cancelled'] ?? 0;
+        $failed = ($byStatus['failed'] ?? 0) + ($byStatus['skipped'] ?? 0);
+        $canCancelBulk = $scheduled > 0 && ($me->isPrincipal() || $a->created_by === $me->id);
+      @endphp
       <x-card>
         <div class="flex items-start justify-between gap-3 mb-1">
           <div class="font-serif text-base text-[var(--color-ink)]">{{ $a->title }}</div>
           <x-badge>{{ __("ann.type.{$a->type}") }}</x-badge>
         </div>
         <div class="text-sm text-[var(--color-ink-muted)] whitespace-pre-line">{{ $a->body }}</div>
-        <div class="flex items-center gap-3 mt-3 text-xs text-[var(--color-ink-subtle)]">
-          <x-badge variant="success">{{ __('ann.list.notified', ['count' => $a->sent_count]) }}</x-badge>
-          <span>{{ ec_date($a->sent_at ?? $a->created_at, 'date_time') }}</span>
+
+        {{-- Honest delivery breakdown — replaces the old single
+             "notified :count parents" badge that read off the
+             compose-time sent_count regardless of what actually
+             happened to each recipient SMS. Only render counts that
+             are non-zero so a fully-delivered announcement reads
+             clean: just "✓ 30 delivered".  --}}
+        <div class="flex items-center gap-2 mt-3 text-xs flex-wrap">
+          @if ($delivered > 0)
+            <x-badge variant="success">{{ __('ann.list.delivered', ['count' => $delivered]) }}</x-badge>
+          @endif
+          @if ($scheduled > 0)
+            <x-badge variant="accent">{{ __('ann.list.scheduled', ['count' => $scheduled]) }}</x-badge>
+          @endif
+          @if ($cancelled > 0)
+            <x-badge variant="neutral">{{ __('ann.list.cancelled', ['count' => $cancelled]) }}</x-badge>
+          @endif
+          @if ($failed > 0)
+            <x-badge variant="danger">{{ __('ann.list.failed', ['count' => $failed]) }}</x-badge>
+          @endif
+          @if ($delivered + $scheduled + $cancelled + $failed === 0)
+            {{-- No SmsMessage rows at all (legacy data, or worker
+                 dispatched but none yet processed). Fall back to
+                 the compose-time count. --}}
+            <x-badge variant="success">{{ __('ann.list.notified', ['count' => $a->sent_count]) }}</x-badge>
+          @endif
+          <span class="text-[var(--color-ink-subtle)]">·</span>
+          <span class="text-[var(--color-ink-subtle)]">{{ ec_date($a->sent_at ?? $a->created_at, 'date_time') }}</span>
+          @if ($canCancelBulk)
+            <span class="text-[var(--color-ink-subtle)]">·</span>
+            <form method="POST" action="{{ route('announcements.cancelScheduled', $a->id) }}" class="inline">
+              @csrf
+              <x-confirm
+                :title="__('ann.cancelScheduled.title')"
+                :message="__('ann.cancelScheduled.message', ['count' => $scheduled])"
+                :confirmText="__('ann.cancelScheduled.confirm')"
+                :cancelText="__('log.cancel.keep')"
+                size="sm"
+                variant="warning"
+                icon="alert"
+              >{{ __('ann.cancelScheduled.trigger', ['count' => $scheduled]) }}</x-confirm>
+            </form>
+          @endif
+          <a href="{{ route('sms-log') }}?type=announce&related={{ $a->id }}"
+             class="ml-auto text-[var(--color-accent)] hover:underline">
+            {{ __('ann.list.viewLog') }} →
+          </a>
         </div>
       </x-card>
     @endforeach

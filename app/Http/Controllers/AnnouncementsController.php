@@ -6,6 +6,7 @@ use App\Jobs\BroadcastAnnouncementSms;
 use App\Models\Announcement;
 use App\Models\School;
 use App\Models\SchoolClass;
+use App\Models\SmsMessage;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\SmsService;
@@ -33,7 +34,61 @@ class AnnouncementsController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        return view('announcements.index', ['items' => $items]);
+        // Per-announcement delivery breakdown. The Announcement.sent_count
+        // is the compose-time recipient count — it lies if any of the
+        // per-recipient SmsMessages got deferred (status='scheduled') or
+        // refused (failed / skipped). Group the actual rows by related_id
+        // + status and hand the view a map keyed by announcement id, so
+        // the list reads honestly: "5 delivered, 2 scheduled, 1 failed".
+        // One query for the page, no N+1.
+        $deliveryStats = $items->isEmpty() ? collect() : SmsMessage::query()
+            ->whereIn('related_id', $items->pluck('id'))
+            ->selectRaw('related_id, status, count(*) as c')
+            ->groupBy('related_id', 'status')
+            ->get()
+            ->groupBy('related_id');
+
+        return view('announcements.index', [
+            'items' => $items,
+            'deliveryStats' => $deliveryStats,
+        ]);
+    }
+
+    /**
+     * Bulk-cancel any still-scheduled per-recipient SMS rows for this
+     * announcement. Lets a principal undo a broadcast composed at 22:00
+     * once they realise the date is wrong, before the deliver-scheduled-
+     * sms worker fires it at 06:00. Per-row claim is atomic — rows the
+     * worker has already advanced to 'pending' / 'sent' stay where they
+     * are; only those still 'scheduled' flip to 'cancelled'.
+     */
+    public function cancelScheduled(Request $request, string $announcement)
+    {
+        $me = $request->attributes->get('me');
+
+        $row = Announcement::where('id', $announcement)
+            ->where('school_id', $me->school_id)
+            ->first();
+        if (! $row) {
+            abort(404);
+        }
+
+        // Principal can cancel any announcement; teacher can cancel
+        // only their own (created_by). Mirrors the per-row sms-log
+        // cancel auth so the two surfaces agree.
+        if (! $me->isPrincipal() && $row->created_by !== $me->id) {
+            abort(403);
+        }
+
+        $cancelled = SmsMessage::where('related_id', $row->id)
+            ->where('status', 'scheduled')
+            ->update(['status' => 'cancelled']);
+
+        if ($cancelled === 0) {
+            return back()->with('error', __('ann.cancelScheduled.tooLate'));
+        }
+
+        return back()->with('toast', __('ann.cancelScheduled.done', ['count' => $cancelled]));
     }
 
     public function create(Request $request)

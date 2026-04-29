@@ -158,6 +158,7 @@ Route::middleware('auth.school')->group(function () {
     Route::patch('/announcements/{announcement}', [AnnouncementsController::class, 'update'])->name('announcements.update');
     Route::get('/announcements/{announcement}/confirm', [AnnouncementsController::class, 'confirm'])->name('announcements.confirm');
     Route::post('/announcements/{announcement}/send', [AnnouncementsController::class, 'send'])->name('announcements.send');
+    Route::post('/announcements/{announcement}/cancel-scheduled', [AnnouncementsController::class, 'cancelScheduled'])->name('announcements.cancelScheduled');
     Route::delete('/announcements/{announcement}', [AnnouncementsController::class, 'discard'])->name('announcements.discard');
 
     Route::get('/students', [StudentsController::class, 'index'])->name('students');
