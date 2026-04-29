@@ -694,6 +694,8 @@
   "log.filter.note": "ማስታወሻ",
   "log.showingRange": ":from–:to ከ:total",
   "log.showingPage": "ከ:total ውስጥ :count እያሳየ ነው",
+  "pagination.previous": "ቀዳሚ",
+  "pagination.next": "ቀጣይ",
   "log.sentBy": "በ:name",
   "log.scheduledFor": ":date ይደርሳል",
   "log.empty.pendingTitle": "መግለጫው እየተላከ ነው",
