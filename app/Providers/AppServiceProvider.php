@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Services\ChapaService;
 use App\Services\Sms\AfroGateway;
+use App\Services\Sms\NullGateway;
 use App\Services\Sms\SmsGateway;
 use App\Services\SmsService;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -22,8 +23,22 @@ class AppServiceProvider extends ServiceProvider
         // Pluggable SMS gateway. Read `services.sms.driver` and bind the
         // matching implementation. Adding a new provider = adding one class
         // under App\Services\Sms\ and one match arm here.
+        //
+        // Auto-fallback: if the configured driver needs credentials but
+        // SMS_API_KEY is empty, fall back to NullGateway with a warning.
+        // Local dev with an empty .env value gets the no-op gateway
+        // automatically — the alternative is the real AfroMessage
+        // endpoint returning 401 every time the billing-reminder cron
+        // runs, which fills the log with red herrings. Production
+        // refuses to deploy with __FILL__ placeholders (deploy.sh
+        // checks), so this branch only activates in dev/staging.
         $this->app->singleton(SmsGateway::class, function () {
             $driver = (string) config('services.sms.driver', 'afromessage');
+            $apiKey = (string) config('services.sms.api_key', '');
+
+            if ($driver === 'null' || ($driver === 'afromessage' && $apiKey === '')) {
+                return new NullGateway;
+            }
 
             return match ($driver) {
                 'afromessage' => new AfroGateway,

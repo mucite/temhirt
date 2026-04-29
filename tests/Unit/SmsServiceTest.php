@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Assert;
 use Tests\FakeSmsGateway;
 use Tests\TestCase;
 
@@ -40,7 +41,16 @@ class SmsServiceTest extends TestCase
 
     private function gateway(): FakeSmsGateway
     {
-        return $this->app->make(SmsGateway::class);
+        // TestCase::setUp() swaps the SmsGateway binding for FakeSmsGateway
+        // (via $this->app->instance), so the make() resolves to that
+        // concrete class regardless of the AppServiceProvider's
+        // dev-mode NullGateway fallback. Tell phpstan the runtime fact
+        // by checking the type — also catches a future refactor that
+        // forgets to install the fake.
+        $g = $this->app->make(SmsGateway::class);
+        Assert::assertInstanceOf(FakeSmsGateway::class, $g);
+
+        return $g;
     }
 
     protected function tearDown(): void
