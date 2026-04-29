@@ -199,4 +199,42 @@ class SmsLogController extends Controller
             'topRecipients' => $topRecipients,
         ]);
     }
+
+    /**
+     * Cancel a scheduled SMS before the deliver-scheduled-sms worker
+     * picks it up. Atomic claim — only flips to 'cancelled' if the row
+     * is still 'scheduled'. If the worker has already advanced the row
+     * to 'pending' / 'sent' (race with this request), the update affects
+     * zero rows and we tell the user the cancel was too late, no
+     * double-state shenanigans.
+     *
+     * Authorization:
+     *   - principal: any scheduled row in their school
+     *   - teacher:   only rows they themselves originated (sent_by)
+     */
+    public function cancel(Request $request, string $sms)
+    {
+        $me = $request->attributes->get('me');
+
+        $row = SmsMessage::where('id', $sms)
+            ->where('school_id', $me->school_id)
+            ->first();
+        if (! $row) {
+            abort(404);
+        }
+
+        if (! $me->isPrincipal() && $row->sent_by !== $me->id) {
+            abort(403);
+        }
+
+        $claimed = SmsMessage::where('id', $sms)
+            ->where('status', 'scheduled')
+            ->update(['status' => 'cancelled']);
+
+        if ($claimed === 0) {
+            return back()->with('error', __('log.cancel.tooLate'));
+        }
+
+        return back()->with('toast', __('log.cancel.done'));
+    }
 }

@@ -194,6 +194,8 @@ Route::middleware('auth.school')->group(function () {
         ->name('students.tuition.reminders');
 
     Route::get('/sms-log', [SmsLogController::class, 'show'])->name('sms-log');
+    Route::post('/sms-log/{sms}/cancel', [SmsLogController::class, 'cancel'])
+        ->name('sms-log.cancel');
 
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
     Route::get('/settings/account', [SettingsController::class, 'account'])->name('settings.account');

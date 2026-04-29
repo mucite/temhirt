@@ -177,10 +177,17 @@
                 $badgeVariant = match (true) {
                     in_array($m->status, ['sent', 'delivered'], true) => 'success',
                     $m->status === 'scheduled' => 'accent',
-                    $m->status === 'skipped' => 'neutral',
+                    in_array($m->status, ['skipped', 'cancelled'], true) => 'neutral',
                     $m->status === 'failed' => 'danger',
                     default => 'warning',
                 };
+                // Authorization for the cancel button: principal in this
+                // school can cancel any scheduled row; teacher can cancel
+                // only rows they themselves originated. Server enforces
+                // the same check, this just hides the button when it
+                // would 403.
+                $canCancel = $m->status === 'scheduled'
+                    && ($me->isPrincipal() || $m->sent_by === $me->id);
               @endphp
               <x-badge :variant="$badgeVariant">{{ $m->status }}</x-badge>
             </div>
@@ -191,9 +198,23 @@
                    on a scheduled row is the quiet-hour reason ("Outside
                    the daily SMS window (06:00–17:30)") — informational
                    context, not a failure. --}}
-              <div class="text-xs text-[var(--color-accent-text)] mt-1.5 flex items-center gap-1.5">
+              <div class="text-xs text-[var(--color-accent-text)] mt-1.5 flex items-center gap-1.5 flex-wrap">
                 <x-icon name="clock" class="w-3 h-3" />
-                {{ __('log.scheduledFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}
+                <span>{{ __('log.scheduledFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}</span>
+                @if ($canCancel)
+                  <form method="POST" action="{{ route('sms-log.cancel', $m->id) }}" class="inline">
+                    @csrf
+                    <x-confirm
+                      :title="__('log.cancel.title')"
+                      :message="__('log.cancel.message')"
+                      :confirmText="__('log.cancel.confirm')"
+                      :cancelText="__('log.cancel.keep')"
+                      size="sm"
+                      variant="warning"
+                      icon="alert"
+                    >{{ __('log.cancel.trigger') }}</x-confirm>
+                  </form>
+                @endif
               </div>
             @elseif ($m->error_message)
               <div class="text-xs text-[var(--color-danger)] mt-1.5">{{ $m->error_message }}</div>
