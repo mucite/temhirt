@@ -96,13 +96,16 @@
     $chips = [
       $chip(null, null, __('log.filter.all')),
       $chip('sent', null, __('log.filter.sent')),
+      $chip('scheduled', null, __('log.filter.scheduled')),
       $chip('failed', null, __('log.filter.failed')),
       $chip('skipped', null, __('log.filter.skipped')),
+      $chip('cancelled', null, __('log.filter.cancelled')),
       $chip('pending', null, __('log.filter.pending')),
       ['sep' => true],
       $chip(null, 'absent', __('log.filter.absence')),
       $chip(null, 'grade', __('log.filter.grade')),
       $chip(null, 'announce', __('log.filter.announce')),
+      $chip(null, 'fee', __('log.filter.fee')),
       $chip(null, 'note', __('log.filter.note')),
       $chip(null, 'welcome', __('log.filter.welcome')),
     ];
