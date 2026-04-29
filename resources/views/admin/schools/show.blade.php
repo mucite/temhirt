@@ -268,6 +268,44 @@
       </div>
     </details>
 
+    {{-- SMS sender ID — per-school override of the platform default. --}}
+    <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)]">
+      <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
+        <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('admin.schools.tools.sender.title') }}</span>
+        <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
+      </summary>
+      <div class="px-4 pb-4 pt-1">
+        <p class="text-xs text-[var(--color-ink-muted)] mb-3">{{ __('admin.schools.tools.sender.desc') }}</p>
+        <div class="text-xs text-[var(--color-ink-subtle)] mb-3">
+          {{ __('admin.schools.tools.sender.current') }}:
+          <span class="font-mono text-[var(--color-ink)]">
+            @if ($school->effectiveSmsSender())
+              {{ $school->effectiveSmsSender() }}
+            @else
+              {{ __('admin.schools.sender.platformDefault') }}
+            @endif
+          </span>
+        </div>
+        <form method="POST" action="{{ route('admin.schools.setSender', $school->id) }}" class="space-y-2">
+          @csrf
+          <label class="block text-xs text-[var(--color-ink-subtle)]">{{ __('admin.schools.tools.sender.label') }}</label>
+          <input type="text" name="sender" maxlength="11" pattern="[A-Za-z0-9]{3,11}"
+                 placeholder="{{ __('admin.schools.tools.sender.placeholder') }}"
+                 value="{{ $school->effectiveSmsSender() ?? '' }}"
+                 class="w-40 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                        px-3 py-2 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+          <div class="text-[10px] text-[var(--color-ink-faint)]">{{ __('admin.schools.tools.sender.hint') }}</div>
+          <textarea name="reason" rows="2" maxlength="500" required minlength="3"
+                    placeholder="{{ __('admin.schools.tools.reasonPh') }}"
+                    class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                           px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+          <div class="flex justify-end">
+            <x-button type="submit">{{ __('admin.schools.tools.sender.cta') }}</x-button>
+          </div>
+        </form>
+      </div>
+    </details>
+
     {{-- Suspend / Unsuspend (mutually exclusive) --}}
     @if ($school->suspended_at === null)
       <details class="group bg-[var(--color-surface)] border border-[var(--color-danger)]/30 rounded-[var(--radius-md)]">

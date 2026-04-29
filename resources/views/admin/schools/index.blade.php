@@ -125,6 +125,48 @@
     </div>
   </x-card>
 @else
+  {{-- Bulk-sender form: the sticky action bar at the top + the per-row
+       checkboxes both live in this single form so a single POST submits
+       all selected school IDs along with the sender + reason. The
+       search/filter toolbar above stays in its own GET form. --}}
+  <form method="POST" action="{{ route('admin.schools.setSenderBulk') }}"
+        x-data="{ count: 0, recount() { this.count = this.$el.querySelectorAll('input[name=\'school_ids[]\']:checked').length } }"
+        @change="recount">
+    @csrf
+
+    {{-- Bulk action bar — open by default, but the submit button only
+         enables once at least one school is checked. Lives inside the
+         form so the same submit collects checkbox state below. --}}
+    <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] mb-3">
+      <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
+        <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('admin.schools.bulk.senderTitle') }}</span>
+        <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
+      </summary>
+      <div class="px-4 pb-4 pt-1 space-y-2">
+        <p class="text-xs text-[var(--color-ink-muted)]">{{ __('admin.schools.bulk.senderDesc') }}</p>
+        <div class="flex flex-wrap gap-2 items-end">
+          <div>
+            <label class="block text-xs text-[var(--color-ink-subtle)] mb-1">{{ __('admin.schools.tools.sender.label') }}</label>
+            <input type="text" name="sender" maxlength="11" pattern="[A-Za-z0-9]{3,11}"
+                   placeholder="{{ __('admin.schools.tools.sender.placeholder') }}"
+                   class="w-40 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
+                          px-3 py-2 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+          </div>
+        </div>
+        <div class="text-[10px] text-[var(--color-ink-faint)]">{{ __('admin.schools.tools.sender.hint') }}</div>
+        <textarea name="reason" rows="2" maxlength="500" required minlength="3"
+                  placeholder="{{ __('admin.schools.tools.reasonPh') }}"
+                  class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
+                         px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <span class="text-xs text-[var(--color-ink-muted)]" x-text="count + ' ' + (count === 1 ? '{{ __('admin.schools.bulk.selectedOne') }}' : '{{ __('admin.schools.bulk.selectedN') }}')"></span>
+          <x-button type="submit" x-bind:disabled="count === 0">
+            {{ __('admin.schools.bulk.applyCta') }}
+          </x-button>
+        </div>
+      </div>
+    </details>
+
   <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] overflow-hidden">
     @foreach ($schools as $s)
       @php
@@ -163,6 +205,14 @@
                   hover:bg-[var(--color-elevated)]/40 transition-colors">
         {{-- Status border --}}
         <div class="w-1 shrink-0" style="background: {{ $borderColor }}"></div>
+
+        {{-- Bulk-select checkbox. Lives outside the row's <a> so toggling
+             it doesn't navigate away. --}}
+        <label class="shrink-0 flex items-center pl-3 pr-1 cursor-pointer"
+               onclick="event.stopPropagation()">
+          <input type="checkbox" name="school_ids[]" value="{{ $s->id }}"
+                 class="h-4 w-4 rounded border-[var(--color-border)] text-[var(--color-accent)] focus:ring-[var(--color-accent)]/30">
+        </label>
 
         <a href="{{ route('admin.schools.show', $s->id) }}"
            class="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3.5">
@@ -228,5 +278,6 @@
       <div>{{ $schools->links() }}</div>
     @endif
   </div>
+  </form>
 @endif
 </x-layouts.app>

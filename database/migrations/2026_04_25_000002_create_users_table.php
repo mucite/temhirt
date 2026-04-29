@@ -15,7 +15,12 @@ return new class extends Migration
             $t->string('email', 320);
             $t->string('phone', 20)->nullable();
             $t->string('password_hash');
-            $t->enum('role', ['teacher', 'principal', 'admin'])->default('teacher');
+            // 'super_admin' was added by 2026_04_25_260000 on MySQL via
+            // ALTER. Including it in the original CREATE keeps the
+            // SQLite test environment (which can't widen CHECK
+            // constraints without a table rebuild) in sync — same set
+            // of valid roles either way.
+            $t->enum('role', ['teacher', 'principal', 'admin', 'super_admin'])->default('teacher');
             $t->timestamp('created_at', 3)->useCurrent();
 
             $t->foreign('school_id')->references('id')->on('schools')->cascadeOnDelete();

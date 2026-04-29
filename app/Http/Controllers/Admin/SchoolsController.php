@@ -608,6 +608,106 @@ class SchoolsController extends Controller
         return back()->with('toast', __('admin.schools.toast.unsuspended', ['name' => $row->name]));
     }
 
+    /**
+     * Set the SMS sender ID for one school. The provider (AfroMessage)
+     * requires a registered + approved sender; the admin only flips
+     * this column once that approval is in hand. Empty string clears
+     * the override so the school falls back to the platform default
+     * (services.sms.sender / SMS_SENDER env). 'SCHOOL' is the legacy
+     * placeholder seed value and is treated the same as empty by
+     * effectiveSmsSender(); admins can write either.
+     *
+     * Audit row carries before/after so a wrong sender ID is easy to
+     * roll back from /admin/schools/{school}#audit.
+     */
+    public function setSender(Request $request, string $school)
+    {
+        $row = School::findOrFail($school);
+        $me = $request->attributes->get('me');
+
+        $data = $request->validate([
+            // Empty string = reset to platform default. Otherwise 3-11
+            // alphanumeric chars matches AfroMessage's accepted sender
+            // IDs (and most other Ethiopian gateways).
+            'sender' => ['nullable', 'string', 'regex:/^[A-Za-z0-9]{3,11}$/'],
+            'reason' => 'required|string|min:3|max:500',
+        ]);
+
+        $newSender = trim((string) ($data['sender'] ?? ''));
+        $previous = $row->sms_sender;
+
+        $row->update([
+            // Persist 'SCHOOL' as the canonical "not configured" value so
+            // queries against the column can group fallback schools
+            // without checking three separate empty-states.
+            'sms_sender' => $newSender === '' ? 'SCHOOL' : $newSender,
+        ]);
+
+        $this->logAdminAction($me, $row, 'set_sender', [
+            'previous' => $previous,
+            'new' => $newSender === '' ? 'SCHOOL' : $newSender,
+        ], $data['reason']);
+
+        return back()->with('toast', __('admin.schools.toast.senderUpdated', [
+            'name' => $row->name,
+            'sender' => $newSender === '' ? __('admin.schools.sender.platformDefault') : $newSender,
+        ]));
+    }
+
+    /**
+     * Bulk-apply a sender ID to many schools in one POST. Admin selects
+     * schools via checkbox on /admin/schools and submits a single
+     * sender + reason. Each school gets its own audit row so the
+     * trail mirrors the per-school path — bulk is a convenience, not
+     * a different operation.
+     *
+     * Idempotent at the row level — re-applying the same sender to a
+     * school that already has it still writes an audit entry (the
+     * "no-op" attestation can matter during compliance review).
+     */
+    public function setSenderBulk(Request $request)
+    {
+        $me = $request->attributes->get('me');
+
+        $data = $request->validate([
+            'sender' => ['nullable', 'string', 'regex:/^[A-Za-z0-9]{3,11}$/'],
+            'school_ids' => 'required|array|min:1|max:500',
+            'school_ids.*' => 'required|string',
+            'reason' => 'required|string|min:3|max:500',
+        ]);
+
+        $newSender = trim((string) ($data['sender'] ?? ''));
+        $persisted = $newSender === '' ? 'SCHOOL' : $newSender;
+
+        // Pull only schools that exist + aren't the internal platform
+        // row. Doing the SELECT first lets us write per-school audit
+        // rows even when the bulk UPDATE is one statement.
+        $schools = School::whereIn('id', $data['school_ids'])
+            ->where('id', '!=', 'platform-admin')
+            ->get(['id', 'name', 'sms_sender']);
+
+        if ($schools->isEmpty()) {
+            return back()->with('error', __('admin.schools.error.noBulkTargets'));
+        }
+
+        DB::transaction(function () use ($schools, $persisted, $me, $data) {
+            School::whereIn('id', $schools->pluck('id'))
+                ->update(['sms_sender' => $persisted]);
+
+            foreach ($schools as $row) {
+                $this->logAdminAction($me, $row, 'set_sender_bulk', [
+                    'previous' => $row->sms_sender,
+                    'new' => $persisted,
+                ], $data['reason']);
+            }
+        });
+
+        return back()->with('toast', __('admin.schools.toast.senderBulkUpdated', [
+            'count' => $schools->count(),
+            'sender' => $newSender === '' ? __('admin.schools.sender.platformDefault') : $newSender,
+        ]));
+    }
+
     /** Single source of truth for writing audit rows. Keeps payloads consistent. */
     private function logAdminAction(User $admin, School $school, string $action, array $payload, ?string $reason): void
     {

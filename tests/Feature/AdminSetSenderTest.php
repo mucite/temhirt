@@ -1,0 +1,222 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\AuthSchool;
+use App\Models\AdminAction;
+use App\Models\School;
+use App\Models\Session as SessionRow;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+/**
+ * Coverage for the platform-admin sender-ID controls. Two paths:
+ * per-school (POST /admin/schools/{id}/sender) and bulk
+ * (POST /admin/schools/sender/bulk). Both write audit rows, both
+ * reset to platform default on empty submission, and both are gated
+ * behind super-admin role.
+ */
+class AdminSetSenderTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * Spin up a super-admin user + session cookie. Mirrors
+     * actingAsPrincipal()'s shape, but the role is `super_admin` and
+     * the school_id is the internal `platform-admin` row that
+     * AuthSchool special-cases (no tenant scoping for these users).
+     *
+     * @return array{user:User}
+     */
+    private function actingAsSuperAdmin(): array
+    {
+        // The "platform-admin" School row exists in real deploys via
+        // PlatformAdminSeeder; in-memory tests have to insert it.
+        School::firstOrCreate(['id' => 'platform-admin'], [
+            'name' => 'Temhirt Platform',
+            'phone' => '0911000000',
+            'license_number' => 'PLATFORM',
+            'region' => 'Addis Ababa',
+            'city' => 'Addis',
+            'kyc_status' => 'verified',
+            'plan' => 'school',
+        ]);
+
+        $admin = User::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => 'platform-admin',
+            'name' => 'Platform Admin',
+            'email' => 'admin@example.test',
+            'phone' => '0911000999',
+            'password_hash' => Hash::make('hunter2hunter2'),
+            'role' => 'super_admin',
+            'phone_verified_at' => now(),
+            'email_verified_at' => now(),
+            // TOTP must be enabled for super-admin requests to leave
+            // the /admin/security enrollment page — otherwise every
+            // POST redirects to setup and the controllers never run.
+            'totp_secret' => 'JBSWY3DPEHPK3PXP',
+            'totp_enabled_at' => now(),
+            'created_at' => now(),
+        ]);
+
+        $sessionId = Str::random(64);
+        SessionRow::create([
+            'id' => $sessionId,
+            'user_id' => $admin->id,
+            'expires_at' => now()->addDays(30),
+            'last_activity_at' => now(),
+        ]);
+        $this->withUnencryptedCookie(AuthSchool::SESSION_COOKIE, $sessionId);
+
+        return ['user' => $admin];
+    }
+
+    private function makeSchool(string $name, string $sender = 'SCHOOL'): School
+    {
+        return School::create([
+            'id' => (string) Str::uuid(),
+            'name' => $name,
+            'phone' => '0911000111',
+            'license_number' => 'L-'.Str::random(4),
+            'region' => 'Addis Ababa',
+            'city' => 'Addis',
+            'kyc_status' => 'verified',
+            'plan' => 'trial',
+            'trial_ends_at' => now()->addDays(14),
+            'sms_sender' => $sender,
+        ]);
+    }
+
+    public function test_super_admin_can_set_sender_for_one_school(): void
+    {
+        $this->actingAsSuperAdmin();
+        $s = $this->makeSchool('A School');
+
+        $this->post('/admin/schools/'.$s->id.'/sender', [
+            'sender' => 'BOLE01',
+            'reason' => 'Bole Primary registered the BOLE01 sender with AfroMessage on 2026-04-29.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('BOLE01', School::find($s->id)->sms_sender);
+
+        $audit = AdminAction::where('school_id', $s->id)->where('action', 'set_sender')->first();
+        $this->assertNotNull($audit, 'an admin_action row must record the change');
+        $this->assertSame('SCHOOL', $audit->payload['previous'] ?? null);
+        $this->assertSame('BOLE01', $audit->payload['new'] ?? null);
+    }
+
+    public function test_empty_sender_resets_to_platform_default_marker(): void
+    {
+        $this->actingAsSuperAdmin();
+        $s = $this->makeSchool('A School', 'OLDSND');
+
+        $this->post('/admin/schools/'.$s->id.'/sender', [
+            'sender' => '',
+            'reason' => 'Roll back to platform default — provider deactivated the custom sender.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        // Reset stores 'SCHOOL' as the canonical "not configured"
+        // marker so effectiveSmsSender() returns null and the school
+        // falls back to the platform default.
+        $fresh = School::find($s->id);
+        $this->assertSame('SCHOOL', $fresh->sms_sender);
+        $this->assertNull($fresh->effectiveSmsSender());
+    }
+
+    public function test_invalid_sender_id_is_rejected(): void
+    {
+        $this->actingAsSuperAdmin();
+        $s = $this->makeSchool('A School', 'OK01');
+
+        // Too short, special chars, too long — all must be refused without
+        // touching the column. AfroMessage rejects these on its end too,
+        // so blocking at the form prevents wasted gateway round-trips.
+        foreach (['XY', 'ab cdef', 'TOOLONGSENDERID', '!!!'] as $bad) {
+            $this->post('/admin/schools/'.$s->id.'/sender', [
+                'sender' => $bad,
+                'reason' => 'Trying invalid value '.$bad,
+            ])->assertRedirect()->assertSessionHasErrors('sender');
+        }
+
+        $this->assertSame('OK01', School::find($s->id)->sms_sender,
+            'no rejected attempt may persist to the column');
+    }
+
+    public function test_reason_is_required(): void
+    {
+        $this->actingAsSuperAdmin();
+        $s = $this->makeSchool('A School', 'OK01');
+
+        $this->post('/admin/schools/'.$s->id.'/sender', [
+            'sender' => 'NEW01',
+            // reason intentionally omitted
+        ])->assertRedirect()->assertSessionHasErrors('reason');
+
+        $this->assertSame('OK01', School::find($s->id)->sms_sender);
+        $this->assertSame(0, AdminAction::where('school_id', $s->id)->count(),
+            'no audit row may be written for a refused submission');
+    }
+
+    public function test_bulk_sets_sender_for_many_schools_with_per_school_audit(): void
+    {
+        $this->actingAsSuperAdmin();
+        $s1 = $this->makeSchool('A');
+        $s2 = $this->makeSchool('B');
+        $s3 = $this->makeSchool('C');
+
+        $this->post('/admin/schools/sender/bulk', [
+            'sender' => 'ADDIS',
+            'school_ids' => [$s1->id, $s2->id, $s3->id],
+            'reason' => 'Pilot region rollout — Addis sender approved by AfroMessage.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('ADDIS', School::find($s1->id)->sms_sender);
+        $this->assertSame('ADDIS', School::find($s2->id)->sms_sender);
+        $this->assertSame('ADDIS', School::find($s3->id)->sms_sender);
+
+        // Three schools → three audit rows. Bulk is a convenience over the
+        // single path, NOT a different operation — the trail stays
+        // per-school so a compliance review reads cleanly.
+        $this->assertSame(3, AdminAction::where('action', 'set_sender_bulk')->count());
+    }
+
+    public function test_bulk_skips_platform_admin_row_silently(): void
+    {
+        $this->actingAsSuperAdmin();
+        $s1 = $this->makeSchool('Real School');
+
+        // Caller throws in the internal 'platform-admin' row — the
+        // controller filters it out, we only update the real school.
+        $this->post('/admin/schools/sender/bulk', [
+            'sender' => 'TEST',
+            'school_ids' => [$s1->id, 'platform-admin'],
+            'reason' => 'Verifying platform-admin is excluded from bulk operations.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('TEST', School::find($s1->id)->sms_sender);
+        // Internal platform row must not be touched.
+        $this->assertNotSame('TEST', School::find('platform-admin')->sms_sender);
+        // Audit row for the real school only.
+        $this->assertSame(1, AdminAction::where('action', 'set_sender_bulk')->count());
+    }
+
+    public function test_non_super_admin_is_blocked_at_route_level(): void
+    {
+        // Principals (non-super-admin) hitting /admin/* must 403 — the
+        // SuperAdmin middleware is the gate that protects this surface.
+        $ctx = $this->actingAsPrincipal();
+        $s = $this->makeSchool('Their School');
+
+        $this->post('/admin/schools/'.$s->id.'/sender', [
+            'sender' => 'STEAL',
+            'reason' => 'Trying to escalate via crafted POST.',
+        ])->assertForbidden();
+
+        $this->assertSame('SCHOOL', School::find($s->id)->sms_sender,
+            'a non-super-admin POST must not mutate the column');
+    }
+}
