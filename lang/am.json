@@ -695,6 +695,8 @@
   "log.showingRange": ":from–:to ከ:total",
   "log.sentBy": "በ:name",
   "log.scheduledFor": ":date ይደርሳል",
+  "log.empty.pendingTitle": "መግለጫው እየተላከ ነው",
+  "log.empty.pendingDesc": "ለእያንዳንዱ ወላጅ የSMS መዝገብ የሚፈጠረው ስርዓቱ ስርጭቱን ሲይዝ ነው። ይህ ለጥቂት ደቂቃዎች ባዶ ከቀጠለ የስርዓት ሰዓት መሰራት ላይቋቋም ይችላል — ለስራ አስኪያጁ ይነግሩ።",
   "log.cancel.trigger": "ላክ ሰርዝ",
   "log.cancel.title": "ይህን የተያዘ SMS ይሰረዝ?",
   "log.cancel.message": "መልእክቱ አይላክም። የተያዘውን ለማየት መዝገቡ እንደቀረ ይቀጥላል።",

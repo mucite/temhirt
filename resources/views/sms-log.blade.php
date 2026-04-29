@@ -149,8 +149,19 @@
 @if ($messages->isEmpty())
   <x-card padding="lg">
     <div class="text-center py-6">
-      <div class="font-serif text-base text-[var(--color-ink)] mb-2">{{ __('log.empty.title') }}</div>
-      <p class="text-sm text-[var(--color-ink-muted)]">{{ __('log.empty.desc') }}</p>
+      @if (! empty($relatedFilter))
+        {{-- Context-aware empty state when drilling from an announcement.
+             The announcement exists (relatedFilter is validated against
+             this school's announcements) but no per-recipient SMS rows
+             reference it yet — almost certainly the queue worker
+             hasn't processed the broadcast. Tell the user that, not
+             a generic "no SMS yet". --}}
+        <div class="font-serif text-base text-[var(--color-ink)] mb-2">{{ __('log.empty.pendingTitle') }}</div>
+        <p class="text-sm text-[var(--color-ink-muted)]">{{ __('log.empty.pendingDesc') }}</p>
+      @else
+        <div class="font-serif text-base text-[var(--color-ink)] mb-2">{{ __('log.empty.title') }}</div>
+        <p class="text-sm text-[var(--color-ink-muted)]">{{ __('log.empty.desc') }}</p>
+      @endif
     </div>
   </x-card>
 @else

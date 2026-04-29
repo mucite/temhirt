@@ -739,6 +739,8 @@
   "log.showingRange": "Showing :from–:to of :total",
   "log.sentBy": "by :name",
   "log.scheduledFor": "Will deliver :date",
+  "log.empty.pendingTitle": "This announcement is being processed",
+  "log.empty.pendingDesc": "Per-parent SMS rows are created when the queue worker picks up the broadcast. If this stays empty for more than a few minutes, the worker may not be running — verify the host's cron is firing schedule:run every minute.",
   "log.cancel.trigger": "Cancel send",
   "log.cancel.title": "Cancel this scheduled SMS?",
   "log.cancel.message": "The message won't be delivered. The audit row stays so you can see what was held back.",

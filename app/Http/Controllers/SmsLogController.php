@@ -213,6 +213,7 @@ class SmsLogController extends Controller
             'senderFilter' => $senderFilter,
             'recipientFilter' => $recipientFilter,
             'studentFilter' => $studentFilter,
+            'relatedFilter' => $relatedFilter,
             'topSenders' => $topSenders,
             'topRecipients' => $topRecipients,
         ]);
