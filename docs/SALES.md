@@ -80,6 +80,7 @@ Not flashy but moves the deal:
 - **Smart delivery hours.** SMS sends Mon–Sat 06:00–17:30 Addis time. **A principal who composes an announcement at 9 PM doesn't get blocked** — the system saves it, shows them "delivers tomorrow at 06:00", and fires it automatically when the window opens. Sunday saves go out Monday morning. Same for after-hours grades. The school's action always succeeds; the platform manages timing. *(Show this live: compose a short announcement, point at the toast: "Saved · 7 parents receive the SMS tomorrow at 06:00." That magic-moment lands well.)*
 - **Same-day-only for absentees.** "Liya was absent yesterday" texts don't fire the next morning — by then the kid is home, the parent already knows, it'd be archaeology. Attendance saves outside the school day (06:00–11:59) are refused at the form so the school can't accidentally generate stale notifications. Parents trust that an absentee SMS = current information.
 - **Caps.** 8 SMS/day per parent maximum, no matter what. They can't accidentally spam.
+- **Account safety.** If someone tries the wrong password 5 times, the account locks for 15 minutes — even if they have the right one on the next try. Anyone changing the principal's phone, email, or password triggers an instant SMS *and* email to the original phone + email — so a takeover attempt can't happen quietly. Rotating the password also kicks every other device out of the account. Useful when a principal asks "but what if my login leaks?"
 - **Bilingual.** `Settings → Account → English` shows the same UI in English. Parents pick per-student.
 
 ### 5. Pricing in one sentence (2 min)
@@ -102,6 +103,8 @@ Stop talking. Wait.
 | *"We already use Telegram for parents."* | Telegram is great for school-wide broadcasts, but it can't message Abel's parent specifically without messaging everyone. Temhirt does the per-student case — replace the exercise book, not the Telegram channel. Most schools end up running both. |
 | *"Why not WhatsApp / Telegram?"* | Both need a smartphone, data, and someone to admin a group. SMS works on every phone in Ethiopia, including basic Nokias. Per-student SMS is also private — the parent of an absent kid finds out without the rest of the class group seeing. |
 | *"How do I know my parents are getting them?"* | Show the SMS Log filtered to status=delivered. Each row has the AfroMessage delivery receipt. |
+| *"What if someone steals my password or phone?"* | Account locks after 5 wrong password tries (15 min cool-down). Any change to phone, email, password, or name pings the original phone *and* email instantly — so a takeover triggers an alarm before damage is done. Changing the password also signs out every other device. |
+| *"Can I update my own phone number later?"* | Yes — `Settings → Account`, principal-only. Asks for the current password before any sensitive change, and re-verifies the new phone before billing alerts resume on it. |
 
 ---
 

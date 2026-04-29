@@ -10,6 +10,7 @@ use App\Models\Session as SessionRow;
 use App\Models\User;
 use App\Services\SmsService;
 use App\Support\EthiopianPhone;
+use App\Support\PasswordAttemptLimiter;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -29,13 +30,31 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        $user = User::where('email', strtolower($data['email']))->first();
+        // Per-account lockout on top of the route's IP throttle. The IP
+        // throttle catches a single-host brute force; this catches the
+        // credential-stuffing case (many IPs hitting one account). Key
+        // is the email — a wrong-email attempt still increments the
+        // bucket for THAT email, not the legitimate owner's bucket.
+        $email = strtolower($data['email']);
+        if (($wait = PasswordAttemptLimiter::lockoutSeconds('login', $email)) !== null) {
+            return back()->with('error', __('auth.login.lockedOut', [
+                'minutes' => max(1, (int) ceil($wait / 60)),
+            ]))->withInput();
+        }
+
+        $user = User::where('email', $email)->first();
         if (! $user || ! Hash::check($data['password'], $user->password_hash)) {
+            PasswordAttemptLimiter::hit('login', $email);
+
             return back()->with('error', __('auth.login.invalid'))->withInput();
         }
         if ($user->deactivated_at !== null) {
             return back()->with('error', __('auth.login.deactivated'))->withInput();
         }
+
+        // Password matched + account active — wipe the failure counter so
+        // an earlier mistype doesn't compound over weeks.
+        PasswordAttemptLimiter::clear('login', $email);
 
         $next = $request->input('next', '/dashboard');
 

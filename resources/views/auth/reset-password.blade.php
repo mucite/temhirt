@@ -31,11 +31,16 @@
                    placeholder="ABCD1234"
                    maxlength="8" autocomplete="one-time-code"
                    class="font-mono tracking-[0.18em] uppercase" required />
-          <x-password name="new_password" :label="__('auth.reset.newPassword')"
-                      autocomplete="new-password" minlength="8"
-                      :hint="__('auth.signup.passwordHint')" required />
-          <x-password name="new_password_confirmation" :label="__('auth.reset.confirm')"
-                      autocomplete="new-password" minlength="8" required />
+          {{-- No show/hide eye on the reset flow: typing the password
+               twice (new + confirm) already verifies typing, and a
+               toggle on a fresh-from-SMS reset adds shoulder-surfing
+               risk on shared screens. The server returns a clear error
+               if the two fields don't match. --}}
+          <x-input type="password" name="new_password" :label="__('auth.reset.newPassword')"
+                   autocomplete="new-password" minlength="8"
+                   :hint="__('auth.signup.passwordHint')" required />
+          <x-input type="password" name="new_password_confirmation" :label="__('auth.reset.confirm')"
+                   autocomplete="new-password" minlength="8" required />
 
           @if (session('error'))
             <div class="text-xs text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3 py-2">{{ session('error') }}</div>

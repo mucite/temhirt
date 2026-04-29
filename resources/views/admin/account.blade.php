@@ -32,14 +32,18 @@
 
     <div class="border-t border-[var(--color-border)] pt-4">
       <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('acct.changePassword') }}</div>
+      {{-- No show/hide eye in a change-password flow: typed-twice (new + confirm)
+           already verifies typing, and the toggle adds shoulder-surfing risk on
+           shared screens. The server returns clear errors on wrong-current /
+           same-as-current / mismatched-confirm. --}}
       <div class="space-y-3">
-        <x-password name="current_password" :label="__('auth.login.password')"
-                    autocomplete="current-password" />
-        <x-password name="new_password" :label="__('auth.reset.newPassword')"
-                    autocomplete="new-password" minlength="8"
-                    :hint="__('auth.signup.passwordHint')" />
-        <x-password name="new_password_confirmation" :label="__('auth.reset.confirm')"
-                    autocomplete="new-password" minlength="8" />
+        <x-input type="password" name="current_password" :label="__('auth.login.password')"
+                 autocomplete="current-password" />
+        <x-input type="password" name="new_password" :label="__('auth.reset.newPassword')"
+                 autocomplete="new-password" minlength="8"
+                 :hint="__('auth.signup.passwordHint')" />
+        <x-input type="password" name="new_password_confirmation" :label="__('auth.reset.confirm')"
+                 autocomplete="new-password" minlength="8" />
       </div>
     </div>
 

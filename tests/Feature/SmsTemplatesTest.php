@@ -42,6 +42,9 @@ class SmsTemplatesTest extends TestCase
             'principalName' => 'Hiwot Tadesse',
             'phone' => '0911000222',
             // phone_otp template
+            'what' => 'phone number',
+            'supportPhone' => '+251911000000',
+            // account_changed template
         ];
 
         foreach (Templates::all() as $id) {

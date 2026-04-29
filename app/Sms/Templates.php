@@ -293,6 +293,24 @@ final class Templates
             'body' => fn (array $v, string $lang) => "New signup: {$v['schoolName']} ({$v['principalName']}, {$v['phone']}). Verify in /admin/schools.",
         ];
 
+        // ── Security: account-changed alert ────────────────
+        // Sent to the OLD phone whenever the principal updates a
+        // sensitive field (phone, email, password, name). If the change
+        // was legitimate, the principal already saw the form they just
+        // submitted; if a session was stolen, this SMS is the legit
+        // owner's chance to react before they're locked out. Bypasses
+        // quiet hours — security alerts can't wait for office hours.
+        $accountChanged = [
+            'id' => 'account_changed',
+            'type' => 'custom',
+            'subject' => 'Account update alert',
+            'description' => 'Sent to the principal when a sensitive account field changes',
+            'variables' => ['name', 'what', 'schoolName', 'supportPhone'],
+            'body' => fn (array $v, string $lang) => $lang === 'am'
+                ? "ሰላም {$v['name']}፣ የTemhirt መለያዎ {$v['what']} አሁን ተቀይሯል። እርስዎ ካልሆኑ ወዲያውኑ {$v['supportPhone']} ይደውሉ — {$v['schoolName']}"
+                : "Hi {$v['name']}, your Temhirt account {$v['what']} was just changed. If this wasn't you, call {$v['supportPhone']} immediately — {$v['schoolName']}",
+        ];
+
         // ── Dashboard test SMS ─────────────────────────────
         // The "Send test SMS" button on the principal dashboard fires
         // this template to the principal's own phone — used as the live
@@ -347,6 +365,7 @@ final class Templates
             'trial_ending_soon' => $trialEndingSoon,
             'admin_new_signup' => $adminNewSignup,
             'dashboard_test' => $dashboardTest,
+            'account_changed' => $accountChanged,
         ];
     }
 
@@ -402,7 +421,7 @@ final class Templates
      * and password_reset share the generic 'custom' type with billing
      * reminders, which we DO want to honour quiet hours for.
      */
-    private const QUIET_HOURS_BYPASS_TEMPLATES = ['phone_otp', 'password_reset'];
+    private const QUIET_HOURS_BYPASS_TEMPLATES = ['phone_otp', 'password_reset', 'account_changed'];
 
     /**
      * Templates that lose meaning across day boundaries. When SmsService

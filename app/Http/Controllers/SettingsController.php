@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\AccountChanged;
 use App\Models\Holiday;
 use App\Models\Invite;
 use App\Models\School;
@@ -9,11 +10,15 @@ use App\Models\SchoolClass;
 use App\Models\Session as SessionRow;
 use App\Models\User;
 use App\Services\BillingGate;
+use App\Services\SmsService;
 use App\Support\EthiopianDate;
 use App\Support\EthiopianPhone;
+use App\Support\PasswordAttemptLimiter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
@@ -40,7 +45,7 @@ class SettingsController extends Controller
         return view('settings.account');
     }
 
-    public function updateAccount(Request $request)
+    public function updateAccount(Request $request, SmsService $sms)
     {
         $me = $request->attributes->get('me');
 
@@ -78,9 +83,45 @@ class SettingsController extends Controller
         }
         $data = $request->validate($rules);
 
+        // Capture pre-patch identity values so the security-alert SMS at
+        // the end of the method goes to the OLD phone (if a session was
+        // stolen and the attacker just rotated phone, we still reach the
+        // legitimate owner) and lists every field that actually changed.
+        $oldPhone = $me->phone;
+        $oldEmail = $me->email;
+        $oldName = $me->name;
+        $changed = [];
+
+        // Per-account lockout on current_password re-entry. A stolen-
+        // session attacker grinding the password against this form hits
+        // the same threshold as the login flow. Bucket key is 'acct' —
+        // separate from 'login' so a lockout here doesn't lock the
+        // legitimate owner out of logging back in. Refuse the whole
+        // submission while locked: an attacker mid-grind can't sneak
+        // an identity-change through during the cool-down.
+        if (($acctWait = PasswordAttemptLimiter::lockoutSeconds('acct', $oldEmail)) !== null) {
+            return back()->with('error', __('auth.login.lockedOut', [
+                'minutes' => max(1, (int) ceil($acctWait / 60)),
+            ]))->withInput();
+        }
+        $providedPw = $data['current_password'] ?? null;
+        $pwOk = $providedPw && Hash::check($providedPw, $me->password_hash);
+
         $patch = [];
-        if ($me->isPrincipal() && isset($data['name'])) {
+        // Name change for principals: same friction as email/phone. The
+        // attacker who has a session cookie + known password can otherwise
+        // silently rename to look like the legit owner; locking it behind
+        // current-password re-entry forces them to actually have the
+        // password (not just a stolen session) and gives the legit owner
+        // the SMS alert below as a tripwire.
+        if ($me->isPrincipal() && isset($data['name']) && $data['name'] !== $me->name) {
+            if (! $pwOk) {
+                PasswordAttemptLimiter::hit('acct', $oldEmail);
+
+                return back()->with('error', __('set.account.nameNeedsPw'))->withInput();
+            }
             $patch['name'] = $data['name'];
+            $changed[] = 'name';
         }
 
         // Email change for principals: require current password re-entry
@@ -90,7 +131,9 @@ class SettingsController extends Controller
         if ($me->isPrincipal() && isset($data['email'])) {
             $newEmail = strtolower($data['email']);
             if ($newEmail !== strtolower($me->email)) {
-                if (! $data['current_password'] || ! Hash::check($data['current_password'], $me->password_hash)) {
+                if (! $pwOk) {
+                    PasswordAttemptLimiter::hit('acct', $oldEmail);
+
                     return back()->with('error', __('set.account.emailNeedsPw'))->withInput();
                 }
                 // Changing the email invalidates any prior verification —
@@ -99,6 +142,7 @@ class SettingsController extends Controller
                 $patch['email'] = $newEmail;
                 $patch['email_verified_at'] = null;
                 $patch['phone_verified_at'] = null;
+                $changed[] = 'email';
             }
         }
 
@@ -110,17 +154,21 @@ class SettingsController extends Controller
         // the value is unchanged.
         if ($me->isPrincipal() && isset($data['phone'])) {
             if ($data['phone'] !== $me->phone) {
-                $providedPw = $data['current_password'] ?? null;
-                if (! $providedPw || ! Hash::check($providedPw, $me->password_hash)) {
+                if (! $pwOk) {
+                    PasswordAttemptLimiter::hit('acct', $oldEmail);
+
                     return back()->with('error', __('set.account.phoneNeedsPw'))->withInput();
                 }
                 $patch['phone'] = $data['phone'];
                 $patch['phone_verified_at'] = null;
+                $changed[] = 'phone';
             }
         }
 
         if (! empty($data['new_password'])) {
-            if (! $data['current_password'] || ! Hash::check($data['current_password'], $me->password_hash)) {
+            if (! $pwOk) {
+                PasswordAttemptLimiter::hit('acct', $oldEmail);
+
                 return back()->with('error', __('set.account.wrongPw'));
             }
             // Reject "new == current" so the form doesn't silently no-op
@@ -129,6 +177,19 @@ class SettingsController extends Controller
                 return back()->with('error', __('set.account.pwSame'));
             }
             $patch['password_hash'] = Hash::make($data['new_password']);
+            $changed[] = 'password';
+            // Boot every OTHER session out — if a session was stolen, this
+            // is the owner's chance to lock the attacker out by rotating
+            // the password. Keep the current session alive so the user
+            // doesn't get logged out of the form they just submitted.
+            // Sessions table uses the cookie value as primary key 'id',
+            // not a separate 'token' column.
+            $currentSessionId = $request->cookie('tmh_session');
+            if ($currentSessionId) {
+                SessionRow::where('user_id', $me->id)
+                    ->where('id', '!=', $currentSessionId)
+                    ->delete();
+            }
         }
 
         // Guard against the no-op save (e.g. teacher hits "Save" without
@@ -137,6 +198,74 @@ class SettingsController extends Controller
         // error on most drivers — Eloquent doesn't trim it for us.
         if (! empty($patch)) {
             User::where('id', $me->id)->update($patch);
+        }
+
+        // A successful save means either the password was correct (any
+        // sensitive change branch ran) or no sensitive fields changed
+        // at all. Either way, prior failure counters shouldn't compound
+        // across weeks for the legitimate owner.
+        if ($pwOk || empty($changed)) {
+            PasswordAttemptLimiter::clear('acct', $oldEmail);
+        }
+
+        // Security tripwire: any sensitive change pings the OLD phone with
+        // a "this just changed, call us if it wasn't you" SMS. Goes to
+        // the pre-change phone on purpose — if the attacker just rotated
+        // it, the legitimate owner still gets the alert. Bypasses quiet
+        // hours (account_changed is in QUIET_HOURS_BYPASS_TEMPLATES) so
+        // an after-hours takeover doesn't sit silent until 06:00. Best-
+        // effort: gateway failures must not unwind the save.
+        if (! empty($changed) && $oldPhone) {
+            $whatLabels = array_map(fn ($k) => __('set.account.what.'.$k), $changed);
+            $what = implode(', ', $whatLabels);
+            $schoolName = $me->school instanceof School ? $me->school->name : '';
+            try {
+                $sms->send(
+                    $me->school_id,
+                    $oldName,
+                    $oldPhone,
+                    'account_changed',
+                    [
+                        'name' => $oldName,
+                        'what' => $what,
+                        'schoolName' => $schoolName,
+                        'supportPhone' => (string) config('services.support.phone', ''),
+                    ],
+                    app()->getLocale() === 'en' ? 'en' : 'am',
+                    null,
+                    $me->id,
+                );
+            } catch (\Throwable $e) {
+                Log::warning('[ACCOUNT-CHANGED ALERT] failed', [
+                    'user_id' => $me->id,
+                    'changed' => $changed,
+                    'err' => $e->getMessage(),
+                ]);
+            }
+
+            // Mirror the alert to the OLD email — same rationale as the
+            // SMS (legit owner gets a tripwire even if the attacker just
+            // rotated the address). Default mail driver is `log` so this
+            // works without a provider; production switches MAIL_MAILER
+            // to ses/smtp. Best-effort: a transient mailer failure must
+            // not unwind the save.
+            if ($oldEmail) {
+                try {
+                    Mail::to($oldEmail)->send(new AccountChanged(
+                        name: $oldName,
+                        what: $what,
+                        schoolName: $schoolName,
+                        supportPhone: (string) config('services.support.phone', ''),
+                        supportEmail: (string) config('services.support.email', ''),
+                    ));
+                } catch (\Throwable $e) {
+                    Log::warning('[ACCOUNT-CHANGED EMAIL] failed', [
+                        'user_id' => $me->id,
+                        'changed' => $changed,
+                        'err' => $e->getMessage(),
+                    ]);
+                }
+            }
         }
 
         return back()->with('toast', __('common.saved'));
