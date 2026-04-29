@@ -44,11 +44,21 @@ class SettingsController extends Controller
     {
         $me = $request->attributes->get('me');
 
-        // Identity-affecting fields (name + email) are principal-only. For
-        // teachers, both are read-only on the form and silently ignored on
-        // submit — only the principal can rename or rotate a teacher's
-        // login. Closes two impersonation/abuse paths:
-        //   - "departing teacher reroutes their own login" (email)
+        // Phone normalisation has to happen before validation so a "0911 234
+        // 567" or "+251911234567" submission matches the canonical pattern
+        // the rule below expects. Mirrors the signup-flow behaviour.
+        if ($me->isPrincipal() && $request->input('phone')) {
+            $normalized = EthiopianPhone::normalize((string) $request->input('phone'));
+            if ($normalized) {
+                $request->merge(['phone' => $normalized]);
+            }
+        }
+
+        // Identity-affecting fields (name + email + phone) are principal-only.
+        // For teachers, all three are read-only on the form and silently
+        // ignored on submit — only the principal can rename or rotate a
+        // teacher's login / contact. Closes two impersonation/abuse paths:
+        //   - "departing teacher reroutes their own login" (email/phone)
         //   - "teacher renames to look like the principal" (name)
         $rules = [
             'current_password' => 'nullable|string',
@@ -60,6 +70,11 @@ class SettingsController extends Controller
         if ($me->isPrincipal()) {
             $rules['name'] = 'required|string|max:255';
             $rules['email'] = 'required|email|max:320|unique:users,email,'.$me->id.',id';
+            // Phone is required for principals — they're the school's
+            // billing/legal contact and the recovery channel for the
+            // OTP flow. Pattern matches signup; normalisation above
+            // accepts whatever shape the principal types.
+            $rules['phone'] = 'required|regex:'.EthiopianPhone::PATTERN;
         }
         $data = $request->validate($rules);
 
@@ -87,6 +102,23 @@ class SettingsController extends Controller
             }
         }
 
+        // Phone change for principals: same friction as email — require
+        // current password re-entry, reset phone_verified_at so the
+        // principal goes through the OTP flow before paid features that
+        // depend on a verified phone (KYC paths, billing notifications)
+        // resume. Skip the password check + verification reset when
+        // the value is unchanged.
+        if ($me->isPrincipal() && isset($data['phone'])) {
+            if ($data['phone'] !== $me->phone) {
+                $providedPw = $data['current_password'] ?? null;
+                if (! $providedPw || ! Hash::check($providedPw, $me->password_hash)) {
+                    return back()->with('error', __('set.account.phoneNeedsPw'))->withInput();
+                }
+                $patch['phone'] = $data['phone'];
+                $patch['phone_verified_at'] = null;
+            }
+        }
+
         if (! empty($data['new_password'])) {
             if (! $data['current_password'] || ! Hash::check($data['current_password'], $me->password_hash)) {
                 return back()->with('error', __('set.account.wrongPw'));
@@ -99,7 +131,13 @@ class SettingsController extends Controller
             $patch['password_hash'] = Hash::make($data['new_password']);
         }
 
-        User::where('id', $me->id)->update($patch);
+        // Guard against the no-op save (e.g. teacher hits "Save" without
+        // touching anything, or a principal re-submits identical values
+        // for every field). Empty UPDATE … SET WHERE id=? is a SQL syntax
+        // error on most drivers — Eloquent doesn't trim it for us.
+        if (! empty($patch)) {
+            User::where('id', $me->id)->update($patch);
+        }
 
         return back()->with('toast', __('common.saved'));
     }

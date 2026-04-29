@@ -20,10 +20,16 @@
                :value="old('email', $me->email)"
                :hint="__('set.account.emailHint')"
                required />
+      <x-input name="phone" :label="__('common.phone')"
+               :value="old('phone', $me->phone)"
+               :hint="__('set.account.phoneHint')"
+               inputmode="tel" pattern="0\d{9}" maxlength="10"
+               autocomplete="tel-national" required />
     @else
-      {{-- Teachers can't self-edit their identity fields. Both name and
-           email are shown read-only with a clear "ask the principal" line.
-           Same blast radius as the school phone (also principal-only). --}}
+      {{-- Teachers can't self-edit their identity fields. Name, email,
+           and phone are all shown read-only with a clear "ask the
+           principal" line. Same blast radius as the school phone
+           (also principal-only). --}}
       <div>
         <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('common.fullName') }}</label>
         <div class="text-sm text-[var(--color-ink)] py-2">{{ $me->name }}</div>
@@ -31,6 +37,10 @@
       <div>
         <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('auth.login.email') }}</label>
         <div class="text-sm text-[var(--color-ink)] py-2">{{ $me->email }}</div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('common.phone') }}</label>
+        <div class="text-sm text-[var(--color-ink)] py-2 font-mono">{{ $me->phone ?? '—' }}</div>
       </div>
       <div class="text-[11px] text-[var(--color-ink-subtle)]">{{ __('set.account.identityLocked') }}</div>
     @endif
