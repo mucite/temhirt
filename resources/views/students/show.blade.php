@@ -234,8 +234,23 @@
             <span class="text-xs text-[var(--color-ink-subtle)]">{{ ec_date($m->created_at, 'date_time') }}</span>
           </div>
           <div class="font-mono text-sm text-[var(--color-ink)] bg-[var(--color-elevated)] rounded-md p-2.5">{{ $m->body }}</div>
+          @php
+            // Mirror the SMS log's status palette so a row reads
+            // consistently across both surfaces. scheduled / cancelled
+            // get neutral-or-accent treatment and an extra "Will deliver"
+            // / "Was scheduled for" line — the raw quiet-hour reason in
+            // error_message is suppressed for those two states because
+            // we already explain WHY in the dedicated line.
+            $stuBadgeVariant = match (true) {
+                in_array($m->status, ['sent', 'delivered'], true) => 'success',
+                $m->status === 'scheduled' => 'accent',
+                in_array($m->status, ['skipped', 'cancelled'], true) => 'neutral',
+                $m->status === 'failed' => 'danger',
+                default => 'warning',
+            };
+          @endphp
           <div class="flex gap-2 mt-2 text-xs items-center flex-wrap">
-            <x-badge :variant="in_array($m->status, ['sent','delivered']) ? 'success' : ($m->status === 'failed' ? 'danger' : 'warning')">{{ $m->status }}</x-badge>
+            <x-badge :variant="$stuBadgeVariant">{{ $m->status }}</x-badge>
             <span class="text-[var(--color-ink-subtle)]">·</span>
             <span class="text-[var(--color-ink-subtle)]">
               @if ($m->sender)
@@ -244,7 +259,19 @@
                 {{ __('stu.note.sentBy', ['name' => __('stu.note.sentBySystem')]) }}
               @endif
             </span>
-            @if ($m->error_message)
+            @if ($m->status === 'scheduled' && $m->scheduled_for)
+              <span class="text-[var(--color-ink-subtle)]">·</span>
+              <span class="text-[var(--color-accent-text)] inline-flex items-center gap-1">
+                <x-icon name="clock" class="w-3 h-3" />
+                {{ __('log.scheduledFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}
+              </span>
+            @elseif ($m->status === 'cancelled' && $m->scheduled_for)
+              <span class="text-[var(--color-ink-subtle)]">·</span>
+              <span class="text-[var(--color-ink-subtle)] inline-flex items-center gap-1">
+                <x-icon name="clock" class="w-3 h-3" />
+                {{ __('log.cancelledWasFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}
+              </span>
+            @elseif ($m->error_message)
               <span class="text-[var(--color-danger)]">· {{ $m->error_message }}</span>
             @endif
           </div>
