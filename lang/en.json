@@ -737,6 +737,7 @@
   "log.filter.welcome": "Welcome",
   "log.filter.note": "Note",
   "log.showingRange": "Showing :from–:to of :total",
+  "log.showingPage": "Showing :count of :total",
   "log.sentBy": "by :name",
   "log.scheduledFor": "Will deliver :date",
   "log.empty.pendingTitle": "This announcement is being processed",

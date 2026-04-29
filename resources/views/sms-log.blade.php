@@ -136,12 +136,15 @@
   </div>
 @endif
 
-@if ($messages->total() > 0)
+@if ($totalMessages > 0)
+  {{-- Cursor pagination doesn't expose firstItem/lastItem (those depend
+       on knowing the row's index in the full set, which would require
+       a COUNT(*) before paginating — defeating the point). Show the
+       page size + total instead, which is enough orientation. --}}
   <div class="text-xs text-[var(--color-ink-subtle)] mb-3">
-    {{ __('log.showingRange', [
-      'from'  => $messages->firstItem(),
-      'to'    => $messages->lastItem(),
-      'total' => $messages->total(),
+    {{ __('log.showingPage', [
+      'count' => $messages->count(),
+      'total' => $totalMessages,
     ]) }}
   </div>
 @endif

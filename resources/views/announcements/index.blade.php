@@ -6,7 +6,7 @@
     <div class="text-xs text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.announcements') }}</div>
     <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('ann.list.title') }}</h1>
     <p class="text-sm text-[var(--color-ink-muted)] mt-2">
-      {{ __('ann.list.count', ['count' => $items->total()]) }}
+      {{ __('ann.list.count', ['count' => $totalItems]) }}
     </p>
   </div>
   <x-button :href="route('announcements.create')">

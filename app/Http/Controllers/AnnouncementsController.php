@@ -30,8 +30,17 @@ class AnnouncementsController extends Controller
         if ($active) {
             $q->where(fn ($qq) => $qq->where('class_id', $active->id)->orWhereNull('class_id'));
         }
+        // Total for the header — separate query because cursorPaginate
+        // doesn't (and shouldn't) maintain a row count. Cheap on the
+        // (school_id, status) index.
+        $totalItems = (clone $q)->count();
+        // Cursor pagination so deep pages stay constant-time as the
+        // school's announcement history accumulates over years. The
+        // (sent_at, id) composite gives the cursor a stable
+        // tie-breaker for any rows that landed in the same millisecond.
         $items = $q->orderByDesc('sent_at')
-            ->paginate(20)
+            ->orderByDesc('id')
+            ->cursorPaginate(20)
             ->withQueryString();
 
         // Per-announcement delivery breakdown. The Announcement.sent_count
@@ -50,6 +59,7 @@ class AnnouncementsController extends Controller
 
         return view('announcements.index', [
             'items' => $items,
+            'totalItems' => $totalItems,
             'deliveryStats' => $deliveryStats,
         ]);
     }

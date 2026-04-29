@@ -165,15 +165,28 @@ class SmsLogController extends Controller
             array_map('intval', $rows),
         );
 
+        // Total row count for the page header. cursorPaginate intentionally
+        // doesn't expose ->total() (a second COUNT scan would defeat the
+        // point of cursor pagination on large tables), so we run it
+        // explicitly off a clone of the same filtered base. clone() is
+        // cheap on Eloquent builders — just duplicates the SQL state,
+        // not the result set.
+        $totalMessages = (clone $base)->count();
+
         $messages = $base->with('sender:id,name,role')
             ->orderByDesc('created_at')
             // Stable tie-break for millisecond-equal rows (a broadcast()
             // can insert many rows at the same created_at). UUIDs aren't
             // time-sortable, but `id` makes page-to-page order
             // deterministic — without it, two reloads of the same page
-            // can shuffle the tied rows.
+            // can shuffle the tied rows. The composite (created_at, id)
+            // ordering is also what cursorPaginate needs to produce a
+            // stable opaque cursor — it encodes both columns and
+            // resumes after them on the next page, so deep pagination
+            // is constant-time regardless of how many SMS the school
+            // has in the audit table (vs offset's "scan past N rows").
             ->orderByDesc('id')
-            ->paginate(self::PER_PAGE)
+            ->cursorPaginate(self::PER_PAGE)
             ->withQueryString();
 
         // Principal-only audit aggregates (this month). Two ten-row leader
@@ -208,6 +221,7 @@ class SmsLogController extends Controller
         return view('sms-log', [
             'messages' => $messages,
             'counts' => $counts,
+            'totalMessages' => $totalMessages,
             'statusFilter' => $statusFilter,
             'typeFilter' => $typeFilter,
             'senderFilter' => $senderFilter,
