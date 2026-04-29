@@ -734,6 +734,7 @@
   "log.cancel.keep": "Keep scheduled",
   "log.cancel.done": "Scheduled SMS cancelled — won't be delivered.",
   "log.cancel.tooLate": "Too late — the SMS was already picked up by the gateway and can't be cancelled.",
+  "log.cancelledWasFor": "Was scheduled for :date",
   "log.sentBySystem": "by system",
   "log.empty.title": "No messages yet",
   "log.empty.desc": "Saved attendance or recorded grades will produce SMS here.",

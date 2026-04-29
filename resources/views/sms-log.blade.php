@@ -193,11 +193,12 @@
             </div>
             <div class="font-mono text-sm text-[var(--color-ink-muted)] bg-[var(--color-elevated)] rounded-md p-2.5 mt-2">{{ $m->body }}</div>
             @if ($m->status === 'scheduled' && $m->scheduled_for)
-              {{-- Forward-looking note for held rows. The deliver-scheduled-
-                   sms task picks them up at scheduled_for. error_message
-                   on a scheduled row is the quiet-hour reason ("Outside
-                   the daily SMS window (06:00–17:30)") — informational
-                   context, not a failure. --}}
+              {{-- Forward-looking note + cancel trigger for held rows. The
+                   error_message column on a scheduled row is the
+                   quiet-hour reason that triggered the deferral
+                   ("Outside the daily SMS window (06:00–17:30)") —
+                   not useful to the principal once we've already told
+                   them when delivery happens, so suppress it. --}}
               <div class="text-xs text-[var(--color-accent-text)] mt-1.5 flex items-center gap-1.5 flex-wrap">
                 <x-icon name="clock" class="w-3 h-3" />
                 <span>{{ __('log.scheduledFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}</span>
@@ -215,6 +216,14 @@
                     >{{ __('log.cancel.trigger') }}</x-confirm>
                   </form>
                 @endif
+              </div>
+            @elseif ($m->status === 'cancelled' && $m->scheduled_for)
+              {{-- Cancelled rows: same suppression of the quiet-hour
+                   error_message; show the original schedule slot for
+                   audit context ("would have delivered Wed 06:00"). --}}
+              <div class="text-xs text-[var(--color-ink-subtle)] mt-1.5 flex items-center gap-1.5">
+                <x-icon name="clock" class="w-3 h-3" />
+                <span>{{ __('log.cancelledWasFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}</span>
               </div>
             @elseif ($m->error_message)
               <div class="text-xs text-[var(--color-danger)] mt-1.5">{{ $m->error_message }}</div>

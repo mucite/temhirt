@@ -690,6 +690,7 @@
   "log.cancel.keep": "ቀጥል",
   "log.cancel.done": "የተያዘው SMS ተሰርዟል — አይላክም።",
   "log.cancel.tooLate": "ሰዓቱ አልፏል — SMS ቀድሞ ለጌትዌይ ስለተላከ ሊሰረዝ አይችልም።",
+  "log.cancelledWasFor": "ለ:date ተይዞ ነበር",
   "log.sentBySystem": "በስርዓቱ",
   "log.empty.title": "እስካሁን መልዕክቶች የሉም",
   "log.empty.desc": "የተመዘገበ መገኘት ወይም ውጤቶች እዚህ SMS ያመነጫሉ።",
