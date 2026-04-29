@@ -5,7 +5,7 @@
   now. Replaces the old yellow "SMS pause today" banner — same information,
   friendlier voice and a non-alarming visual.
 
-  Renders nothing inside the daily send window (06:00–17:30, non-Sunday)
+  Renders nothing inside the daily send window (06:00–21:00, non-Sunday)
   so on-time saves see a clean form. Outside the window it shows once per
   page, near the form's submit button:
 

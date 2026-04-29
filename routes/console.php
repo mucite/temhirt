@@ -243,7 +243,7 @@ Schedule::call(function () {
     app(SmsService::class)->deliverDue();
 })
     ->everyFiveMinutes()
-    ->between('06:00', '17:30')->timezone('Africa/Addis_Ababa')
+    ->between('06:00', '21:00')->timezone('Africa/Addis_Ababa')
     ->name('deliver-scheduled-sms')
     ->withoutOverlapping(10)
     ->onOneServer();

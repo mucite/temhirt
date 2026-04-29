@@ -89,11 +89,11 @@ class SmsServiceTest extends TestCase
 
     public function test_billing_gate_inactive_logs_failed_and_blocks_gateway(): void
     {
-        // Wednesday 08:00 Addis Ababa = 05:00 UTC. Avoids both Sunday and
-        // the noon-cutoff for the 'absent' template — the only quiet-rule
-        // checks ahead of the billing gate. We want the billing gate to
-        // be the rejecter under test.
-        Carbon::setTestNow('2026-04-15 05:00:00');
+        // Wednesday 17:30 Addis Ababa = 14:30 UTC. Past the evening-push
+        // hold (17:00) so grade_result fires immediately rather than
+        // scheduling for evening — we want the billing gate to be the
+        // rejecter under test, not the evening-push deferral.
+        Carbon::setTestNow('2026-04-15 14:30:00');
         $s = $this->school([
             'plan' => 'trial',
             'trial_ends_at' => now()->subDay(),  // expired
@@ -133,7 +133,11 @@ class SmsServiceTest extends TestCase
 
     public function test_per_recipient_daily_cap_blocks_after_eight_sends_to_same_phone(): void
     {
-        Carbon::setTestNow('2026-04-15 05:00:00');
+        // 17:30 Addis (past evening-push hold) so grade_result fires
+        // immediately. Before the evening-push hour all 9 sends would
+        // schedule for 17:00 instead of hitting the gateway, defeating
+        // the test's intent.
+        Carbon::setTestNow('2026-04-15 14:30:00');
         $s = $this->school();
 
         // grade_result has no cooldown but is subject to the per-recipient
@@ -210,10 +214,11 @@ class SmsServiceTest extends TestCase
 
     public function test_after_hours_send_is_scheduled_for_next_window(): void
     {
-        // 19:00 UTC = 22:00 Addis Ababa Wednesday. Past 17:30, so the
+        // 19:00 UTC = 22:00 Addis Ababa Wednesday. Past 21:00, so the
         // window-end rule fires. Per the engaging-UX principle the row
-        // is scheduled (not skipped) — the deliver-scheduled-sms task
-        // picks it up at 06:00 next morning.
+        // is scheduled (not skipped). For grade_result (evening-push
+        // type), defer target is the next 17:00 — Thursday 17:00 Addis
+        // — so the parent reads it when the kid is home.
         Carbon::setTestNow('2026-04-15 19:00:00');
         $s = $this->school();
 
@@ -251,11 +256,12 @@ class SmsServiceTest extends TestCase
         $this->assertSame(0, $this->gateway()->countOfKind('send'),
             'at compose time the gateway must stay untouched — the scheduler delivers later');
 
-        // Step 2: jump to Thursday 07:00 Addis (= 04:00 UTC), inside the
-        // 06:00–17:30 send window. deliverDue() should pick up all 4 due
-        // rows, hand each to the (fake) gateway, and flip every row to
-        // status='sent'.
-        Carbon::setTestNow('2026-04-16 04:00:00');
+        // Step 2: jump to Thursday 17:30 Addis (= 14:30 UTC). grade_result
+        // is evening-push, so the 4 rows scheduled at 22:00 Wed targeted
+        // Thu 17:00 (not 06:00) — we have to be past 17:00 for deliverDue
+        // to claim them. deliverDue() picks up all 4 due rows, hands each
+        // to the (fake) gateway, and flips every row to status='sent'.
+        Carbon::setTestNow('2026-04-16 14:30:00');
         $result = $this->svc()->deliverDue();
 
         $this->assertSame(['claimed' => 4, 'sent' => 4, 'failed' => 0], $result);
@@ -280,8 +286,9 @@ class SmsServiceTest extends TestCase
         // window-open second. Atomic claim (UPDATE … WHERE status =
         // 'scheduled') must let exactly one tick own the row; the
         // loser's claim affects 0 rows and skips. Result: exactly one
-        // gateway call, no duplicate parent SMS.
-        Carbon::setTestNow('2026-04-16 04:00:00'); // Thu 07:00 Addis
+        // gateway call, no duplicate parent SMS. Past Thu 17:00 since
+        // grade_result targets evening-push.
+        Carbon::setTestNow('2026-04-16 14:30:00'); // Thu 17:30 Addis
         $a = $this->svc()->deliverDue();
         $b = $this->svc()->deliverDue();
 
@@ -309,7 +316,8 @@ class SmsServiceTest extends TestCase
         $s->update(['plan' => 'trial', 'trial_ends_at' => now()->subDay()]);
         BillingGate::flush();
 
-        Carbon::setTestNow('2026-04-16 04:00:00');
+        // Past Thu 17:00 — grade_result evening-push target.
+        Carbon::setTestNow('2026-04-16 14:30:00');
         $result = $this->svc()->deliverDue();
 
         $this->assertSame(['claimed' => 1, 'sent' => 0, 'failed' => 1], $result);

@@ -442,6 +442,26 @@ final class Templates
     private const SAME_DAY_DEFERRAL_TYPES = ['absent'];
 
     /**
+     * Templates whose type lives in this set get pushed to evening
+     * (services.sms.evening_push_start, default 17:00) regardless of
+     * when the school records them. Rationale: a low-grade SMS read
+     * at 11:00 lands when the parent is at work and the kid is at
+     * school — by the time the family is together that evening the
+     * parent has often forgotten. Holding it until 17:00 means the
+     * parent reads it WITH the kid present and can have the
+     * conversation right then.
+     *
+     * Same logic for free-text teacher notes — the parent benefits
+     * from the SMS landing when they can actually act on it (talk
+     * to the kid, remind them about homework, etc.).
+     *
+     * Disjoint from SAME_DAY_DEFERRAL_TYPES — a type can be evening-
+     * push OR same-day-only, not both. (absent_alert is morning-
+     * urgent and same-day-only; grades are evening-push and span days.)
+     */
+    private const EVENING_PUSH_TYPES = ['grade', 'note'];
+
+    /**
      * How many minutes of cooldown apply per recipient + template type.
      * Anti-spam — zero means no cooldown (announcements are batches,
      * grades are per entry, absences are one-per-day-anyway).
@@ -489,5 +509,15 @@ final class Templates
     public static function bypassesDailyCap(string $type): bool
     {
         return in_array($type, self::DAILY_CAP_BYPASS_TYPES, true);
+    }
+
+    /**
+     * True if this type should be deferred to evening (~17:00) so the
+     * SMS lands when the student is likely home and the parent can act
+     * on it. See EVENING_PUSH_TYPES for the rationale.
+     */
+    public static function isEveningPushType(string $type): bool
+    {
+        return in_array($type, self::EVENING_PUSH_TYPES, true);
     }
 }

@@ -26,7 +26,18 @@ return [
         // gateway. Times are Africa/Addis_Ababa "HH:MM" — string compare
         // works because that format is lexicographically ordered.
         'send_window_start' => env('SMS_SEND_START_TIME', '06:00'),
-        'send_window_end' => env('SMS_SEND_END_TIME', '17:30'),
+        'send_window_end' => env('SMS_SEND_END_TIME', '21:00'),
+
+        // Evening-push hour. Templates whose type is in
+        // Templates::EVENING_PUSH_TYPES (currently grade + note) are
+        // intentionally held back until this time, so the parent reads
+        // them when the student is home and the message can drive a
+        // conversation ("you got 4/10 on math — let's talk about it")
+        // or a reminder ("homework due tomorrow"). Anything composed
+        // before this hour is deferred to today at this hour; anything
+        // composed after fires immediately while still within the
+        // daily window.
+        'evening_push_start' => env('SMS_EVENING_PUSH_TIME', '17:00'),
     ],
 
     'chapa' => [

@@ -323,6 +323,17 @@ class StudentsController extends Controller
             return back()->with('error', __('stu.note.failed', ['error' => $result['error'] ?? '']));
         }
 
+        // Evening-push: notes are held until ~17:00 so the parent reads
+        // them when the student is home and can talk about whatever the
+        // teacher flagged. Tell the teacher the ETA so they don't think
+        // it failed when the parent doesn't reply for 4 hours.
+        if (! empty($result['deferred'])) {
+            return back()->with('toast', __('stu.note.scheduled', [
+                'parent' => $profile->parent_name,
+                'time' => SmsService::nextEveningOpenLabel(),
+            ]));
+        }
+
         return back()->with('toast', __('stu.note.sent', ['parent' => $profile->parent_name]));
     }
 

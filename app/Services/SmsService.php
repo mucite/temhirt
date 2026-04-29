@@ -48,7 +48,9 @@ final class SmsService
      *      pings on their day off. Hard block regardless of time.
      *   2. Daily window — outside [SMS_SEND_START_TIME, SMS_SEND_END_TIME)
      *      Africa/Addis_Ababa, the gateway is paused. Defaults to the
-     *      6:00–17:30 work day; configure via .env.
+     *      06:00–21:00 day (the late evening tail exists so grades and
+     *      teacher notes can land in family-together hours, see
+     *      Templates::EVENING_PUSH_TYPES); configure via .env.
      *
      * Critical auth templates bypass both rules — the bypass list lives
      * on Templates so all per-template policy is co-located there.
@@ -68,7 +70,7 @@ final class SmsService
         }
 
         $start = (string) config('services.sms.send_window_start', '06:00');
-        $end = (string) config('services.sms.send_window_end', '17:30');
+        $end = (string) config('services.sms.send_window_end', '21:00');
         $nowHm = $now->format('H:i');
         // Lexicographic compare on "HH:MM" matches numeric ordering.
         if ($nowHm < $start || $nowHm >= $end) {
@@ -79,7 +81,7 @@ final class SmsService
     }
 
     /**
-     * Per-type quiet rule. The general 06:00–17:30 + Sunday window covers
+     * Per-type quiet rule. The general 06:00–21:00 + Sunday window covers
      * the "no SMS at midnight" case for every template; this method exists
      * so future template-specific gates can layer on top without rewriting
      * call sites.
@@ -111,20 +113,36 @@ final class SmsService
      * forecast.
      *
      * Returns one of:
-     *   'send'         in send window, gateway will be hit
-     *   'defer'        quiet now, scheduled_for=next window
-     *   'skip-stale'   same-day-only type whose deferral would land on
-     *                  another calendar day — refused as stale (an
-     *                  absent_alert at 06:00 the next morning is news
-     *                  the parent has already learned through other
-     *                  channels)
+     *   'send'           in send window, gateway will be hit
+     *   'defer'          quiet now, scheduled_for=next 06:00 window
+     *   'defer-evening'  evening-push type composed before 17:00 OR
+     *                    quiet evening-push waiting for the next 17:00
+     *   'skip-stale'     same-day-only type whose deferral would land
+     *                    on another calendar day — refused as stale
+     *                    (an absent_alert at 06:00 the next morning
+     *                    is news the parent has already learned)
      *
-     * @return 'send'|'defer'|'skip-stale'
+     * @return 'send'|'defer'|'defer-evening'|'skip-stale'
      */
     public static function previewOutcome(string $type): string
     {
+        $isEvening = Templates::isEveningPushType($type);
+
         if (! self::isQuietNow()) {
+            // In-window, but evening-push types still hold until 17:00
+            // when composed before that hour.
+            if ($isEvening && self::isBeforeEveningPushHour()) {
+                return 'defer-evening';
+            }
+
             return 'send';
+        }
+
+        // Quiet now. Evening-push types defer to the next 17:00 (skipping
+        // Sunday); their toast text differs from the standard "next 06:00"
+        // deferral so the school sees the right ETA.
+        if ($isEvening) {
+            return 'defer-evening';
         }
         if (! Templates::isSameDayOnly($type)) {
             return 'defer';
@@ -137,11 +155,91 @@ final class SmsService
     }
 
     /**
+     * True if "now" in Addis is strictly before the configured evening-
+     * push start hour. Evening-push types (grade, note) composed during
+     * this window get deferred to today's evening_push_start time so
+     * the SMS lands when the family is together.
+     */
+    public static function isBeforeEveningPushHour(): bool
+    {
+        $now = CarbonImmutable::now('Africa/Addis_Ababa');
+        [$h, $m] = self::eveningPushHourMinutes();
+
+        return $now->lt($now->setTime($h, $m, 0));
+    }
+
+    /** @return array{0:int,1:int} Hour + minute parsed from config. */
+    private static function eveningPushHourMinutes(): array
+    {
+        [$h, $m] = explode(':', (string) config('services.sms.evening_push_start', '17:00'));
+
+        return [(int) $h, (int) $m];
+    }
+
+    /**
+     * Today's evening_push_start time in Addis. Caller decides whether
+     * to use it (in-window pre-defer) or fall through to nextEveningOpen
+     * for the cross-day case.
+     */
+    public static function eveningPushOpenToday(): CarbonImmutable
+    {
+        [$h, $m] = self::eveningPushHourMinutes();
+
+        return CarbonImmutable::now('Africa/Addis_Ababa')->setTime($h, $m, 0);
+    }
+
+    /**
+     * Next valid evening_push_start moment. Mirrors nextWindowOpen() but
+     * targets 17:00 instead of 06:00, and skips Sundays the same way.
+     * Used by evening-push types when after-hours composes still need
+     * to land in evening — Saturday 22:00 grade defers to Monday 17:00,
+     * not Monday 06:00.
+     */
+    public static function nextEveningOpen(): CarbonImmutable
+    {
+        $now = CarbonImmutable::now('Africa/Addis_Ababa');
+        [$h, $m] = self::eveningPushHourMinutes();
+
+        $candidate = $now->setTime($h, $m, 0);
+        if ($candidate->lessThanOrEqualTo($now)) {
+            $candidate = $candidate->addDay();
+        }
+        while ($candidate->dayOfWeek === UnitValue::SUNDAY) {
+            $candidate = $candidate->addDay();
+        }
+
+        return $candidate;
+    }
+
+    /**
+     * Human-readable label for the next evening-push window — same shape
+     * as nextWindowOpenLabel() but pointed at 17:00 instead of 06:00.
+     */
+    public static function nextEveningOpenLabel(): string
+    {
+        $when = self::nextEveningOpen();
+        $now = CarbonImmutable::now('Africa/Addis_Ababa');
+        $time = $when->format('H:i');
+
+        if ($when->toDateString() === $now->toDateString()) {
+            return __('sms.window.todayAt', ['time' => $time]);
+        }
+        if ($when->toDateString() === $now->addDay()->toDateString()) {
+            return __('sms.window.tomorrowAt', ['time' => $time]);
+        }
+
+        return __('sms.window.dayAt', [
+            'day' => ec_date($when, 'weekday'),
+            'time' => $time,
+        ]);
+    }
+
+    /**
      * The next moment the daily SMS window opens, in Addis Ababa time.
      * Used by SmsService::send() to set scheduled_for, and by views to
      * tell the user "delivers at :time" in a human-readable shape.
      *
-     * Skips Sundays — if today is Saturday after 17:30, returns Monday
+     * Skips Sundays — if today is Saturday after 21:00, returns Monday
      * 06:00. Same algorithm the deliver-scheduled-sms scheduler uses to
      * decide whether it's currently inside the window.
      */
@@ -435,12 +533,19 @@ final class SmsService
             // so we convert at the boundary or the worker's now() compare
             // sees the Addis time 3h in the future and never picks the row.
             //
+            // Type-aware target: evening-push types (grade, note) defer to
+            // the next 17:00 instead of 06:00 — even when composed late at
+            // night, the parent should still read the SMS when the kid is
+            // home, not at sunrise. Other types use the standard 06:00.
+            //
             // Carve-out: types in Templates::SAME_DAY_DEFERRAL_TYPES lose
             // meaning across calendar days — sending "Liya was absent
             // yesterday" at 06:00 the next morning is archaeology, not
             // news. If today's window has already closed for one of these,
             // skip instead of scheduling.
-            $when = self::nextWindowOpen();
+            $when = Templates::isEveningPushType($type)
+                ? self::nextEveningOpen()
+                : self::nextWindowOpen();
             $crossesDay = Templates::isSameDayOnly($type)
                 && $when->toDateString() !== CarbonImmutable::now('Africa/Addis_Ababa')->toDateString();
 
@@ -451,6 +556,27 @@ final class SmsService
             }
 
             SmsMessage::create($row('scheduled', $quiet, $when->setTimezone('UTC')));
+
+            return [
+                'id' => $smsId,
+                'ok' => true,
+                'deferred' => true,
+                'scheduledFor' => $when,
+            ];
+        }
+
+        // In-window, but evening-push types (grade, note) hold until
+        // ~17:00 so the parent reads the SMS when the family is together.
+        // Composed at 11:00 a low grade lands at 17:00; composed at 18:00
+        // it fires immediately (still in window). Skip the bypass list
+        // (auth flows etc.) — those should never be held back.
+        if (Templates::isEveningPushType($type)
+            && ! Templates::bypassesQuietHours($templateId)
+            && self::isBeforeEveningPushHour()
+        ) {
+            $when = self::eveningPushOpenToday();
+            $reason = __('sms.window.eveningPush', ['time' => $when->format('H:i')]);
+            SmsMessage::create($row('scheduled', $reason, $when->setTimezone('UTC')));
 
             return [
                 'id' => $smsId,
@@ -689,7 +815,12 @@ final class SmsService
                 $bodyByLang[$lang] ??= Templates::render($templateId, $variables, $lang);
             }
 
-            $when = self::nextWindowOpen();
+            // Type-aware target: evening-push types defer to next 17:00,
+            // not next 06:00 — keeps the family-together intent across
+            // day boundaries for grade/note bulks composed late.
+            $when = Templates::isEveningPushType($type)
+                ? self::nextEveningOpen()
+                : self::nextWindowOpen();
             $crossesDay = Templates::isSameDayOnly($type)
                 && $when->toDateString() !== CarbonImmutable::now('Africa/Addis_Ababa')->toDateString();
 
@@ -704,6 +835,34 @@ final class SmsService
                 ]),
                 $schoolId, $type, $sentBy, $rowStatus, $quiet,
                 $rowStatus === 'scheduled' ? $when : null,
+            );
+        }
+
+        // In-window evening-push for bulk paths: a 30-recipient grade
+        // batch composed at 11:00 schedules every row for today 17:00.
+        // The deliver-scheduled-sms worker drains them when the hour
+        // arrives — same atomic-claim path as the after-hours deferral.
+        if (Templates::isEveningPushType($type)
+            && ! Templates::bypassesQuietHours($templateId)
+            && self::isBeforeEveningPushHour()
+        ) {
+            $bodyByLang = [];
+            foreach ($normalized as $r) {
+                $lang = $r['language'];
+                $bodyByLang[$lang] ??= Templates::render($templateId, $variables, $lang);
+            }
+
+            $when = self::eveningPushOpenToday();
+            $reason = __('sms.window.eveningPush', ['time' => $when->format('H:i')]);
+
+            return self::bulkLogAndReturn(
+                $normalized->map(fn ($r) => [
+                    'name' => $r['name'],
+                    'phone' => $r['phone'],
+                    'body' => $bodyByLang[$r['language']],
+                    'relatedId' => $relatedId,
+                ]),
+                $schoolId, $type, $sentBy, 'scheduled', $reason, $when,
             );
         }
 
@@ -953,7 +1112,9 @@ final class SmsService
         // need to write status='scheduled' rows the deliver-scheduled-
         // sms task can later push through the gateway one-by-one.
         if ($quiet = self::quietReason($templateId)) {
-            $when = self::nextWindowOpen();
+            $when = Templates::isEveningPushType($type)
+                ? self::nextEveningOpen()
+                : self::nextWindowOpen();
             $crossesDay = Templates::isSameDayOnly($type)
                 && $when->toDateString() !== CarbonImmutable::now('Africa/Addis_Ababa')->toDateString();
 
@@ -962,6 +1123,21 @@ final class SmsService
             return self::bulkLogAndReturn(
                 $rendered, $schoolId, $type, $sentBy, $rowStatus, $quiet,
                 $rowStatus === 'scheduled' ? $when : null,
+            );
+        }
+
+        // In-window evening-push for per-recipient bulks (e.g. grade
+        // export to 30 students at 11:00). Each row is scheduled for
+        // today's 17:00 so the parent reads it when the kid is home.
+        if (Templates::isEveningPushType($type)
+            && ! Templates::bypassesQuietHours($templateId)
+            && self::isBeforeEveningPushHour()
+        ) {
+            $when = self::eveningPushOpenToday();
+            $reason = __('sms.window.eveningPush', ['time' => $when->format('H:i')]);
+
+            return self::bulkLogAndReturn(
+                $rendered, $schoolId, $type, $sentBy, 'scheduled', $reason, $when,
             );
         }
 

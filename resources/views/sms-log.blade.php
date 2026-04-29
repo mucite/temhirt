@@ -213,7 +213,7 @@
               {{-- Forward-looking note + cancel trigger for held rows. The
                    error_message column on a scheduled row is the
                    quiet-hour reason that triggered the deferral
-                   ("Outside the daily SMS window (06:00–17:30)") —
+                   ("Outside the daily SMS window (06:00–21:00)") —
                    not useful to the principal once we've already told
                    them when delivery happens, so suppress it. --}}
               <div class="text-xs text-[var(--color-accent-text)] mt-1.5 flex items-center gap-1.5 flex-wrap">

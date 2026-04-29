@@ -232,9 +232,13 @@ class AttendanceController extends Controller
             $toast = __('att.toast.allPresent');
         } else {
             $params = ['absent' => $absentIds->count()];
+            // 'defer-evening' is theoretically unreachable here (absent
+            // is not in EVENING_PUSH_TYPES) but the previewOutcome union
+            // includes it, so the match must be exhaustive to satisfy
+            // phpstan. Treat it the same as 'defer' for safety.
             $toast = match (SmsService::previewOutcome('absent')) {
                 'send' => __('att.toast.savedSms', $params),
-                'defer' => __('att.toast.savedSmsPaused', $params + ['time' => SmsService::nextWindowOpenLabel()]),
+                'defer', 'defer-evening' => __('att.toast.savedSmsPaused', $params + ['time' => SmsService::nextWindowOpenLabel()]),
                 'skip-stale' => __('att.toast.savedSmsTooLate', $params),
             };
         }

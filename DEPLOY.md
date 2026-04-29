@@ -74,7 +74,8 @@ Critical ones:
 | `BILLING_TOPUP_1K_PRICE_ETB` | `800` — one-time top-up bundle price |
 | `BILLING_TRIAL_DAYS` | `14` — free-trial length for new schools |
 | `SMS_SEND_START_TIME` | `06:00` — daily SMS window start (Addis Ababa) |
-| `SMS_SEND_END_TIME` | `17:30` — daily SMS window end |
+| `SMS_SEND_END_TIME` | `21:00` — daily SMS window end |
+| `SMS_EVENING_PUSH_TIME` | `17:00` — grade + teacher-note SMS hold until this hour so parents read them when the student is home |
 | `SMS_RETENTION_DAYS` | `90` — how long the SMS audit log keeps each row |
 
 Then:
