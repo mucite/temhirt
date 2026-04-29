@@ -20,10 +20,25 @@ class SmsLogController extends Controller
         $me = $request->attributes->get('me');
         $active = $request->attributes->get('activeClass');
 
-        $statusFilter = in_array($request->query('status'), ['pending', 'sent', 'delivered', 'failed', 'skipped'], true)
+        $statusFilter = in_array($request->query('status'), ['pending', 'sent', 'delivered', 'failed', 'skipped', 'scheduled', 'cancelled'], true)
             ? $request->query('status') : null;
         $typeFilter = in_array($request->query('type'), self::ALLOWED_TYPES, true)
             ? $request->query('type') : null;
+
+        // "All SMS for this announcement" filter — ?related=<uuid>. Used
+        // by the announcements list's "View in SMS log" deep-link to drill
+        // from "5 not delivered" into the actual per-recipient gateway
+        // results. Validate the announcement id belongs to this school so
+        // a crafted UUID can't reveal cross-tenant rows. Falls through to
+        // null on miss, which leaves the filter inert (rather than 404'ing
+        // the whole page from a stale link).
+        $relatedFilter = null;
+        if ($r = $request->query('related')) {
+            $exists = Announcement::where('id', $r)->where('school_id', $me->school_id)->exists();
+            if ($exists) {
+                $relatedFilter = $r;
+            }
+        }
 
         // Principal-only "Sent by" filter — ?sender=<user_id>. Validated
         // against the school's own users so a crafted ID can't reveal
@@ -134,6 +149,9 @@ class SmsLogController extends Controller
                 $q->where('related_id', $studentFilter->id)
                     ->orWhere('recipient_phone', $studentFilter->parent_phone);
             });
+        }
+        if ($relatedFilter) {
+            $base->where('related_id', $relatedFilter);
         }
 
         // Status totals reflect visibility/active-class scope only — they

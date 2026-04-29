@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Announcement;
 use App\Models\School;
 use App\Models\SmsMessage;
 use App\Support\TenantContext;
@@ -92,6 +93,43 @@ class SmsLogCancelTest extends TestCase
         // session's own school.
         $status = TenantContext::runWithout(fn () => SmsMessage::where('id', $foreign->id)->value('status'));
         $this->assertSame('scheduled', $status);
+    }
+
+    public function test_related_filter_scopes_to_one_announcement(): void
+    {
+        $ctx = $this->actingAsPrincipal();
+
+        // Two announcements in the same school, with one SMS row each.
+        $annA = Announcement::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $ctx['school']->id,
+            'title' => 'A', 'body' => 'A body', 'type' => 'general',
+            'status' => 'sent', 'sent_at' => now(), 'sent_count' => 1,
+            'created_by' => $ctx['user']->id, 'created_at' => now(),
+        ]);
+        $annB = Announcement::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $ctx['school']->id,
+            'title' => 'B', 'body' => 'B body', 'type' => 'general',
+            'status' => 'sent', 'sent_at' => now(), 'sent_count' => 1,
+            'created_by' => $ctx['user']->id, 'created_at' => now(),
+        ]);
+        $rowA = $this->scheduledRow($ctx['school']->id);
+        $rowA->update(['related_id' => $annA->id, 'body' => 'parent meeting Friday']);
+        $rowB = $this->scheduledRow($ctx['school']->id);
+        $rowB->update(['related_id' => $annB->id, 'body' => 'school closed Eid']);
+
+        // ?related=A → only A's row visible.
+        $this->get('/sms-log?related='.$annA->id)
+            ->assertOk()
+            ->assertSee('parent meeting Friday')
+            ->assertDontSee('school closed Eid');
+
+        // ?related=B → only B's row visible.
+        $this->get('/sms-log?related='.$annB->id)
+            ->assertOk()
+            ->assertSee('school closed Eid')
+            ->assertDontSee('parent meeting Friday');
     }
 
     public function test_cancel_is_too_late_when_worker_already_claimed_row(): void
