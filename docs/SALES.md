@@ -23,7 +23,15 @@ For sales, school-relations, and anyone walking into a principal's office. The t
 - Fee reminders that actually land. Bulk-send to the 30 overdue parents in one click; collection rates measurably move.
 - A complete audit trail — every SMS the school ever sent, who sent it, who got it, whether it delivered.
 
-**Who it's NOT for.** Schools below ~50 students don't have the operational pain to justify the cost. Schools that already deploy a custom WhatsApp-group / smartphone-app pipeline have a different solve (and Temhirt's wedge is the >80% of schools that don't).
+**Who it's NOT for.** Schools below ~50 students don't have the operational pain to justify the cost.
+
+**The honest competitive landscape.** Most Ethiopian schools today use **Telegram** for parent communication, not nothing. The pattern is:
+- A Telegram channel/group for school-wide broadcasts ("school closed Friday for Meskel") — works well for the parents who are on Telegram.
+- An **exercise book** (the kid's own notebook) for per-student communication — the homeroom teacher writes a note, the kid carries it home, the parent signs it and the kid carries it back. Slow, lossy, scales badly.
+
+Temhirt's wedge is the **per-student case**. A Telegram channel can't easily say "Liya was absent today" or "Abel's Math grade is 8/10" — those are private, parent-specific messages. Replacing the exercise book with an SMS is the real value: every parent gets the message instantly on the phone they already own (basic Nokia included), in their language, regardless of whether they're on Telegram. The school keeps Telegram for broadcasts if they want; Temhirt fills the per-student gap.
+
+For school-wide broadcasts, Temhirt is also better than Telegram because **every parent receives an SMS** — no requirement for a smartphone, data, or even a Telegram account. Schools that want both channels run Temhirt for SMS + their existing Telegram channel for richer media.
 
 ---
 
@@ -91,7 +99,8 @@ Stop talking. Wait.
 | *"What about data privacy?"* | Show `Legal → Privacy` (Ethiopian Proclamation 1321/2024 compliant). No SMS stored beyond 90 days; parent can request deletion any time. |
 | *"What if it breaks during the school day?"* | The SMS gateway (AfroMessage) has 99.9% uptime; we have a backup pinger and a queue worker. If we're ever down longer than 30 min, every school gets a refund-day on their plan. |
 | *"I want to try it before paying."* | 14 days free, 300 SMS, no card. They self-serve at `temhirt.et`. |
-| *"Why not WhatsApp?"* | WhatsApp needs a smartphone, data, and someone to admin a group. SMS works on every phone in Ethiopia, no admin, no ban risk, no group spam. |
+| *"We already use Telegram for parents."* | Telegram is great for school-wide broadcasts, but it can't message Abel's parent specifically without messaging everyone. Temhirt does the per-student case — replace the exercise book, not the Telegram channel. Most schools end up running both. |
+| *"Why not WhatsApp / Telegram?"* | Both need a smartphone, data, and someone to admin a group. SMS works on every phone in Ethiopia, including basic Nokias. Per-student SMS is also private — the parent of an absent kid finds out without the rest of the class group seeing. |
 | *"How do I know my parents are getting them?"* | Show the SMS Log filtered to status=delivered. Each row has the AfroMessage delivery receipt. |
 
 ---
