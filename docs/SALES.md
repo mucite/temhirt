@@ -14,7 +14,7 @@ For sales, school-relations, and anyone walking into a principal's office. The t
 - **No app required.** SMS is the universal denominator. >95% of Ethiopian parents can receive an SMS today.
 - **Amharic-first.** Templates render in Amharic by default; English available per-parent. No "translation app" friction.
 - **One-click adoption for the school.** Principal logs in, imports the roster from a CSV, marks attendance — SMS goes out the same day. Setup → live in under an hour.
-- **The system works *for* the school, not against it.** Save attendance early in the morning before SMS hours? It fires automatically at 06:00. Compose an announcement at 9 PM? Delivers tomorrow at sunrise. Save on a Sunday? Goes out Monday. The school never has to remember to "come back later" — every action they take is honoured the moment the platform can honour it.
+- **The system works *for* the school, not against it.** Save attendance early in the morning before SMS hours? It fires automatically at 06:00. Compose an announcement at 9 PM? Delivers tomorrow at sunrise. Save on a Sunday? Goes out Monday. Notice a typo after pressing send? Click Cancel — atomic abort. The school never has to remember to "come back later" — every action they take is honoured the moment the platform can honour it, or undone if it shouldn't be.
 - **Pay in birr, in Ethiopia.** Chapa + Telebirr / CBE / mobile money. No forex, no foreign card, no compliance limbo.
 
 **What the school gets in their first week:**
@@ -67,9 +67,10 @@ If the principal is in the room with their own roster, even better — pull up `
 
 ### 4. Show the boring-but-critical stuff (5 min)
 Not flashy but moves the deal:
-- **Audit log.** Every SMS, ever, who sent it, who received it, status (sent / delivered / scheduled / skipped / failed).
-- **Smart delivery hours.** SMS sends Mon–Sat 06:00–17:30 Addis time. **A principal who composes an announcement at 9 PM doesn't get blocked** — the system saves it, shows them "delivers tomorrow at 06:00", and fires it automatically when the window opens. Sunday saves go out Monday morning. The school's action always succeeds; the platform manages timing. *(Show this live: compose a short announcement, point at the toast: "Saved · 7 parents receive the SMS tomorrow at 06:00." That magic-moment lands well.)*
-- **Same-day-only for absentees.** "Liya was absent yesterday" texts don't fire the next morning — by then the kid is home, the parent already knows, it'd be archaeology. Attendance saves outside the school day are recorded for audit but skipped from SMS automatically. Parents trust that an absentee SMS = current information.
+- **Audit log.** Every SMS, ever, who sent it, who received it, status (sent / delivered / scheduled / skipped / failed / cancelled). Drill from any announcement to its per-parent rows in one click.
+- **Per-announcement delivery breakdown.** The Announcements list doesn't just say "7 parents notified" — it shows the live truth: ✓ 5 delivered · 🕒 2 scheduled. If the school typo'd a date, **they hit "Cancel 2 scheduled" and the still-queued SMS stop dead** — already-delivered ones can't be unsent, but the rest do. Same on individual rows in the SMS log. Atomic — a cancel racing the worker fails cleanly with "Too late, already at the gateway", no double-state.
+- **Smart delivery hours.** SMS sends Mon–Sat 06:00–17:30 Addis time. **A principal who composes an announcement at 9 PM doesn't get blocked** — the system saves it, shows them "delivers tomorrow at 06:00", and fires it automatically when the window opens. Sunday saves go out Monday morning. Same for after-hours grades. The school's action always succeeds; the platform manages timing. *(Show this live: compose a short announcement, point at the toast: "Saved · 7 parents receive the SMS tomorrow at 06:00." That magic-moment lands well.)*
+- **Same-day-only for absentees.** "Liya was absent yesterday" texts don't fire the next morning — by then the kid is home, the parent already knows, it'd be archaeology. Attendance saves outside the school day (06:00–11:59) are refused at the form so the school can't accidentally generate stale notifications. Parents trust that an absentee SMS = current information.
 - **Caps.** 8 SMS/day per parent maximum, no matter what. They can't accidentally spam.
 - **Bilingual.** `Settings → Account → English` shows the same UI in English. Parents pick per-student.
 

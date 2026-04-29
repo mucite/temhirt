@@ -41,11 +41,28 @@ composer setup-hooks  # one-time: pre-push hook so `git push` runs `composer che
 ## Production deploy (Plesk / cPanel)
 
 ```bash
-./deploy.sh                  # idempotent; runs migrate + asset build + opcache reset + caches
-./deploy.sh --skip-assets    # back-end-only changes, faster
+ssh prod
+cd /var/www/temhirt
+git pull
+./deploy.sh                  # idempotent; migrate + asset build + caches + queue restart
+./deploy.sh --skip-assets    # back-end-only changes; skips npm
 ```
 
-The script enforces `APP_DEBUG=false`, refuses placeholder secrets, runs `config:cache route:cache view:cache`, builds assets via `npm ci && npm run build`, and restarts the queue worker.
+The script enforces `APP_DEBUG=false`, refuses `__FILL__` placeholder secrets, runs `composer install --no-dev`, builds assets via `npm ci && npm run build`, applies pending migrations, refreshes `config:cache route:cache view:cache`, signals `queue:restart`, and verifies `migrate:status --pending=0` before lifting maintenance mode.
+
+**First-time setup**: first run copies `.env.example` → `.env` and exits. Fill the production secrets, run `php artisan key:generate`, then re-run `./deploy.sh`. `chmod 600 .env`.
+
+### The cron tab (mandatory)
+
+Without one of these, scheduled SMS never delivers, queued broadcasts never run, the "Pending delivery" warning stays forever:
+
+| Mechanism | Setup |
+|---|---|
+| **Plesk panel** | Tools & Settings → Scheduled Tasks → `php /var/www/temhirt/artisan schedule:run`, every minute |
+| **System cron (SSH)** | `* * * * * cd /var/www/temhirt && php artisan schedule:run >> /dev/null 2>&1` |
+| **External webhook** | Set `CRON_TICK_TOKEN=<random>` in `.env`, then [cron-job.org](https://cron-job.org) every 1 min → `https://temhirt.et/internal/cron-tick?token=<token>`. Use this on hosts where system cron is denied. |
+
+Once one is live, `schedule:run` invokes the registered tasks: `drain-queue` (1 min), `deliver-scheduled-sms` (5 min, 06:00–17:30 Addis), `billing-reminders` (daily 08:00 Addis), `prune-*` (daily). All defined in `routes/console.php`.
 
 ## What's tunable in `.env` (no code change)
 
@@ -65,8 +82,9 @@ Run `php artisan config:clear` after editing on prod.
 
 - **Custom `tmh_session` cookie + `sessions` table** — not Laravel's built-in auth. `AuthSchool` middleware reads the cookie, joins session ⨝ user ⨝ school in one query, sets `$me` + `availableClasses` + `activeClass` + `uiLang` on the request.
 - **`TenantContext`** — static singleton, set by `AuthSchool`, read by every model with the `BelongsToSchool` trait. Auto-scopes SELECTs to the current school and refuses cross-tenant writes.
-- **`SmsService`** — the only place SMS goes out. Handles the daily 06:00–17:30 window (with auto-deferral for after-hours saves), Sunday rest day (deferred to Monday), anti-spam (per-recipient daily cap, type-specific cooldown), billing gate, top-up debit, and the gateway call. Three entry points: `send()` (one-off), `broadcast()` (same body, many recipients, one HTTP call), `sendPerRecipient()` (per-recipient body via `bulkSendPersonalized`, one HTTP call). Engagement-first design: every call to `send()` succeeds with `ok=true` whenever the row can be honoured — either inline or via the scheduler. Hard refusal is reserved for billing-inactive, monthly-cap-hit, anti-spam, and cross-day stale absentee SMS.
-- **Scheduled delivery** — SMS that hits the daily quiet gate writes `status='scheduled'` + `scheduled_for=next 06:00`. The `deliver-scheduled-sms` task in `routes/console.php` runs every 5 min during the send window, atomically claims due rows (status: scheduled → pending), and fires the gateway. Re-checks `BillingGate` at delivery time so a school that lapsed between schedule and deliver doesn't get free sends. `SmsService::previewOutcome($type)` returns `'send' | 'defer' | 'skip-stale'` — the single source of truth for queued-job controllers (attendance, announcements) deciding which post-save toast to show.
+- **`SmsService`** — the only place SMS goes out. Handles the daily 06:00–17:30 window (with auto-deferral for after-hours saves), Sunday rest day (deferred to Monday), anti-spam (per-recipient daily cap, type-specific cooldown), billing gate, top-up debit, and the gateway call. Three entry points: `send()` (one-off), `broadcast()` (same body, many recipients, one HTTP call), `sendPerRecipient()` (per-recipient body via `bulkSendPersonalized`, one HTTP call). All three paths use the same deferral logic — engagement-first design: every call succeeds whenever the row can be honoured (now or later). Hard refusal is reserved for billing-inactive, monthly-cap-hit, anti-spam, and cross-day stale absentee SMS.
+- **Scheduled delivery + cancel** — after-hours sends write `status='scheduled'` + `scheduled_for=next 06:00`. The `deliver-scheduled-sms` task runs every 5 min during the send window, atomically claims due rows (status: scheduled → pending), and fires the gateway. Re-checks `BillingGate` at delivery time so a school that lapsed between schedule and deliver doesn't get free sends. Both `/sms-log` (per-row) and `/announcements` (bulk-per-announcement) carry a Cancel action — atomic `UPDATE … WHERE status='scheduled'`, so a cancel racing the worker either wins cleanly or returns "Too late" with no rollback. `SmsService::previewOutcome($type)` returns `'send' | 'defer' | 'skip-stale'` — the single source of truth for queued-job controllers deciding which post-save toast to show.
+- **Per-status delivery view** — every Announcement carries an aggregate breakdown (✓ delivered · 🕒 scheduled · ⊘ cancelled · ⚠ not delivered) read off the per-recipient `SmsMessage.related_id` rows. The `/announcements` list shows live counts, deep-links to the filtered SMS log, and surfaces a "Pending delivery to N parents" warning when no rows exist yet (queue not drained or worker offline) — designed to make a broken cron immediately visible.
 - **`BillingGate::status()`** — single source of truth for "is this school allowed to send right now?" Memoized per process.
 - **Templates registry** (`app/Sms/Templates.php`) — every SMS template + its policy (cooldown, daily-cap bypass, quiet-hours bypass, same-day-only deferral) lives in one file. Adding a new template = one edit.
 - **Queues**: SMS broadcasts and per-recipient sends go through `BroadcastAnnouncementSms` + `SendPerRecipientSms` jobs. DB-backed queue, drained by a 1-min `schedule:work` tick.
@@ -85,7 +103,7 @@ GitHub Actions workflow at `.github/workflows/ci.yml`. On every push to `main` a
 2. `php artisan about` smoke test
 3. Pint format check
 4. Larastan level 5 (with baseline)
-5. PHPUnit (78 tests, SQLite `:memory:`)
+5. PHPUnit (86 tests, SQLite `:memory:`)
 
 Runs in ~2 minutes; concurrency-cancels superseded runs.
 
@@ -120,13 +138,13 @@ app/
 └── Support/                — EthiopianPhone, EthiopianDate, TenantContext
 
 config/services.php          — sms, chapa, billing, support, seo, cron, platform
-database/migrations/         — 44 migrations
+database/migrations/         — 45 migrations
 docs/SALES.md                — value prop, demo playbook, onboarding checklist
 lang/{am,en}.json            — 1100+ keys each
 resources/views/             — Blade pages + components + layouts
 routes/web.php               — every web route
 routes/console.php           — every scheduled cron + custom artisan command
-tests/                       — 13 test files, 78 tests, 312 assertions
+tests/                       — 15 test files, 86 tests, 343 assertions
 .githooks/pre-push           — runs `composer check` before allowing a push
 ```
 
