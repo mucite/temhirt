@@ -449,6 +449,7 @@
   "ann.list.scheduled": ":count ተይዟል",
   "ann.list.cancelled": ":count ተሰርዟል",
   "ann.list.failed": ":count አልደረሰም",
+  "ann.list.pendingDelivery": "ለ:count ወላጅ(ዎች) እየተላከ ነው",
   "ann.list.viewLog": "በSMS መዝገብ ይመልከቱ",
   "ann.cancelScheduled.trigger": ":count የተያዘ ሰርዝ",
   "ann.cancelScheduled.title": "የዚህ መግለጫ የተያዘ SMS ይሰረዝ?",

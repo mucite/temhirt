@@ -493,6 +493,7 @@
   "ann.list.scheduled": ":count scheduled",
   "ann.list.cancelled": ":count cancelled",
   "ann.list.failed": ":count not delivered",
+  "ann.list.pendingDelivery": "Pending delivery to :count parent(s)",
   "ann.list.viewLog": "View in SMS log",
   "ann.cancelScheduled.trigger": "Cancel :count scheduled",
   "ann.cancelScheduled.title": "Cancel the scheduled SMS for this announcement?",

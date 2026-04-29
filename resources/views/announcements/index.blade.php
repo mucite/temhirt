@@ -66,10 +66,18 @@
             <x-badge variant="danger">{{ __('ann.list.failed', ['count' => $failed]) }}</x-badge>
           @endif
           @if ($delivered + $scheduled + $cancelled + $failed === 0)
-            {{-- No SmsMessage rows at all (legacy data, or worker
-                 dispatched but none yet processed). Fall back to
-                 the compose-time count. --}}
-            <x-badge variant="success">{{ __('ann.list.notified', ['count' => $a->sent_count]) }}</x-badge>
+            {{-- No SmsMessage rows at all. Two real cases:
+                   - The broadcast job hasn't been processed yet (queue
+                     worker / schedule:work not draining). Common in
+                     local dev without cron, AND a real production
+                     symptom if the host's cron breaks.
+                   - Legacy announcements created before the per-recipient
+                     SmsMessage rows were tracked.
+                 Either way, "X parents notified" lies — sent_count is
+                 the compose-time intent, not the delivery outcome.
+                 Show "Pending delivery" instead, with the warning
+                 variant to nudge the principal to investigate. --}}
+            <x-badge variant="warning">{{ __('ann.list.pendingDelivery', ['count' => $a->sent_count]) }}</x-badge>
           @endif
           <span class="text-[var(--color-ink-subtle)]">·</span>
           <span class="text-[var(--color-ink-subtle)]">{{ ec_date($a->sent_at ?? $a->created_at, 'date_time') }}</span>
