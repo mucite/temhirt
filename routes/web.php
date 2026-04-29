@@ -138,8 +138,14 @@ Route::middleware('auth.school')->group(function () {
     // Self-send a test SMS to the principal's own phone — used live during
     // sales demos so the principal sees the SMS land on their own device.
     // Throttle prevents button-spamming the AfroMessage tier.
+    // Throttle: 5 per minute. Tight enough that a runaway click loop
+    // can't drain the school's SMS bucket (a click costs 1 SMS), loose
+    // enough for an actual sales demo where the principal might want
+    // to re-trigger the button a few times to show colleagues. The
+    // previous 3-per-5-minutes was too punishing — locked the user
+    // out for a full 5 min after only three legitimate clicks.
     Route::post('/dashboard/test-sms', [DashboardController::class, 'sendTestSms'])
-        ->middleware('throttle:3,5')
+        ->middleware('throttle:5,1')
         ->name('dashboard.testSms');
 
     Route::post('/scope/class', [ClassScopeController::class, 'set'])->name('class.set');
