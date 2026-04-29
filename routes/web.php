@@ -176,6 +176,8 @@ Route::middleware('auth.school')->group(function () {
     });
 
     Route::get('/students/{student}', [StudentsController::class, 'show'])->name('students.show');
+    Route::get('/students/{student}/grades', [StudentsController::class, 'gradeHistory'])->name('students.grades');
+    Route::get('/students/{student}/attendance', [StudentsController::class, 'attendanceHistory'])->name('students.attendance');
     Route::patch('/students/{student}', [StudentsController::class, 'update']);
     Route::delete('/students/{student}', [StudentsController::class, 'destroy']);
     Route::post('/students/{student}/note', [StudentsController::class, 'sendNote'])

@@ -181,6 +181,15 @@
         </x-card>
       @endforeach
     </div>
+    {{-- The profile only shows the 50 most recent grades for quick scan
+         — for parent-conference scenarios needing the full archive,
+         deep-link to the cursor-paginated history page. --}}
+    <div class="mt-3 text-right">
+      <a href="{{ route('students.grades', $profile->id) }}"
+         class="text-sm text-[var(--color-accent)] hover:underline">
+        {{ __('stu.show.viewAllGrades') }} →
+      </a>
+    </div>
   @endif
 </section>
 
@@ -202,6 +211,15 @@
         @endforeach
       </div>
     </x-card>
+    {{-- Profile shows the 60 most recent days as a compact heatmap;
+         the dedicated history page lays each day out row-per-day with
+         the full date and status name, paginated. --}}
+    <div class="mt-3 text-right">
+      <a href="{{ route('students.attendance', $profile->id) }}"
+         class="text-sm text-[var(--color-accent)] hover:underline">
+        {{ __('stu.show.viewAllAttendance') }} →
+      </a>
+    </div>
   @endif
 </section>
 

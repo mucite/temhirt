@@ -79,6 +79,60 @@ class StudentsController extends Controller
         return view('students.show', compact('profile', 'grades', 'attendance', 'sms', 'canSendNote'));
     }
 
+    /**
+     * Full paginated grade history for one student. The /students/{id}
+     * profile shows the 50 most recent grades inline as a "quick scan";
+     * this page is the audit-quality archive a principal needs at a
+     * parent meeting six years later. Same school-scope auth as show()
+     * — every staff member can read; nothing is editable here.
+     */
+    public function gradeHistory(Request $request, string $student)
+    {
+        $me = $request->attributes->get('me');
+        $profile = Student::with('class_')->where('id', $student)
+            ->where('school_id', $me->school_id)
+            ->firstOrFail();
+
+        // Cursor over (created_at DESC, id DESC). Same shape used by the
+        // SMS log — composite ordering with id as tiebreaker so two
+        // grades entered in the same millisecond paginate stably.
+        $grades = Grade::where('student_id', $student)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->cursorPaginate(50)
+            ->withQueryString();
+
+        $totalGrades = Grade::where('student_id', $student)->count();
+
+        return view('students.grade-history', compact('profile', 'grades', 'totalGrades'));
+    }
+
+    /**
+     * Full paginated attendance history. Same shape as gradeHistory().
+     * Orders by `date DESC, created_at DESC` so the most recent school
+     * day is on top regardless of when the row was actually written
+     * (a back-filled day yesterday lands above today's entry only if
+     * the date column says so).
+     */
+    public function attendanceHistory(Request $request, string $student)
+    {
+        $me = $request->attributes->get('me');
+        $profile = Student::with('class_')->where('id', $student)
+            ->where('school_id', $me->school_id)
+            ->firstOrFail();
+
+        $attendance = Attendance::where('student_id', $student)
+            ->orderByDesc('date')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->cursorPaginate(60)
+            ->withQueryString();
+
+        $totalAttendance = Attendance::where('student_id', $student)->count();
+
+        return view('students.attendance-history', compact('profile', 'attendance', 'totalAttendance'));
+    }
+
     public function store(StudentStoreRequest $request, SmsService $sms)
     {
         $data = $request->validated();
