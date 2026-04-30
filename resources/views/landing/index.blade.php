@@ -39,7 +39,10 @@
   {{-- Core SEO ─────────────────────────────────────────── --}}
   <title>{{ $title }}</title>
   <meta name="description" content="{{ $description }}">
-  <meta name="author" content="Temhirt">
+  <meta name="author" content="Temhirt by Easymaz">
+  {{-- application-name is the short label browsers use for "Add to Start"
+       tiles and PWA chrome — kept short ("Temhirt") so the tile reads at
+       a glance on small surfaces. --}}
   <meta name="application-name" content="Temhirt">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <link rel="canonical" href="{{ $url }}">
@@ -56,7 +59,7 @@
   {{-- Open Graph + Twitter ─────────────────────────────── --}}
   <meta property="og:type" content="website">
   <meta property="og:url" content="{{ $url }}">
-  <meta property="og:site_name" content="Temhirt">
+  <meta property="og:site_name" content="Temhirt by Easymaz">
   <meta property="og:title" content="{{ $title }}">
   <meta property="og:description" content="{{ $description }}">
   <meta property="og:image" content="{{ $imageUrl }}">
@@ -94,7 +97,7 @@
       // measurable CTR boost for search shoppers.
       [
         '@context' => 'https://schema.org', '@type' => 'SoftwareApplication',
-        'name' => 'Temhirt', 'description' => $description, 'url' => $url,
+        'name' => 'Temhirt by Easymaz', 'description' => $description, 'url' => $url,
         'inLanguage' => ['am', 'en'],
         'applicationCategory' => 'EducationalApplication', 'operatingSystem' => 'Web',
         'offers' => [
@@ -122,10 +125,15 @@
                        'geographicArea' => ['@type' => 'Country', 'name' => 'Ethiopia']],
       ],
       // Organization — powers the right-side knowledge panel on brand searches.
+      // parentOrganization models Easymaz as the company behind the Temhirt
+      // product. Schema.org prefers this over folding both names into one
+      // string — Google can split brand searches for "Easymaz" vs "Temhirt"
+      // and still pair them in the same Knowledge Graph entity.
       [
         '@context' => 'https://schema.org', '@type' => 'Organization',
-        'name' => 'Temhirt', 'url' => $url, 'logo' => $imageUrl,
+        'name' => 'Temhirt by Easymaz', 'url' => $url, 'logo' => $imageUrl,
         'email' => $supportEmail, 'telephone' => $supportPhone, 'areaServed' => ['ET'],
+        'parentOrganization' => ['@type' => 'Organization', 'name' => 'Easymaz'],
       ],
       // FAQPage — high-leverage; Google often promotes FAQ rich results
       // directly in SERPs, doubling CTR for question-shaped queries.
@@ -140,9 +148,9 @@
       // WebSite — site identity + URL pattern for sitelinks search box.
       [
         '@context' => 'https://schema.org', '@type' => 'WebSite',
-        'name' => 'Temhirt', 'alternateName' => ['ትምህርት'],
+        'name' => 'Temhirt by Easymaz', 'alternateName' => ['ትምህርት', 'Temhirt', 'Easymaz'],
         'url' => $base.'/', 'inLanguage' => ['am', 'en'],
-        'publisher' => ['@type' => 'Organization', 'name' => 'Temhirt', 'url' => $base.'/'],
+        'publisher' => ['@type' => 'Organization', 'name' => 'Temhirt by Easymaz', 'url' => $base.'/'],
       ],
       // HowTo — Google sometimes promotes this as a step-by-step rich result.
       [
@@ -160,7 +168,7 @@
       [
         '@context' => 'https://schema.org', '@type' => 'BreadcrumbList',
         'itemListElement' => [
-          ['@type' => 'ListItem', 'position' => 1, 'name' => 'Temhirt', 'item' => $url],
+          ['@type' => 'ListItem', 'position' => 1, 'name' => 'Temhirt by Easymaz', 'item' => $url],
         ],
       ],
     ];

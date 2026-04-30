@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <meta name="description" content="Register your school on Temhirt — the SMS platform that lets Ethiopian principals and teachers reach every parent in Amharic. Pay only per message sent.">
-  <title>{{ __('auth.signup.title') }} · Temhirt</title>
+  <title>{{ __('auth.signup.title') }} · Temhirt by Easymaz</title>
   <link rel="canonical" href="{{ url()->current() }}">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#F7F9FC" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Sign in to Temhirt — the school-parent SMS bridge for Ethiopian schools. Send attendance, grades, and announcements to parents in Amharic or English.">
-  <title>{{ __('auth.login.title') }} · Temhirt</title>
+  <title>{{ __('auth.login.title') }} · Temhirt by Easymaz</title>
   <link rel="canonical" href="{{ url()->current() }}">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
