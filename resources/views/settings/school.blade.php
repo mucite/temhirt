@@ -1,3 +1,4 @@
+@use('App\Models\School')
 <x-layouts.app>
 <x-slot:title>{{ __('set.section.school') }}</x-slot:title>
 
@@ -153,7 +154,12 @@
 {{-- SMS sender: read-only. Set by platform staff after operator approval. --}}
 @php
   $customSender   = $me->school->effectiveSmsSender();
-  $platformSender = config('services.afro.sender', 'Temhirt');
+  // Resolves the active platform default — admin-set value first
+  // (the platform-admin row's sms_sender), env SMS_SENDER second.
+  // The previous lookup `config('services.afro.sender')` referenced a
+  // key that never existed, so this card always rendered the literal
+  // fallback 'Temhirt' regardless of what schools actually sent from.
+  $platformSender = School::platformDefaultSender();
   $supportEmail   = config('services.support.email');
   $supportPhone   = config('services.support.phone');
   // Strip everything but digits and the leading + for the tel: link.
