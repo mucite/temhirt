@@ -2,13 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Mail\AccountChanged;
 use App\Models\Session as SessionRow;
 use App\Models\SmsMessage;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -42,12 +40,10 @@ class AccountSecurityAlertTest extends TestCase
         // queued for 06:00 — keeps the test deterministic regardless of
         // the absent-followup quiet-hour deferral path.
         Carbon::setTestNow('2026-04-15 05:00:00');
-        Mail::fake();
 
         $ctx = $this->actingAsPrincipal();
         $principal = $ctx['user'];
         $oldPhone = $principal->phone;
-        $oldEmail = $principal->email;
 
         $this->post('/settings/account', [
             'name' => $principal->name,
@@ -65,23 +61,14 @@ class AccountSecurityAlertTest extends TestCase
         $this->assertSame('sent', $alert->status,
             'in-window account-changed alert must reach the gateway, not be deferred');
         $this->assertStringContainsString('Temhirt', $alert->body);
-
-        // Email mirror: the same security tripwire goes to the OLD
-        // email so an attacker who just rotated the address can't
-        // suppress it.
-        Mail::assertSent(AccountChanged::class, function ($mail) use ($oldEmail) {
-            return $mail->hasTo($oldEmail);
-        });
     }
 
-    public function test_email_change_pings_old_phone_and_old_email(): void
+    public function test_email_change_pings_old_phone(): void
     {
         Carbon::setTestNow('2026-04-15 05:00:00');
-        Mail::fake();
 
         $ctx = $this->actingAsPrincipal();
         $principal = $ctx['user'];
-        $oldEmail = $principal->email;
 
         $this->post('/settings/account', [
             'name' => $principal->name,
@@ -95,13 +82,6 @@ class AccountSecurityAlertTest extends TestCase
             ->where('recipient_phone', $principal->phone)
             ->count(),
             'email change must trigger exactly one account_changed SMS to the principal\'s phone');
-
-        // Email goes to the OLD email — even though the change was to
-        // rotate the address, the alert must reach the inbox the
-        // legitimate owner controls today.
-        Mail::assertSent(AccountChanged::class, function ($mail) use ($oldEmail) {
-            return $mail->hasTo($oldEmail);
-        });
     }
 
     public function test_password_change_pings_old_phone_and_kills_other_sessions(): void
@@ -189,14 +169,13 @@ class AccountSecurityAlertTest extends TestCase
     public function test_no_op_save_does_not_send_security_alert(): void
     {
         Carbon::setTestNow('2026-04-15 05:00:00');
-        Mail::fake();
 
         $ctx = $this->actingAsPrincipal();
         $principal = $ctx['user'];
 
         // Save the form with every field unchanged. No sensitive change
         // happened, so we must not pelt the principal with a false-alarm
-        // "account changed" SMS or email.
+        // "account changed" SMS.
         $this->post('/settings/account', [
             'name' => $principal->name,
             'email' => $principal->email,
@@ -205,6 +184,5 @@ class AccountSecurityAlertTest extends TestCase
 
         $this->assertSame(0, SmsMessage::query()->count(),
             'a no-op save must produce zero SMS rows — no alert, no log spam');
-        Mail::assertNothingSent();
     }
 }

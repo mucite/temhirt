@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\AccountChanged;
 use App\Models\Holiday;
 use App\Models\Invite;
 use App\Models\School;
@@ -18,7 +17,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
@@ -243,29 +241,6 @@ class SettingsController extends Controller
                 ]);
             }
 
-            // Mirror the alert to the OLD email — same rationale as the
-            // SMS (legit owner gets a tripwire even if the attacker just
-            // rotated the address). Default mail driver is `log` so this
-            // works without a provider; production switches MAIL_MAILER
-            // to ses/smtp. Best-effort: a transient mailer failure must
-            // not unwind the save.
-            if ($oldEmail) {
-                try {
-                    Mail::to($oldEmail)->send(new AccountChanged(
-                        name: $oldName,
-                        what: $what,
-                        schoolName: $schoolName,
-                        supportPhone: (string) config('services.support.phone', ''),
-                        supportEmail: (string) config('services.support.email', ''),
-                    ));
-                } catch (\Throwable $e) {
-                    Log::warning('[ACCOUNT-CHANGED EMAIL] failed', [
-                        'user_id' => $me->id,
-                        'changed' => $changed,
-                        'err' => $e->getMessage(),
-                    ]);
-                }
-            }
         }
 
         return back()->with('toast', __('common.saved'));
