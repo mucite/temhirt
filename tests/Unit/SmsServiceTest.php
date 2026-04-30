@@ -10,6 +10,7 @@ use App\Services\SmsService;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Assert;
 use Tests\FakeSmsGateway;
@@ -588,5 +589,162 @@ class SmsServiceTest extends TestCase
                 ->equalTo($futureWhen),
             'a row whose scheduled_for is still in the future must not be bumped'
         );
+    }
+
+    /**
+     * Bulk-insert N status='sent' rows for the given school, dated to
+     * the current day, so BillingGate::status() reads them as today's
+     * usage. Faster than $svc->send() for cap-saturation seeds.
+     */
+    private function seedTodaysSentRows(string $schoolId, int $count): void
+    {
+        $batch = [];
+        for ($i = 0; $i < $count; $i++) {
+            $batch[] = [
+                'id' => (string) Str::uuid(),
+                'school_id' => $schoolId,
+                'recipient_name' => 'seed',
+                'recipient_phone' => '0911999000',
+                'body' => 'seeded',
+                'type' => 'custom',
+                'status' => 'sent',
+                'sent_at' => now(),
+                'created_at' => now(),
+            ];
+        }
+        DB::table('sms_messages')->insert($batch);
+    }
+
+    public function test_deliver_due_partial_sends_when_school_batch_exceeds_remaining_cap(): void
+    {
+        // Trial cap is 300/day. Seed 297 already-sent rows so the school
+        // has exactly 3 SMS left in today's bucket. Then queue 5 evening-
+        // push rows. deliverDue must claim only 3, send 3, and leave 2
+        // status='scheduled' for tomorrow's rollover-to-tomorrow path.
+        // Without this guard, yesterday-deferred + today-fresh would push
+        // a school past its 1000/day cap on the morning after a storm.
+        Carbon::setTestNow('2026-04-15 19:00:00'); // Wed 22:00 Addis
+        $s = $this->school();
+
+        $this->seedTodaysSentRows($s->id, 297);
+        BillingGate::flush();
+
+        // Schedule 5 grade rows for Thu 17:00.
+        $rowIds = [];
+        for ($i = 0; $i < 5; $i++) {
+            $r = $this->svc()->send($s->id, "P$i", '091100070'.$i, 'grade_result', [
+                'childName' => "K$i", 'subject' => 'Math', 'score' => 80, 'maxScore' => 100,
+                'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $s->name,
+            ]);
+            $rowIds[] = $r['id'];
+        }
+
+        Carbon::setTestNow('2026-04-16 14:30:00'); // Thu 17:30 Addis
+        BillingGate::flush();
+        $result = $this->svc()->deliverDue();
+
+        $this->assertSame(3, $result['sent'], 'must send only what fits in the daily/trial cap');
+        $this->assertSame(0, $result['failed']);
+        $this->assertSame(3, $result['claimed'],
+            'claimed count is the cap-fitting subset, NOT the full due batch');
+
+        // Two rows must remain scheduled — they roll forward via the
+        // 21:01 rollover sweep and get retried tomorrow.
+        $this->assertSame(2, SmsMessage::whereIn('id', $rowIds)
+            ->where('status', 'scheduled')->count(),
+            'cap overflow must stay queued, not be silently dropped or marked failed');
+        $this->assertSame(3, SmsMessage::whereIn('id', $rowIds)
+            ->where('status', 'sent')->count());
+    }
+
+    /**
+     * Insert rows directly into the queue with status='scheduled' and a
+     * past scheduled_for, simulating a row that's already due. Skips
+     * svc->send() so we exercise deliverDue's cap-aware path against a
+     * fresh DB state set up just before the call.
+     *
+     * @return array<int, string> the inserted row ids
+     */
+    private function seedDueScheduledRows(string $schoolId, int $count): array
+    {
+        $ids = [];
+        for ($i = 0; $i < $count; $i++) {
+            $row = SmsMessage::create([
+                'id' => (string) Str::uuid(),
+                'school_id' => $schoolId,
+                'recipient_name' => "Parent $i",
+                'recipient_phone' => '091100090'.$i,
+                'body' => "stalled $i",
+                'status' => 'scheduled',
+                'scheduled_for' => now()->subMinutes(30),
+                'type' => 'custom',
+            ]);
+            $ids[] = $row->id;
+        }
+
+        return $ids;
+    }
+
+    public function test_deliver_due_defers_paid_school_at_cap_instead_of_failing(): void
+    {
+        // Paid school whose daily/monthly cap is fully spent TODAY.
+        // BillingGate reports state='paid_monthly_exhausted' with
+        // active=false — but the cap will reset (daily at midnight,
+        // monthly at next billing cycle, or anytime on top-up). So the
+        // 4 due rows must stay status='scheduled' to roll over via the
+        // 21:01 sweep, NOT be marked failed. Marking them failed would
+        // silently lose evening-push grades the moment any school had a
+        // single 1000-send day. This is the bug the cap-aware claim
+        // exists to prevent.
+        Carbon::setTestNow('2026-04-16 14:30:00'); // Thu 17:30 Addis
+        $s = $this->school([
+            'plan' => 'school',
+            'current_period_end' => now()->addMonths(3),
+            'trial_ends_at' => null,
+        ]);
+
+        // 1000 already-sent rows TODAY → dailyRemaining = 0 →
+        // effectiveRemaining = min(0, monthlyRemaining + topup) = 0 →
+        // active = false, state = paid_monthly_exhausted.
+        $this->seedTodaysSentRows($s->id, BillingGate::DAILY_SMS_CAP);
+        $rowIds = $this->seedDueScheduledRows($s->id, 4);
+        BillingGate::flush();
+
+        $result = $this->svc()->deliverDue();
+
+        $this->assertSame(['claimed' => 0, 'sent' => 0, 'failed' => 0], $result,
+            'a paid school at 0 remaining must contribute nothing to the tick — no claim, no fail, no gateway call');
+        $this->assertSame(0, $this->gateway()->countOfKind('bulkSendPersonalized'));
+        $this->assertSame(0, $this->gateway()->countOfKind('send'));
+        // The four rows are still queued under their original scheduled_for;
+        // the daily 21:01 rollover will bump them to tomorrow.
+        $this->assertSame(4, SmsMessage::whereIn('id', $rowIds)
+            ->where('status', 'scheduled')->count(),
+            'cap-deferred rows must keep status=scheduled, not silently flip to failed');
+    }
+
+    public function test_deliver_due_marks_failed_when_school_truly_lapsed_not_just_cap_hit(): void
+    {
+        // Truly-lapsed schools (paid_expired, trial_expired, suspended,
+        // missing) — as opposed to paid-but-out-of-SMS — must mark their
+        // rows failed, not defer. Otherwise the queue grows forever on
+        // a school that stopped paying. Distinguishing this from
+        // paid_monthly_exhausted is the whole point of the new state-
+        // sensitive branch in deliverDue.
+        Carbon::setTestNow('2026-04-16 14:30:00');
+        // Trial that's date-expired (NOT cap-exhausted). State will be
+        // trial_expired with active=false — and crucially state is NOT
+        // paid_monthly_exhausted, so my code should fail the rows.
+        $s = $this->school(['trial_ends_at' => now()->subDay()]);
+        $rowIds = $this->seedDueScheduledRows($s->id, 2);
+        BillingGate::flush();
+
+        $result = $this->svc()->deliverDue();
+
+        $this->assertSame(['claimed' => 2, 'sent' => 0, 'failed' => 2], $result);
+        $this->assertSame(0, $this->gateway()->countOfKind('bulkSendPersonalized'));
+        $this->assertSame(2, SmsMessage::whereIn('id', $rowIds)
+            ->where('status', 'failed')->count(),
+            'a truly-lapsed school must drop its rows out of the queue, not roll them forever');
     }
 }

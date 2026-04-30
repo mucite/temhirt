@@ -704,51 +704,94 @@ final class SmsService
             return ['claimed' => 0, 'sent' => 0, 'failed' => 0];
         }
 
-        // Atomic batch claim — flip every fetched row from 'scheduled' to
-        // 'pending' in one statement. The withoutOverlapping(10) lock on
-        // the schedule entry already serializes ticks; this WHERE-status
-        // guard is the belt-and-braces for the lock-renewal edge case.
-        // Re-select after the UPDATE because Eloquent's in-memory model
-        // attributes aren't refreshed by mass updates.
-        $ids = $due->pluck('id')->all();
-        TenantContext::runWithout(fn () => SmsMessage::query()
-            ->whereIn('id', $ids)
-            ->where('status', 'scheduled')
-            ->update(['status' => 'pending'])
-        );
-
-        $rows = TenantContext::runWithout(fn () => SmsMessage::query()
-            ->whereIn('id', $ids)
-            ->where('status', 'pending')
-            ->get(['id', 'school_id', 'recipient_phone', 'body'])
-        );
-
         $sent = 0;
         $failed = 0;
+        $claimed = 0;
 
-        // Group by school: every school has its own approved sender ID,
-        // its own billing plan, and its own per-school cap. Bulk-submit
-        // each school's chunk as one campaign; provider_ref shared
-        // across the rows in the campaign so a webhook delivery report
-        // can map back via campaignId.
-        foreach ($rows->groupBy('school_id') as $schoolId => $schoolRows) {
-            $schoolRowIds = $schoolRows->pluck('id')->all();
-            $count = $schoolRows->count();
-
-            // Re-check billing per school. A school that paid in April
-            // might be paid_expired by June; if their plan lapsed
-            // between schedule and deliver, refuse — no surprise sends
-            // on an inactive plan.
+        // Per-school loop: each school has its own billing plan, its own
+        // daily/monthly cap, and its own approved sender ID. We never
+        // claim more rows than the school's effectiveRemaining for today
+        // — the rest stays status='scheduled' and the 21:01 rollover
+        // sweep bumps scheduled_for by +24h. That's the safety against
+        // the carryover-stack scenario: yesterday's 800 undelivered +
+        // today's 800 fresh would otherwise blow past the 1000/day cap.
+        foreach ($due->groupBy('school_id') as $schoolId => $schoolDue) {
             $plan = BillingGate::status($schoolId);
+
+            // Two flavours of "not active": deferrable vs dead.
+            //   - paid_monthly_exhausted = cap hit (daily or monthly) on
+            //     an otherwise-paid plan. The cap resets — daily at
+            //     midnight, monthly at the next billing cycle, or any
+            //     time on top-up purchase — so the rows must NOT fail.
+            //     Leave them status='scheduled' and let the 21:01
+            //     rollover bump scheduled_for by +24h.
+            //   - everything else (paid_expired, trial_expired,
+            //     suspended, missing, paid_grace exhausted) means the
+            //     school has lost its right to send for the foreseeable
+            //     future. Mark failed so the rows leave the queue
+            //     instead of rolling forever.
+            $capDeferrable = $plan['state'] === BillingGate::STATE_PAID_MONTHLY_EXHAUSTED;
+
             if (! $plan['active']) {
+                if ($capDeferrable) {
+                    // Cap hit but plan otherwise valid; leave scheduled.
+                    continue;
+                }
+                $failedIds = $schoolDue->pluck('id')->all();
+                $reason = $plan['reason'] ?: 'plan inactive at delivery time';
                 TenantContext::runWithout(fn () => SmsMessage::query()
-                    ->whereIn('id', $schoolRowIds)
-                    ->update(['status' => 'failed', 'error_message' => $plan['reason']])
+                    ->whereIn('id', $failedIds)
+                    ->where('status', 'scheduled')
+                    ->update([
+                        'status' => 'failed',
+                        'error_message' => $reason,
+                    ])
                 );
-                $failed += $count;
+                $claimed += $schoolDue->count();
+                $failed += $schoolDue->count();
 
                 continue;
             }
+
+            // Active plan. Cap-aware partial claim: effectiveRemaining
+            // for paid is min(dailyRemaining, monthlyRemaining + topup);
+            // for trial it's smsCap - smsUsed. We never claim more than
+            // this number — the rest stays scheduled and rolls forward.
+            $remaining = self::remainingSendsForToday($plan);
+            if ($remaining <= 0) {
+                // Defensive: an active plan with 0 remaining shouldn't
+                // happen (it would imply !active above) but skipping is
+                // the safe thing if it ever does.
+                continue;
+            }
+
+            $sendable = $schoolDue->take($remaining);
+            $sendableIds = $sendable->pluck('id')->all();
+
+            // Atomic batch claim, restricted to the cap-fitting subset.
+            TenantContext::runWithout(fn () => SmsMessage::query()
+                ->whereIn('id', $sendableIds)
+                ->where('status', 'scheduled')
+                ->update(['status' => 'pending'])
+            );
+
+            // Re-fetch claimed-by-us rows. A racing tick that won the
+            // claim on some of these IDs would have left them in a state
+            // we don't own; the WHERE status='pending' here returns only
+            // rows we successfully flipped (or that were already pending
+            // and waiting on us — same effective ownership under the
+            // withoutOverlapping(10) lock).
+            $schoolRows = TenantContext::runWithout(fn () => SmsMessage::query()
+                ->whereIn('id', $sendableIds)
+                ->where('status', 'pending')
+                ->get(['id', 'school_id', 'recipient_phone', 'body'])
+            );
+
+            $count = $schoolRows->count();
+            if ($count === 0) {
+                continue;
+            }
+            $claimed += $count;
 
             $sender = $this->school($schoolId)?->effectiveSmsSender();
 
@@ -756,7 +799,7 @@ final class SmsService
             // path for 2+ rows, but it misbehaves on a single-entry
             // payload (same AfroMessage constraint sendPerRecipient
             // already escapes via /api/send). Skipping this branch
-            // would silently 401 every "one stragler row left" tick.
+            // would silently 401 every "one straggler row left" tick.
             if ($count === 1) {
                 $only = $schoolRows->first();
                 $result = $this->gateway->send($only->recipient_phone, $only->body, $sender);
@@ -770,9 +813,10 @@ final class SmsService
                 $providerRef = $result['campaignId'] ?? null;
             }
 
+            $claimedIds = $schoolRows->pluck('id')->all();
             if ($result['success']) {
                 TenantContext::runWithout(fn () => SmsMessage::query()
-                    ->whereIn('id', $schoolRowIds)
+                    ->whereIn('id', $claimedIds)
                     ->update([
                         'status' => 'sent',
                         'provider_ref' => $providerRef,
@@ -783,7 +827,7 @@ final class SmsService
                 $this->chargeTopupIfApplicable($schoolId, $plan, $count);
             } else {
                 TenantContext::runWithout(fn () => SmsMessage::query()
-                    ->whereIn('id', $schoolRowIds)
+                    ->whereIn('id', $claimedIds)
                     ->update([
                         'status' => 'failed',
                         'error_message' => $result['error'] ?? 'bulk gateway send failed',
@@ -793,7 +837,37 @@ final class SmsService
             }
         }
 
-        return ['claimed' => $rows->count(), 'sent' => $sent, 'failed' => $failed];
+        return ['claimed' => $claimed, 'sent' => $sent, 'failed' => $failed];
+    }
+
+    /**
+     * How many SMS this school can still send today — the same "what
+     * fits" number sendPerRecipient checks at compose time. For paid
+     * plans this is min(dailyRemaining, monthlyRemaining + topupBalance);
+     * for trial it's smsCap - smsUsed. Returns 0 when the plan is
+     * inactive so callers can short-circuit cleanly.
+     *
+     * Used by deliverDue() to cap each school's claim at delivery time —
+     * stops yesterday's deferred backlog + today's fresh sends from
+     * compounding past the daily cap when both fight for the same
+     * 17:00–21:00 window after a rollover.
+     *
+     * @param  array<string, mixed>  $plan  BillingGate::status() return
+     */
+    private static function remainingSendsForToday(array $plan): int
+    {
+        if (! ($plan['active'] ?? false)) {
+            return 0;
+        }
+
+        if (($plan['plan'] ?? null) === 'trial') {
+            $cap = (int) ($plan['smsCap'] ?? 0);
+            $used = (int) ($plan['smsUsed'] ?? 0);
+
+            return max(0, $cap - $used);
+        }
+
+        return max(0, (int) ($plan['effectiveRemaining'] ?? 0));
     }
 
     /**
