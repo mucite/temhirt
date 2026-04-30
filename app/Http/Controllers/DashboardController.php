@@ -127,6 +127,19 @@ class DashboardController extends Controller
             ? BillingGate::status($me->school_id)
             : null;
 
+        // Queued-SMS count. When deliverDue can't claim a school's batch
+        // because their daily/monthly bucket is empty, those rows stay
+        // status='scheduled' and roll over via the 21:01 cron until the
+        // cap resets (next month) OR the principal buys a top-up. The
+        // queue is invisible from the principal's seat unless we surface
+        // it — without this signal, "I bought a top-up but nothing changed"
+        // is the failure mode. Hidden when 0.
+        $queuedSmsCount = $me->isPrincipal()
+            ? SmsMessage::where('school_id', $me->school_id)
+                ->where('status', 'scheduled')
+                ->count()
+            : 0;
+
         // Whether today counts as a class day for this school. Drives the
         // "X students absent today" banner — on weekends and holidays the
         // banner is meaningless and confusing (it would say "10 absent"
@@ -135,7 +148,7 @@ class DashboardController extends Controller
 
         $checklist = $this->buildChecklist($me);
 
-        return view('dashboard', compact('me', 'activeClass', 'metrics', 'announcements', 'smsUsage', 'billing', 'isClassDay', 'checklist'));
+        return view('dashboard', compact('me', 'activeClass', 'metrics', 'announcements', 'smsUsage', 'billing', 'isClassDay', 'checklist', 'queuedSmsCount'));
     }
 
     /**

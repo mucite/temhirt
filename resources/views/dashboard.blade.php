@@ -132,10 +132,29 @@
           'cap'     => number_format($b['monthlyCap'] ?? 0),
           'percent' => $monthlyPct,
         ]) }}
+        @if (! empty($queuedSmsCount) && $queuedSmsCount > 0)
+          <div class="mt-1 text-xs opacity-90">
+            {{ __('dash.bill.queuedSms', ['count' => number_format($queuedSmsCount)]) }}
+          </div>
+        @endif
       </div>
       <a href="{{ route('settings.billing') }}"
          class="text-sm font-medium text-[var(--color-accent)] hover:underline shrink-0">
         {{ __('dash.bill.cta') }} →
+      </a>
+    </div>
+  @elseif (! empty($queuedSmsCount) && $queuedSmsCount > 0)
+    {{-- Plan is healthy but rows are still queued (e.g. a recent storm
+         that exceeded daily cap, now waiting for tomorrow's window).
+         Smaller, info-tone surface — not blocking, just informing. --}}
+    <div class="rounded-lg p-3 mb-6 flex items-center justify-between gap-3 flex-wrap"
+         style="background: var(--color-elevated); border: 1px solid var(--color-border);">
+      <div class="text-xs text-[var(--color-ink-muted)]">
+        {{ __('dash.bill.queuedSmsSolo', ['count' => number_format($queuedSmsCount)]) }}
+      </div>
+      <a href="{{ route('sms-log') }}"
+         class="text-xs font-medium text-[var(--color-accent)] hover:underline shrink-0">
+        {{ __('dash.bill.queuedSmsCta') }} →
       </a>
     </div>
   @endif
