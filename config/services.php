@@ -105,8 +105,12 @@ return [
         'hosting_fee_etb' => (float) env('HOSTING_FEE_ETB', 1500),
     ],
 
-    // Stub used by Laravel's mailer config. We don't send email; SMS is the
-    // only channel. Keep here to satisfy framework defaults.
+    // Mail providers. Email is a secondary channel — used for security
+    // alerts (App\Mail\AccountChanged) that mirror the account_changed SMS,
+    // so an attacker who rotates the email can't suppress the tripwire.
+    // Active driver is selected by MAIL_MAILER in .env; only the matching
+    // provider's credentials need to be set.
     'postmark' => ['token' => env('POSTMARK_TOKEN')],
+    'resend' => ['key' => env('RESEND_KEY')],
 
 ];
