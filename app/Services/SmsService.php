@@ -655,16 +655,39 @@ final class SmsService
 
     /**
      * Run by the every-five-min scheduled task in routes/console.php.
-     * Claims due 'scheduled' rows atomically, then calls the gateway for
-     * each. Bounded batch size (default 50) so a runaway backlog can't
-     * eat the request loop's headroom in a single tick — the next tick
-     * picks up the rest five minutes later.
+     * Claims due 'scheduled' rows atomically, then groups them by school
+     * and submits one bulk gateway call per school — turning N HTTP
+     * round-trips into one-per-school. The throughput unlock matters
+     * most for evening-push storms: every grade/note across every school
+     * converges on 17:00 today, and per-row sends couldn't drain that
+     * before the 21:00 window close on a multi-school platform.
+     *
+     * Once a campaign is handed to AfroMessage, the operator paces
+     * delivery to Ethio Telecom on their side at the carrier's accepted
+     * gateway rate — we don't have to re-invent rate limiting. So we
+     * fire fewer/bigger HTTP calls and trust the downstream queue.
+     *
+     * Default batch=500 sized to AfroMessage's safe per-call payload
+     * (their bulk endpoint comfortably handles a few hundred items per
+     * POST). A multi-school 17:00 storm typically drains in one tick;
+     * any tail spills to the next 5-minute tick. NOT a foot-to-foot
+     * per-row loop — the bulk-per-school grouping is the whole point.
+     *
+     * Schools with exactly one row in the tick fall through to /api/send
+     * because AfroMessage's bulk endpoint misbehaves on single-entry
+     * payloads (same constraint sendPerRecipient already handles).
+     *
+     * Trade-off vs the old per-row send: the bulk endpoint reports a
+     * single campaign-level ack, not per-recipient status. We mark all
+     * rows in the campaign 'sent' on success and rely on AfroMessage's
+     * downstream delivery-report webhook for individual failures (which
+     * the gateway records against the shared provider_ref/campaignId).
      *
      * Returns counts so the scheduler can log a one-line summary.
      *
      * @return array{claimed:int, sent:int, failed:int}
      */
-    public function deliverDue(int $batch = 50): array
+    public function deliverDue(int $batch = 500): array
     {
         // Cross-tenant scan — running on the platform side, not inside a
         // school request. Bypass BelongsToSchool's read scope so we see
@@ -677,60 +700,131 @@ final class SmsService
             ->get(['id', 'school_id', 'recipient_phone', 'body'])
         );
 
+        if ($due->isEmpty()) {
+            return ['claimed' => 0, 'sent' => 0, 'failed' => 0];
+        }
+
+        // Atomic batch claim — flip every fetched row from 'scheduled' to
+        // 'pending' in one statement. The withoutOverlapping(10) lock on
+        // the schedule entry already serializes ticks; this WHERE-status
+        // guard is the belt-and-braces for the lock-renewal edge case.
+        // Re-select after the UPDATE because Eloquent's in-memory model
+        // attributes aren't refreshed by mass updates.
+        $ids = $due->pluck('id')->all();
+        TenantContext::runWithout(fn () => SmsMessage::query()
+            ->whereIn('id', $ids)
+            ->where('status', 'scheduled')
+            ->update(['status' => 'pending'])
+        );
+
+        $rows = TenantContext::runWithout(fn () => SmsMessage::query()
+            ->whereIn('id', $ids)
+            ->where('status', 'pending')
+            ->get(['id', 'school_id', 'recipient_phone', 'body'])
+        );
+
         $sent = 0;
         $failed = 0;
 
-        foreach ($due as $msg) {
-            // Atomic claim — flip from scheduled to pending only if it's
-            // still scheduled. Two scheduler ticks racing each other can't
-            // double-fire the same row; the loser's update affects 0 rows
-            // and we skip.
-            $claimed = TenantContext::runWithout(fn () => SmsMessage::query()
-                ->where('id', $msg->id)
-                ->where('status', 'scheduled')
-                ->update(['status' => 'pending'])
-            );
-            if ($claimed === 0) {
-                continue;
-            }
+        // Group by school: every school has its own approved sender ID,
+        // its own billing plan, and its own per-school cap. Bulk-submit
+        // each school's chunk as one campaign; provider_ref shared
+        // across the rows in the campaign so a webhook delivery report
+        // can map back via campaignId.
+        foreach ($rows->groupBy('school_id') as $schoolId => $schoolRows) {
+            $schoolRowIds = $schoolRows->pluck('id')->all();
+            $count = $schoolRows->count();
 
-            // Re-check billing at delivery time. A school that paid in
-            // April might be paid_expired by June; if their plan lapsed
+            // Re-check billing per school. A school that paid in April
+            // might be paid_expired by June; if their plan lapsed
             // between schedule and deliver, refuse — no surprise sends
             // on an inactive plan.
-            $plan = BillingGate::status($msg->school_id);
+            $plan = BillingGate::status($schoolId);
             if (! $plan['active']) {
                 TenantContext::runWithout(fn () => SmsMessage::query()
-                    ->where('id', $msg->id)
+                    ->whereIn('id', $schoolRowIds)
                     ->update(['status' => 'failed', 'error_message' => $plan['reason']])
                 );
-                $failed++;
+                $failed += $count;
 
                 continue;
             }
 
-            $sender = $this->school($msg->school_id)?->effectiveSmsSender();
-            $result = $this->gateway->send($msg->recipient_phone, $msg->body, $sender);
+            $sender = $this->school($schoolId)?->effectiveSmsSender();
 
-            TenantContext::runWithout(fn () => SmsMessage::query()
-                ->where('id', $msg->id)
-                ->update([
-                    'status' => $result['success'] ? 'sent' : 'failed',
-                    'provider_ref' => $result['providerRef'] ?? null,
-                    'error_message' => $result['error'] ?? null,
-                    'sent_at' => $result['success'] ? now() : null,
-                ])
-            );
+            // Route by chunk size: the bulk endpoint is the throughput
+            // path for 2+ rows, but it misbehaves on a single-entry
+            // payload (same AfroMessage constraint sendPerRecipient
+            // already escapes via /api/send). Skipping this branch
+            // would silently 401 every "one stragler row left" tick.
+            if ($count === 1) {
+                $only = $schoolRows->first();
+                $result = $this->gateway->send($only->recipient_phone, $only->body, $sender);
+                $providerRef = $result['providerRef'] ?? null;
+            } else {
+                $items = $schoolRows->map(fn ($r) => [
+                    'phone' => $r->recipient_phone,
+                    'body' => $r->body,
+                ])->all();
+                $result = $this->gateway->bulkSendPersonalized($items, $sender);
+                $providerRef = $result['campaignId'] ?? null;
+            }
 
             if ($result['success']) {
-                $sent++;
-                $this->chargeTopupIfApplicable($msg->school_id, $plan, 1);
+                TenantContext::runWithout(fn () => SmsMessage::query()
+                    ->whereIn('id', $schoolRowIds)
+                    ->update([
+                        'status' => 'sent',
+                        'provider_ref' => $providerRef,
+                        'sent_at' => now(),
+                    ])
+                );
+                $sent += $count;
+                $this->chargeTopupIfApplicable($schoolId, $plan, $count);
             } else {
-                $failed++;
+                TenantContext::runWithout(fn () => SmsMessage::query()
+                    ->whereIn('id', $schoolRowIds)
+                    ->update([
+                        'status' => 'failed',
+                        'error_message' => $result['error'] ?? 'bulk gateway send failed',
+                    ])
+                );
+                $failed += $count;
             }
         }
 
-        return ['claimed' => $due->count(), 'sent' => $sent, 'failed' => $failed];
+        return ['claimed' => $rows->count(), 'sent' => $sent, 'failed' => $failed];
+    }
+
+    /**
+     * End-of-day rollover. Anything still status='scheduled' with a past
+     * scheduled_for at the daily 21:01 sweep didn't drain inside today's
+     * send window — bump scheduled_for forward by +24h so an evening-push
+     * grade that piled up at 17:00 today retains its evening-of timing
+     * tomorrow instead of becoming a 06:00 dawn alert when the morning
+     * scheduler wakes up. Same Africa/Addis_Ababa wall-clock, one day
+     * later. Idempotent and chunked so a multi-thousand-row backlog
+     * doesn't blow the request memory.
+     *
+     * Returns the number of rows bumped (for the cron's log line).
+     */
+    public function rollOverUndelivered(): int
+    {
+        $count = 0;
+        TenantContext::runWithout(function () use (&$count) {
+            SmsMessage::query()
+                ->where('status', 'scheduled')
+                ->where('scheduled_for', '<=', now())
+                ->orderBy('id')
+                ->chunkById(500, function ($rows) use (&$count) {
+                    foreach ($rows as $row) {
+                        $row->update(['scheduled_for' => $row->scheduled_for->addDay()]);
+                        $count++;
+                    }
+                });
+        });
+
+        return $count;
     }
 
     /**

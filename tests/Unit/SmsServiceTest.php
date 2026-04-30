@@ -258,15 +258,20 @@ class SmsServiceTest extends TestCase
 
         // Step 2: jump to Thursday 17:30 Addis (= 14:30 UTC). grade_result
         // is evening-push, so the 4 rows scheduled at 22:00 Wed targeted
-        // Thu 17:00 (not 06:00) — we have to be past 17:00 for deliverDue
-        // to claim them. deliverDue() picks up all 4 due rows, hands each
-        // to the (fake) gateway, and flips every row to status='sent'.
+        // Thu 17:00 (not 06:00). deliverDue() now batches the school's 4
+        // due rows into a single bulk gateway call instead of four singles
+        // — that's the throughput unlock that lets multi-school evening
+        // pushes drain inside the daily 17:00–21:00 window.
         Carbon::setTestNow('2026-04-16 14:30:00');
         $result = $this->svc()->deliverDue();
 
         $this->assertSame(['claimed' => 4, 'sent' => 4, 'failed' => 0], $result);
-        $this->assertSame(4, $this->gateway()->countOfKind('send'),
-            'one gateway call per due row');
+        $this->assertSame(1, $this->gateway()->countOfKind('bulkSendPersonalized'),
+            'all 4 rows for one school must collapse into a single bulk gateway call');
+        $this->assertSame(0, $this->gateway()->countOfKind('send'),
+            'deliverDue must not fall back to per-row sends for the bulk path');
+        $this->assertCount(4, $this->gateway()->calls[0]['payload']['items'],
+            'the bulk payload must carry every row in the school batch');
         $this->assertSame(4, SmsMessage::where('school_id', $s->id)->where('status', 'sent')->count());
         $this->assertSame(0, SmsMessage::where('school_id', $s->id)->where('status', 'scheduled')->count(),
             'no scheduled rows should remain after the worker drains them');
@@ -294,7 +299,11 @@ class SmsServiceTest extends TestCase
 
         $this->assertSame(1, $a['sent'] + $b['sent'],
             'exactly one of two racing ticks may deliver each scheduled row');
+        // Single-row ticks route through /api/send because AfroMessage's
+        // bulk endpoint misbehaves on a one-entry payload — same escape
+        // sendPerRecipient uses. So this is a `send` call, not a bulk.
         $this->assertSame(1, $this->gateway()->countOfKind('send'));
+        $this->assertSame(0, $this->gateway()->countOfKind('bulkSendPersonalized'));
     }
 
     public function test_deliver_due_marks_failed_when_billing_lapsed_after_scheduling(): void
@@ -321,8 +330,9 @@ class SmsServiceTest extends TestCase
         $result = $this->svc()->deliverDue();
 
         $this->assertSame(['claimed' => 1, 'sent' => 0, 'failed' => 1], $result);
-        $this->assertSame(0, $this->gateway()->countOfKind('send'),
+        $this->assertSame(0, $this->gateway()->countOfKind('bulkSendPersonalized'),
             'an inactive plan must not lead to gateway sends at delivery time');
+        $this->assertSame(0, $this->gateway()->countOfKind('send'));
     }
 
     public function test_absent_alert_is_skipped_not_scheduled_when_window_crosses_calendar_day(): void
@@ -421,5 +431,162 @@ class SmsServiceTest extends TestCase
         $this->assertSame(2, $r['failed']);
         $this->assertSame(2, SmsMessage::where('school_id', $s->id)->where('status', 'failed')->count());
         $this->assertSame(0, SmsMessage::where('school_id', $s->id)->where('status', 'sent')->count());
+    }
+
+    public function test_deliver_due_groups_per_school_into_separate_bulk_calls(): void
+    {
+        // Two schools each accumulate evening-push grade SMS during Wed
+        // working hours. The 22:00 deferral lands all 6 rows on Thu 17:00.
+        // The throughput unlock — and the whole reason this commit exists
+        // — is that when deliverDue picks them up after Thu 17:00, school
+        // A's 4 rows go in ONE bulk call and school B's 2 rows go in
+        // ANOTHER, instead of 6 separate per-row sends. That's the
+        // difference between draining in one tick vs taking 30 minutes
+        // sequentially when 5+ schools all hit the same evening burst.
+        Carbon::setTestNow('2026-04-15 19:00:00'); // Wed 22:00 Addis
+        $sa = $this->school(['name' => 'School A']);
+        $sb = $this->school(['name' => 'School B']);
+
+        for ($i = 0; $i < 4; $i++) {
+            $this->svc()->send($sa->id, "Parent A$i", '091100040'.$i, 'grade_result', [
+                'childName' => "KidA$i", 'subject' => 'Math', 'score' => 80, 'maxScore' => 100,
+                'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $sa->name,
+            ]);
+        }
+        for ($i = 0; $i < 2; $i++) {
+            $this->svc()->send($sb->id, "Parent B$i", '091100041'.$i, 'grade_result', [
+                'childName' => "KidB$i", 'subject' => 'Math', 'score' => 80, 'maxScore' => 100,
+                'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $sb->name,
+            ]);
+        }
+
+        Carbon::setTestNow('2026-04-16 14:30:00'); // Thu 17:30 Addis
+        $result = $this->svc()->deliverDue();
+
+        $this->assertSame(['claimed' => 6, 'sent' => 6, 'failed' => 0], $result);
+        // Two schools → exactly two bulk calls. NOT one (would lump
+        // schools together with the wrong sender), NOT six (per-row).
+        $this->assertSame(2, $this->gateway()->countOfKind('bulkSendPersonalized'),
+            'each school must get its own bulk campaign so its sender ID + audit trail stays distinct');
+        $this->assertSame(4, SmsMessage::where('school_id', $sa->id)->where('status', 'sent')->count());
+        $this->assertSame(2, SmsMessage::where('school_id', $sb->id)->where('status', 'sent')->count());
+    }
+
+    public function test_deliver_due_marks_only_lapsed_school_failed_during_mixed_run(): void
+    {
+        // Two schools both have a deferred grade row. School A's plan
+        // lapses between schedule and deliver; school B's stays paid.
+        // The bulk-grouping path must isolate failure to the lapsed
+        // school: A's row → failed (no gateway call), B's row → sent.
+        // No "one bad apple sinks the whole batch" cross-contamination.
+        Carbon::setTestNow('2026-04-15 19:00:00');
+        $sa = $this->school(['name' => 'A']);
+        $sb = $this->school(['name' => 'B']);
+        $this->svc()->send($sa->id, 'Pa', '0911000301', 'grade_result', [
+            'childName' => 'L', 'subject' => 'M', 'score' => 80, 'maxScore' => 100,
+            'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $sa->name,
+        ]);
+        $this->svc()->send($sb->id, 'Pb', '0911000302', 'grade_result', [
+            'childName' => 'L', 'subject' => 'M', 'score' => 80, 'maxScore' => 100,
+            'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $sb->name,
+        ]);
+
+        $sa->update(['plan' => 'trial', 'trial_ends_at' => now()->subDay()]);
+        BillingGate::flush();
+
+        Carbon::setTestNow('2026-04-16 14:30:00');
+        $result = $this->svc()->deliverDue();
+
+        $this->assertSame(['claimed' => 2, 'sent' => 1, 'failed' => 1], $result);
+        // Only the still-paid school's row gets dispatched. School B has
+        // a single row, so it routes through /api/send, not the bulk
+        // endpoint — same one-entry-payload escape sendPerRecipient uses.
+        $this->assertSame(1, $this->gateway()->countOfKind('send'));
+        $this->assertSame(0, $this->gateway()->countOfKind('bulkSendPersonalized'));
+        $this->assertSame('failed', SmsMessage::where('school_id', $sa->id)->value('status'));
+        $this->assertSame('sent', SmsMessage::where('school_id', $sb->id)->value('status'));
+    }
+
+    public function test_roll_over_undelivered_bumps_overdue_scheduled_rows_by_24h(): void
+    {
+        // 21:01 Addis Thursday — the daily rollover sweep fires after the
+        // send window closes. Three rows missed today's 17:00–21:00 drain
+        // (gateway hiccup, multi-school storm, etc.) and stayed
+        // status='scheduled'. Without rollover they'd fire at the next
+        // 06:00 cron tick — meaning evening-push grades would arrive as
+        // dawn alerts the next morning. With rollover, scheduled_for jumps
+        // to tomorrow's same wall-clock 17:00, preserving the
+        // family-is-home timing.
+        Carbon::setTestNow('2026-04-16 18:01:00'); // Thu 21:01 Addis
+
+        $s = $this->school();
+        $originalAt = CarbonImmutable::parse('2026-04-16 14:00:00'); // Thu 17:00 Addis
+        $rowIds = [];
+        for ($i = 0; $i < 3; $i++) {
+            $row = SmsMessage::create([
+                'id' => (string) Str::uuid(),
+                'school_id' => $s->id,
+                'recipient_name' => "Parent $i",
+                'recipient_phone' => '091100050'.$i,
+                'body' => "stalled grade $i",
+                'status' => 'scheduled',
+                'scheduled_for' => $originalAt,
+                'type' => 'custom',
+                'created_at' => $originalAt->subHours(5),
+            ]);
+            $rowIds[] = $row->id;
+        }
+
+        $bumped = $this->svc()->rollOverUndelivered();
+
+        $this->assertSame(3, $bumped, 'every overdue scheduled row must be rolled forward');
+        foreach ($rowIds as $id) {
+            $newWhen = CarbonImmutable::parse(SmsMessage::where('id', $id)->value('scheduled_for'));
+            $this->assertTrue($newWhen->equalTo($originalAt->addDay()),
+                'rolled-over scheduled_for must be exactly +24h — same wall clock, next day');
+            $this->assertSame('scheduled', SmsMessage::where('id', $id)->value('status'),
+                'rollover must NOT change status; the row stays in the queue');
+        }
+    }
+
+    public function test_roll_over_undelivered_leaves_pending_sent_and_future_rows_alone(): void
+    {
+        // Rollover must only touch overdue scheduled rows. A row already
+        // in flight (status=pending), already sent, or scheduled for a
+        // future moment must not be bumped — that would either duplicate
+        // a message or push back something that's still on track.
+        Carbon::setTestNow('2026-04-16 18:01:00');
+        $s = $this->school();
+
+        $futureWhen = CarbonImmutable::parse('2026-04-17 14:00:00'); // Fri 17:00 Addis (still in the future)
+        $sent = SmsMessage::create([
+            'id' => (string) Str::uuid(), 'school_id' => $s->id,
+            'recipient_name' => 'P1', 'recipient_phone' => '0911000501',
+            'body' => 'sent', 'status' => 'sent',
+            'scheduled_for' => null, 'type' => 'custom', 'sent_at' => now(),
+        ]);
+        $pending = SmsMessage::create([
+            'id' => (string) Str::uuid(), 'school_id' => $s->id,
+            'recipient_name' => 'P2', 'recipient_phone' => '0911000502',
+            'body' => 'pending', 'status' => 'pending',
+            'scheduled_for' => null, 'type' => 'custom',
+        ]);
+        $future = SmsMessage::create([
+            'id' => (string) Str::uuid(), 'school_id' => $s->id,
+            'recipient_name' => 'P3', 'recipient_phone' => '0911000503',
+            'body' => 'future', 'status' => 'scheduled',
+            'scheduled_for' => $futureWhen, 'type' => 'custom',
+        ]);
+
+        $bumped = $this->svc()->rollOverUndelivered();
+
+        $this->assertSame(0, $bumped, 'no eligible rows → rollover is a no-op');
+        $this->assertNull(SmsMessage::where('id', $sent->id)->value('scheduled_for'));
+        $this->assertNull(SmsMessage::where('id', $pending->id)->value('scheduled_for'));
+        $this->assertTrue(
+            CarbonImmutable::parse(SmsMessage::where('id', $future->id)->value('scheduled_for'))
+                ->equalTo($futureWhen),
+            'a row whose scheduled_for is still in the future must not be bumped'
+        );
     }
 }

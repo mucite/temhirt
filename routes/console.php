@@ -236,7 +236,7 @@ Schedule::call(function () {
 // SmsService::send() writes status='scheduled' + scheduled_for=next 06:00
 // when an after-hours weekday/Saturday submit can't fire immediately.
 // This sweep walks due rows during the send window and pushes them to
-// the gateway. Atomic per-row claim (status: scheduled → pending) makes
+// the gateway. Atomic batch claim (status: scheduled → pending) makes
 // double-tick races safe. Tenant scope is bypassed inside SmsService so
 // one platform-side run can drain every school's backlog.
 Schedule::call(function () {
@@ -246,6 +246,22 @@ Schedule::call(function () {
     ->between('06:00', '21:00')->timezone('Africa/Addis_Ababa')
     ->name('deliver-scheduled-sms')
     ->withoutOverlapping(10)
+    ->onOneServer();
+
+// End-of-day rollover. Any row still status='scheduled' with a past
+// scheduled_for at 21:01 didn't drain in today's window — bump
+// scheduled_for forward by 24h so evening-push grades retain their
+// evening-of timing tomorrow instead of arriving as 06:00 dawn alerts.
+// Without this, leftover rows would fire at next morning's window-open
+// and the parent would read about yesterday's grade over breakfast.
+Schedule::call(function () {
+    $bumped = app(SmsService::class)->rollOverUndelivered();
+    if ($bumped > 0) {
+        Log::info('[SMS] rolled over undelivered scheduled rows to tomorrow', ['count' => $bumped]);
+    }
+})
+    ->dailyAt('21:01')->timezone('Africa/Addis_Ababa')
+    ->name('roll-over-undelivered-sms')
     ->onOneServer();
 
 // Failed jobs older than 30 days. Same in-process pattern — calling
