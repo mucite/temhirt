@@ -131,7 +131,7 @@
       // directly in SERPs, doubling CTR for question-shaped queries.
       [
         '@context' => 'https://schema.org', '@type' => 'FAQPage',
-        'mainEntity' => collect([1, 2, 3, 4, 5, 6])->map(fn ($n) => [
+        'mainEntity' => collect(range(1, 10))->map(fn ($n) => [
           '@type' => 'Question',
           'name'  => __("landing.faq.q{$n}"),
           'acceptedAnswer' => ['@type' => 'Answer', 'text' => __("landing.faq.a{$n}")],
@@ -547,7 +547,7 @@
     </div>
 
     <div class="space-y-3">
-      @foreach ([1, 2, 3, 4, 5, 6] as $n)
+      @foreach (range(1, 10) as $n)
         <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] open:bg-[var(--color-elevated)]/50 transition-colors">
           <summary class="cursor-pointer list-none px-5 py-4 flex items-center justify-between gap-4">
             <span class="font-serif text-base text-[var(--color-ink)]">{{ __("landing.faq.q{$n}") }}</span>
