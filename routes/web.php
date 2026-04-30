@@ -264,8 +264,11 @@ Route::middleware(['auth.school', 'super.admin'])->prefix('admin')->name('admin.
     Route::post('/schools/{school}/extend-period', [AdminSchoolsController::class, 'extendPeriod'])->name('schools.extendPeriod');
     Route::post('/schools/{school}/suspend', [AdminSchoolsController::class, 'suspend'])->name('schools.suspend');
     Route::post('/schools/{school}/unsuspend', [AdminSchoolsController::class, 'unsuspend'])->name('schools.unsuspend');
-    // SMS sender ID — per-school override of the platform default
-    // (services.sms.sender). Single + bulk paths both write audit rows.
+    // SMS sender ID — per-school override of the platform default.
+    // The platform-default path writes to the internal platform-admin row,
+    // which School::platformDefaultSender() reads ahead of the env config.
+    // Single + bulk + platform-default all write audit rows.
+    Route::post('/schools/sender/platform-default', [AdminSchoolsController::class, 'setPlatformSender'])->name('schools.setPlatformSender');
     Route::post('/schools/{school}/sender', [AdminSchoolsController::class, 'setSender'])->name('schools.setSender');
     Route::post('/schools/sender/bulk', [AdminSchoolsController::class, 'setSenderBulk'])->name('schools.setSenderBulk');
 

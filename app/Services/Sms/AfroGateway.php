@@ -2,6 +2,7 @@
 
 namespace App\Services\Sms;
 
+use App\Models\School;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -19,7 +20,7 @@ final class AfroGateway implements SmsGateway
     public function send(string $to, string $body, ?string $senderOverride = null): array
     {
         $apiKey = (string) config('services.sms.api_key', '');
-        $sender = $senderOverride ?: (string) config('services.sms.sender', 'SCHOOL');
+        $sender = $senderOverride ?: School::platformDefaultSender();
 
         try {
             // GET form is the most reliable for Unicode (Amharic) bodies.
@@ -86,7 +87,7 @@ final class AfroGateway implements SmsGateway
         }
 
         $apiKey = (string) config('services.sms.api_key', '');
-        $sender = $senderOverride ?: (string) config('services.sms.sender', 'SCHOOL');
+        $sender = $senderOverride ?: School::platformDefaultSender();
 
         // The Bearer JWT already encodes the identifier — passing a `from`
         // makes AfroMessage return 401-12.

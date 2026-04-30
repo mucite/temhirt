@@ -219,4 +219,102 @@ class AdminSetSenderTest extends TestCase
         $this->assertSame('SCHOOL', School::find($s->id)->sms_sender,
             'a non-super-admin POST must not mutate the column');
     }
+
+    public function test_super_admin_can_set_platform_default_sender(): void
+    {
+        $this->actingAsSuperAdmin();
+
+        // Sanity: before the admin writes anything, platformDefaultSender()
+        // returns the env-driven fallback — proves we're testing the
+        // resolver flip, not just persistence.
+        config(['services.sms.sender' => 'TMHIRT']);
+        $this->assertSame('TMHIRT', School::platformDefaultSender());
+
+        $this->post('/admin/schools/sender/platform-default', [
+            'sender' => 'PLATFORM',
+            'reason' => 'AfroMessage approved PLATFORM as our default sender on 2026-04-30 — switching every default-using school across.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        // Persisted on the platform-admin row's sms_sender column…
+        $this->assertSame('PLATFORM', School::find('platform-admin')->sms_sender);
+        // …and the resolver now returns it ahead of the env config.
+        $this->assertSame('PLATFORM', School::platformDefaultSender());
+
+        $audit = AdminAction::where('action', 'set_platform_sender')->first();
+        $this->assertNotNull($audit, 'platform-default change must be audited');
+        $this->assertSame('platform-admin', $audit->school_id,
+            'audit row scopes to the platform-admin school for clean compliance pulls');
+        $this->assertSame('SCHOOL', $audit->payload['previous'] ?? null);
+        $this->assertSame('PLATFORM', $audit->payload['new'] ?? null);
+    }
+
+    public function test_empty_platform_default_falls_back_to_env_config(): void
+    {
+        $this->actingAsSuperAdmin();
+
+        // Seed a real platform-default first so the empty submission has
+        // something to roll back from.
+        School::find('platform-admin')->update(['sms_sender' => 'OLDFLT']);
+        config(['services.sms.sender' => 'TMHIRT']);
+
+        $this->post('/admin/schools/sender/platform-default', [
+            'sender' => '',
+            'reason' => 'Rolling back to env-driven default while AfroMessage re-approves the sender.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        // Stored as 'SCHOOL' (the canonical "not configured" marker)…
+        $this->assertSame('SCHOOL', School::find('platform-admin')->sms_sender);
+        // …so the resolver falls through to services.sms.sender.
+        $this->assertSame('TMHIRT', School::platformDefaultSender());
+    }
+
+    public function test_platform_default_validation_refuses_bad_sender_and_missing_reason(): void
+    {
+        $this->actingAsSuperAdmin();
+        School::find('platform-admin')->update(['sms_sender' => 'KEEP01']);
+
+        // Bad sender format — reused regex from setSender; same constraint
+        // applies because AfroMessage's accepted-IDs format doesn't change
+        // just because the sender is platform-wide.
+        $this->post('/admin/schools/sender/platform-default', [
+            'sender' => 'has space',
+            'reason' => 'Invalid attempt — must be rejected.',
+        ])->assertRedirect()->assertSessionHasErrors('sender');
+
+        // Missing reason — required for the audit trail.
+        $this->post('/admin/schools/sender/platform-default', [
+            'sender' => 'NEWFLT',
+            // reason omitted
+        ])->assertRedirect()->assertSessionHasErrors('reason');
+
+        $this->assertSame('KEEP01', School::find('platform-admin')->sms_sender,
+            'no rejected attempt may persist to the platform-admin row');
+        $this->assertSame(0, AdminAction::where('action', 'set_platform_sender')->count(),
+            'no audit row may be written for refused submissions');
+    }
+
+    public function test_non_super_admin_is_blocked_from_setting_platform_default(): void
+    {
+        $this->actingAsPrincipal();
+        // Test setup didn't seed the platform-admin row; create it so the
+        // assertion below proves it didn't change rather than just NotFound.
+        School::firstOrCreate(['id' => 'platform-admin'], [
+            'name' => 'Temhirt Platform',
+            'phone' => '0911000000',
+            'license_number' => 'PLATFORM',
+            'region' => 'Addis Ababa',
+            'city' => 'Addis',
+            'kyc_status' => 'verified',
+            'plan' => 'school',
+            'sms_sender' => 'BEFORE',
+        ]);
+
+        $this->post('/admin/schools/sender/platform-default', [
+            'sender' => 'HIJACK',
+            'reason' => 'Should never land — principal has no super-admin role.',
+        ])->assertForbidden();
+
+        $this->assertSame('BEFORE', School::find('platform-admin')->sms_sender,
+            'a non-super-admin POST must not mutate the platform-default sender');
+    }
 }

@@ -151,6 +151,21 @@ class School extends Model
     }
 
     /**
+     * The platform-wide default sender, used when a school's effectiveSmsSender()
+     * returns null. Reads the internal `platform-admin` school row's column first
+     * — that's the admin-editable value set on /admin/schools — and falls back to
+     * the env-driven `services.sms.sender` (SMS_SENDER) only when no admin
+     * override has been written. No caching: it's one indexed PK lookup per
+     * send, and caching would persist across tests under RefreshDatabase.
+     */
+    public static function platformDefaultSender(): string
+    {
+        $custom = static::find('platform-admin')?->effectiveSmsSender();
+
+        return $custom ?? (string) config('services.sms.sender', 'SCHOOL');
+    }
+
+    /**
      * Subjects this school uses for grading at a given grade level. The
      * `subjects` JSON column is keyed by grade level (e.g. "4", "5", "12"),
      * because curriculum varies by grade — but not by section (4A vs 4B

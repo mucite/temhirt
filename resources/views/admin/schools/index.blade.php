@@ -116,6 +116,52 @@
   </div>
 </div>
 
+{{-- Platform-default sender form. Standalone POST (NOT inside the bulk
+     form below) so the two paths submit independently. Persists onto the
+     internal platform-admin row's sms_sender column; School::platformDefaultSender()
+     reads it back ahead of services.sms.sender, re-routing every school
+     whose own column reads 'SCHOOL'. --}}
+<form method="POST" action="{{ route('admin.schools.setPlatformSender') }}">
+  @csrf
+  <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] mb-3">
+    <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('admin.schools.platformDefault.title') }}</span>
+        <span class="text-xs font-mono px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-elevated)] text-[var(--color-ink-muted)] truncate">
+          {{ $platformDefaultSender }}
+          @if (! $platformDefaultIsCustom)
+            <span class="text-[var(--color-ink-faint)]">({{ __('admin.schools.platformDefault.fromEnv') }})</span>
+          @endif
+        </span>
+      </div>
+      <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
+    </summary>
+    <div class="px-4 pb-4 pt-1 space-y-2">
+      <p class="text-xs text-[var(--color-ink-muted)]">{{ __('admin.schools.platformDefault.desc') }}</p>
+      <div class="flex flex-wrap gap-2 items-end">
+        <div>
+          <label class="block text-xs text-[var(--color-ink-subtle)] mb-1">{{ __('admin.schools.tools.sender.label') }}</label>
+          <input type="text" name="sender" maxlength="11" pattern="[A-Za-z0-9]{3,11}"
+                 value="{{ $platformDefaultIsCustom ? $platformDefaultSender : '' }}"
+                 placeholder="{{ __('admin.schools.tools.sender.placeholder') }}"
+                 class="w-40 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
+                        px-3 py-2 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+        </div>
+      </div>
+      <div class="text-[10px] text-[var(--color-ink-faint)]">{{ __('admin.schools.platformDefault.hint') }}</div>
+      <textarea name="reason" rows="2" maxlength="500" required minlength="3"
+                placeholder="{{ __('admin.schools.tools.reasonPh') }}"
+                class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
+                       px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+      <div class="flex items-center justify-end gap-3">
+        <x-button type="submit">
+          {{ __('admin.schools.platformDefault.applyCta') }}
+        </x-button>
+      </div>
+    </div>
+  </details>
+</form>
+
 @if ($schools->isEmpty())
   <x-card padding="lg">
     <div class="text-center py-10">

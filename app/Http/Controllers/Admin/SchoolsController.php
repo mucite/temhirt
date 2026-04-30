@@ -145,6 +145,14 @@ class SchoolsController extends Controller
             })
             ->count();
 
+        // Platform-default sender currently in effect — what every school
+        // whose own column reads 'SCHOOL' will send as. Surfaced on the
+        // page so the admin can see what they're about to change before
+        // submitting the platform-default form.
+        $platformDefaultSender = School::platformDefaultSender();
+        $platformAdminRow = School::find('platform-admin');
+        $platformDefaultIsCustom = $platformAdminRow && $platformAdminRow->effectiveSmsSender() !== null;
+
         return view('admin.schools.index', [
             'schools' => $schools,
             'status' => $status,
@@ -156,6 +164,8 @@ class SchoolsController extends Controller
                 ['pending' => 0, 'verified' => 0, 'rejected' => 0],
                 array_map('intval', $counts)
             ),
+            'platformDefaultSender' => $platformDefaultSender,
+            'platformDefaultIsCustom' => $platformDefaultIsCustom,
         ]);
     }
 
@@ -705,6 +715,48 @@ class SchoolsController extends Controller
         return back()->with('toast', __('admin.schools.toast.senderBulkUpdated', [
             'count' => $schools->count(),
             'sender' => $newSender === '' ? __('admin.schools.sender.platformDefault') : $newSender,
+        ]));
+    }
+
+    /**
+     * Set the platform-wide default sender. Persists onto the internal
+     * `platform-admin` school row's sms_sender column — School::platformDefaultSender()
+     * reads it back ahead of the env-driven config('services.sms.sender'), so flipping
+     * this value re-routes every school whose own column reads 'SCHOOL' (the canonical
+     * "not configured" marker) without restart or .env edit.
+     *
+     * Same validation shape as setSender() — the gateway's accepted format
+     * doesn't change just because the sender is platform-wide. Empty resets
+     * to 'SCHOOL', which makes platformDefaultSender() fall through to env.
+     *
+     * Audited under action `set_platform_sender`. The admin_actions row is
+     * scoped to the platform-admin school so a compliance review can pull
+     * the full history of platform-default rotations from a single school's
+     * audit page.
+     */
+    public function setPlatformSender(Request $request)
+    {
+        $me = $request->attributes->get('me');
+
+        $data = $request->validate([
+            'sender' => ['nullable', 'string', 'regex:/^[A-Za-z0-9]{3,11}$/'],
+            'reason' => 'required|string|min:3|max:500',
+        ]);
+
+        $row = School::findOrFail('platform-admin');
+        $newSender = trim((string) ($data['sender'] ?? ''));
+        $previous = $row->sms_sender;
+        $persisted = $newSender === '' ? 'SCHOOL' : $newSender;
+
+        $row->update(['sms_sender' => $persisted]);
+
+        $this->logAdminAction($me, $row, 'set_platform_sender', [
+            'previous' => $previous,
+            'new' => $persisted,
+        ], $data['reason']);
+
+        return back()->with('toast', __('admin.schools.toast.platformSenderUpdated', [
+            'sender' => $newSender === '' ? __('admin.schools.sender.envFallback') : $newSender,
         ]));
     }
 
