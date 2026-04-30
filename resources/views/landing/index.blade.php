@@ -591,7 +591,9 @@
           <span style="color: var(--color-brand-gold)">ት</span>
         </div>
         <div>
-          <div class="font-serif text-sm text-[var(--color-ink)]">Temhirt</div>
+          <div class="font-serif text-sm text-[var(--color-ink)]">
+            Temhirt <span class="text-[var(--color-ink-muted)] font-sans text-xs">{{ __('landing.footer.byEasymaz') }}</span>
+          </div>
           <div class="text-[11px] text-[var(--color-ink-muted)]">{{ __('landing.footer.tagline') }}</div>
         </div>
       </div>
@@ -606,7 +608,7 @@
         @if ($supportPhone)
           <a href="tel:{{ preg_replace('/[^\d+]/', '', $supportPhone) }}" class="hover:text-[var(--color-ink)] tabular-nums">{{ $supportPhone }}</a>
         @endif
-        <span>© {{ now()->year }}</span>
+        <span>© {{ now()->year }} Easymaz</span>
       </div>
     </div>
   </footer>

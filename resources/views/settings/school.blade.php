@@ -194,7 +194,7 @@
     @if ($customSender)
       {{ __('set.school.sms.help.custom', ['sender' => $customSender]) }}
     @else
-      {{ __('set.school.sms.help.platform') }}
+      {{ __('set.school.sms.help.platform', ['sender' => $platformSender]) }}
     @endif
   </p>
 

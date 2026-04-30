@@ -1070,8 +1070,8 @@
   "set.school.sms.activeLabel": "Active sender",
   "set.school.sms.badge.platform": "Platform default",
   "set.school.sms.badge.custom": "Custom — approved",
-  "set.school.sms.help.platform": "Your school sends under the Temhirt platform sender. To use your own school's name as the sender ID, the operator needs to register and approve it — contact support to start the process (typically 1–3 weeks).",
-  "set.school.sms.help.custom": "Parents receive SMS from \":sender\". Configured by Temhirt staff after operator approval. To change it, contact support.",
+  "set.school.sms.help.platform": "Your school sends under the platform sender \":sender\". To use your own school's name as the sender ID, the operator needs to register and approve it — contact support to start the process (typically 1–3 weeks).",
+  "set.school.sms.help.custom": "Parents receive SMS from \":sender\". Configured by Temhirt by Easymaz staff after operator approval. To change it, contact support.",
   "support.contactTitle": "Need a custom sender or have other questions?",
   "support.contactDesc": "Our team handles the sender-ID registration with the operator (1–3 weeks) and configures it once approved.",
   "support.email": "Email",
@@ -1435,5 +1435,6 @@
   "landing.finalCta.title": "Ready to talk to parents over SMS?",
   "landing.finalCta.subtitle": "14 days free, up to 300 SMS. No payment up front. Cancel anytime, but most schools just keep going.",
 
-  "landing.footer.tagline": "School-to-parent SMS for Ethiopian schools"
+  "landing.footer.tagline": "School-to-parent SMS for Ethiopian schools",
+  "landing.footer.byEasymaz": "by Easymaz"
 }

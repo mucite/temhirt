@@ -883,8 +883,8 @@
   "set.school.sms.activeLabel": "የሚሰራ ላኪ",
   "set.school.sms.badge.platform": "የመድረክ ነባሪ",
   "set.school.sms.badge.custom": "ብጁ — ጸድቋል",
-  "set.school.sms.help.platform": "ትምህርት ቤትዎ በ Temhirt የመድረክ ላኪ ስም ይልካል። የእራስዎን የትምህርት ቤት ስም እንደ ላኪ መታወቂያ ለመጠቀም በኦፕሬተሩ መመዝገብ እና መጽደቅ ያስፈልጋል — ለመጀመር ድጋፍን ያግኙ (በተለምዶ 1–3 ሳምንት ይወስዳል)።",
-  "set.school.sms.help.custom": "ወላጆች ከ\":sender\" SMS ይቀበላሉ። በኦፕሬተሩ ከጸደቀ በኋላ በ Temhirt ሰራተኞች ተዘጋጅቷል። ለመቀየር፣ ድጋፍን ያግኙ።",
+  "set.school.sms.help.platform": "ትምህርት ቤትዎ በመድረክ ላኪ \":sender\" ስም ይልካል። የእራስዎን የትምህርት ቤት ስም እንደ ላኪ መታወቂያ ለመጠቀም በኦፕሬተሩ መመዝገብ እና መጽደቅ ያስፈልጋል — ለመጀመር ድጋፍን ያግኙ (በተለምዶ 1–3 ሳምንት ይወስዳል)።",
+  "set.school.sms.help.custom": "ወላጆች ከ\":sender\" SMS ይቀበላሉ። በኦፕሬተሩ ከጸደቀ በኋላ በ Temhirt by Easymaz ሰራተኞች ተዘጋጅቷል። ለመቀየር፣ ድጋፍን ያግኙ።",
   "support.contactTitle": "ብጁ ላኪ ይፈልጋሉ ወይም ሌላ ጥያቄ አለዎት?",
   "support.contactDesc": "ቡድናችን የላኪ መታወቂያዎን በኦፕሬተሩ ለማስመዝገብ (1–3 ሳምንት) ይረዳዎታል፣ ሲጸድቅም ያዘጋጀዋል።",
   "support.email": "ኢሜል",
@@ -1248,5 +1248,6 @@
   "landing.finalCta.title": "ለወላጆች በSMS ለመነጋገር ዝግጁ ነዎት?",
   "landing.finalCta.subtitle": "14 ቀን ነጻ፣ እስከ 300 SMS። አስቀድሞ ክፍያ የለም። በማንኛውም ጊዜ መሰረዝ ይችላሉ፣ አብዛኞቹ ትምህርት ቤቶች ግን ይቀጥላሉ።",
 
-  "landing.footer.tagline": "ለኢትዮጵያ ትምህርት ቤቶች የSMS መልዕክት መድረክ"
+  "landing.footer.tagline": "ለኢትዮጵያ ትምህርት ቤቶች የSMS መልዕክት መድረክ",
+  "landing.footer.byEasymaz": "በ Easymaz"
 }
