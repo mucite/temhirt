@@ -15,7 +15,7 @@
   <div class="min-h-screen flex items-center justify-center p-6">
     <div class="w-full max-w-md">
       <div class="text-center mb-8">
-        <div class="font-serif text-2xl text-[var(--color-ink)]">{{ __('common.appName') }}</div>
+        <x-brand class="font-serif text-2xl text-[var(--color-ink)] block" />
       </div>
 
       <x-card padding="lg">

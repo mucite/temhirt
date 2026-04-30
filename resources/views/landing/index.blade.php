@@ -230,7 +230,7 @@
              style="background: var(--color-accent)">
           <span style="color: var(--color-brand-gold)">ት</span>
         </div>
-        <span class="font-serif text-lg text-[var(--color-ink)]">Temhirt</span>
+        <x-brand class="font-serif text-lg text-[var(--color-ink)]" />
       </a>
       <nav class="flex items-center gap-1.5 sm:gap-3">
         <a href="#features"  class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-2 py-1">{{ __('landing.nav.features') }}</a>
@@ -591,9 +591,7 @@
           <span style="color: var(--color-brand-gold)">ት</span>
         </div>
         <div>
-          <div class="font-serif text-sm text-[var(--color-ink)]">
-            Temhirt <span class="text-[var(--color-ink-muted)] font-sans text-xs">{{ __('landing.footer.byEasymaz') }}</span>
-          </div>
+          <x-brand class="font-serif text-sm text-[var(--color-ink)]" />
           <div class="text-[11px] text-[var(--color-ink-muted)]">{{ __('landing.footer.tagline') }}</div>
         </div>
       </div>

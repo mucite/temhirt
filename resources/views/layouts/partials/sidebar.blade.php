@@ -35,9 +35,7 @@
          style="background: var(--color-accent)">
       <span style="color: var(--color-brand-gold)">ት</span>
     </div>
-    <div class="font-serif text-lg leading-none text-[var(--color-ink)]">
-      {{ __('common.appName') }}
-    </div>
+    <x-brand class="font-serif text-lg leading-none text-[var(--color-ink)]" />
   </div>
 </div>
 
