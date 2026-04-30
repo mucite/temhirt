@@ -483,6 +483,50 @@ final class Templates
      */
     private const DAILY_CAP_BYPASS_TYPES = ['welcome', 'custom'];
 
+    /**
+     * Per-type freshness window — how long after a row is composed it
+     * remains relevant to deliver. Past this, the deferred-delivery
+     * worker (deliverDue) marks the row 'skipped' instead of sending
+     * — a 48h-late grade SMS is not "delivery success", it's noise the
+     * parent has already heard from the kid about.
+     *
+     * Bounds the rollover loop too: a row that misses today's window
+     * because of a cap rolls to tomorrow's; the second time it misses,
+     * its freshness window has elapsed and the row falls out of the
+     * queue with a clean reason. No infinite carry-forward.
+     *
+     *   - absent  →  12h: aligns with isSameDayOnly. Belt-and-braces
+     *                if a same-day row ever leaks through scheduling.
+     *   - grade   →  48h: parent benefits from a 1-day-late grade
+     *                ("you got 80/100" is still a real conversation),
+     *                but 3-day-late is yesterday's news — kid is on
+     *                next week's homework already.
+     *   - announce → 24h: most announcements are tomorrow-bound
+     *                ("school closed Friday"). A Saturday delivery of
+     *                Thursday's "closed Friday" is useless.
+     *   - note    →  72h: free-text from teachers; broader window
+     *                because notes are usually advice rather than
+     *                events ("study harder", "homework due tomorrow").
+     *   - welcome →  72h: onboarding ping for a new student; the
+     *                first parent-school touch shouldn't be 5 days
+     *                stale, but a couple of days is forgivable.
+     *   - fee     → null: durably relevant — a "tuition overdue"
+     *                doesn't expire because the school still needs
+     *                the money.
+     *   - custom  → null: catch-all that includes account_changed
+     *                (security tripwire, never expires) and billing
+     *                state alerts. Safer to send late than to drop.
+     */
+    private const FRESHNESS_WINDOW_MINUTES_BY_TYPE = [
+        'absent' => 60 * 12,
+        'grade' => 60 * 48,
+        'announce' => 60 * 24,
+        'note' => 60 * 72,
+        'welcome' => 60 * 72,
+        'fee' => null,
+        'custom' => null,
+    ];
+
     /** True if the template fires regardless of Sunday / time-of-day rules. */
     public static function bypassesQuietHours(string $templateId): bool
     {
@@ -519,5 +563,16 @@ final class Templates
     public static function isEveningPushType(string $type): bool
     {
         return in_array($type, self::EVENING_PUSH_TYPES, true);
+    }
+
+    /**
+     * Freshness window in minutes for the given enum type, or null if
+     * the type has no expiry (security alerts, fee reminders).
+     * deliverDue() reads this to decide whether a row that's been
+     * sitting in the queue past its window should ship or skip.
+     */
+    public static function freshnessWindowMinutesFor(string $type): ?int
+    {
+        return self::FRESHNESS_WINDOW_MINUTES_BY_TYPE[$type] ?? null;
     }
 }

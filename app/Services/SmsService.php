@@ -697,8 +697,35 @@ final class SmsService
             ->where('scheduled_for', '<=', now())
             ->orderBy('scheduled_for')
             ->limit($batch)
-            ->get(['id', 'school_id', 'recipient_phone', 'body'])
+            ->get(['id', 'school_id', 'recipient_phone', 'body', 'type', 'created_at'])
         );
+
+        if ($due->isEmpty()) {
+            return ['claimed' => 0, 'sent' => 0, 'failed' => 0];
+        }
+
+        // Drop stale rows BEFORE the per-school billing/cap loop.
+        // A row composed Wed 11:00 with a grade 48h window that stalled
+        // through Wed-Thu-Fri rollovers is no longer useful — parents
+        // already heard from the kid. Mark 'skipped' with a clear
+        // reason and let them fall out of the queue. This caps the
+        // rollover loop at one or two retries instead of indefinite,
+        // which matters once the platform has many schools at scale
+        // (100 students per school × N schools, all converging on the
+        // same gateway windows, will produce occasional same-day
+        // overflow that must NOT linger past relevance).
+        $staleIds = $due->filter(fn ($r) => self::isStaleRow($r))->pluck('id')->all();
+        if (! empty($staleIds)) {
+            TenantContext::runWithout(fn () => SmsMessage::query()
+                ->whereIn('id', $staleIds)
+                ->where('status', 'scheduled')
+                ->update([
+                    'status' => 'skipped',
+                    'error_message' => 'Message expired before delivery — past its freshness window',
+                ])
+            );
+            $due = $due->reject(fn ($r) => in_array($r->id, $staleIds, true));
+        }
 
         if ($due->isEmpty()) {
             return ['claimed' => 0, 'sent' => 0, 'failed' => 0];
@@ -854,6 +881,23 @@ final class SmsService
      *
      * @param  array<string, mixed>  $plan  BillingGate::status() return
      */
+    /**
+     * True if the row's freshness window has elapsed since composition.
+     * Templates::freshnessWindowMinutesFor returns null for types that
+     * never expire (security alerts, fee reminders); those always
+     * return false here. Reads created_at from the row, which the
+     * deliverDue fetch is responsible for selecting.
+     */
+    private static function isStaleRow(SmsMessage $msg): bool
+    {
+        $window = Templates::freshnessWindowMinutesFor((string) $msg->type);
+        if ($window === null) {
+            return false;
+        }
+
+        return now()->greaterThan($msg->created_at->copy()->addMinutes($window));
+    }
+
     private static function remainingSendsForToday(array $plan): int
     {
         if (! ($plan['active'] ?? false)) {

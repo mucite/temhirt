@@ -723,6 +723,106 @@ class SmsServiceTest extends TestCase
             'cap-deferred rows must keep status=scheduled, not silently flip to failed');
     }
 
+    public function test_deliver_due_marks_stale_rows_skipped_not_sent(): void
+    {
+        // Grade-type rows have a 48h freshness window. A row that's been
+        // sitting in the queue past that — for instance, composed Mon
+        // 11:00, missed Mon's evening, missed Tue's evening (cap), and
+        // is finally being looked at Wed 17:30 — is no longer relevant
+        // to ship. Parent has already heard from the kid. Skip it,
+        // don't deliver yesterday's grade as today's news.
+        Carbon::setTestNow('2026-04-16 14:30:00'); // Thu 17:30 Addis
+        $s = $this->school();
+
+        // Row composed 49h ago = past the 48h grade window.
+        $stale = SmsMessage::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $s->id,
+            'recipient_name' => 'Parent',
+            'recipient_phone' => '0911555111',
+            'body' => 'stale grade — should never ship',
+            'status' => 'scheduled',
+            'scheduled_for' => now()->subMinutes(30),
+            'type' => 'grade',
+            'created_at' => now()->subHours(49),
+        ]);
+
+        $result = $this->svc()->deliverDue();
+
+        $this->assertSame(['claimed' => 0, 'sent' => 0, 'failed' => 0], $result,
+            'a stale row never claims, never reaches the gateway');
+        $this->assertSame(0, $this->gateway()->countOfKind('bulkSendPersonalized'));
+        $this->assertSame(0, $this->gateway()->countOfKind('send'));
+
+        $fresh = SmsMessage::find($stale->id);
+        $this->assertSame('skipped', $fresh->status,
+            'stale rows must move to skipped, not stay in scheduled (would loop) and not be sent');
+        $this->assertStringContainsString('expired', (string) $fresh->error_message,
+            'the audit trail must record WHY this row was dropped');
+    }
+
+    public function test_deliver_due_skips_only_stale_rows_in_a_mixed_school_batch(): void
+    {
+        // Same school has both stale and fresh queued rows. The stale
+        // one falls out as 'skipped' BEFORE the per-school bulk send;
+        // the fresh ones still go through one bulk gateway call. No
+        // contamination — one bad row doesn't block the rest.
+        Carbon::setTestNow('2026-04-16 14:30:00');
+        $s = $this->school();
+
+        $stale = SmsMessage::create([
+            'id' => (string) Str::uuid(), 'school_id' => $s->id,
+            'recipient_name' => 'P0', 'recipient_phone' => '0911555210',
+            'body' => 'old', 'status' => 'scheduled',
+            'scheduled_for' => now()->subMinutes(30), 'type' => 'grade',
+            'created_at' => now()->subHours(60),
+        ]);
+        $fresh = collect([1, 2])->map(fn ($i) => SmsMessage::create([
+            'id' => (string) Str::uuid(), 'school_id' => $s->id,
+            'recipient_name' => "P$i", 'recipient_phone' => "091155521$i",
+            'body' => "fresh $i", 'status' => 'scheduled',
+            'scheduled_for' => now()->subMinutes(30), 'type' => 'grade',
+            'created_at' => now()->subHours(2),
+        ]));
+
+        $result = $this->svc()->deliverDue();
+
+        $this->assertSame(['claimed' => 2, 'sent' => 2, 'failed' => 0], $result);
+        // Two-row bulk for the fresh pair, single skip for the stale.
+        $this->assertSame(1, $this->gateway()->countOfKind('bulkSendPersonalized'));
+        $this->assertSame('skipped', SmsMessage::find($stale->id)->status);
+        foreach ($fresh as $row) {
+            $this->assertSame('sent', SmsMessage::find($row->id)->status);
+        }
+    }
+
+    public function test_deliver_due_keeps_indefinite_freshness_types_alive_indefinitely(): void
+    {
+        // 'custom' type covers account_changed (security tripwire),
+        // OTP verification, and billing alerts — all things where a
+        // late delivery is preferable to a dropped one. The freshness
+        // map sets these to null = no expiry. A 10-day-old row of
+        // type='custom' must still ship, not skip.
+        Carbon::setTestNow('2026-04-16 14:30:00');
+        $s = $this->school();
+
+        $oldCustom = SmsMessage::create([
+            'id' => (string) Str::uuid(), 'school_id' => $s->id,
+            'recipient_name' => 'P', 'recipient_phone' => '0911555310',
+            'body' => '10-day-old security alert',
+            'status' => 'scheduled',
+            'scheduled_for' => now()->subMinutes(30), 'type' => 'custom',
+            'created_at' => now()->subDays(10),
+        ]);
+
+        $result = $this->svc()->deliverDue();
+
+        $this->assertSame(1, $result['sent'], 'custom-type rows must never expire — security and billing trump timeliness');
+        $this->assertSame('sent', SmsMessage::find($oldCustom->id)->status);
+        // Single-row → /api/send not bulk.
+        $this->assertSame(1, $this->gateway()->countOfKind('send'));
+    }
+
     public function test_deliver_due_marks_failed_when_school_truly_lapsed_not_just_cap_hit(): void
     {
         // Truly-lapsed schools (paid_expired, trial_expired, suspended,
