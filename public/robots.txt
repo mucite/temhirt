@@ -15,4 +15,4 @@ Disallow: /sms-log
 Disallow: /settings
 Disallow: /api/
 
-Sitemap: /sitemap.xml
+Sitemap: https://temhirt.et/sitemap.xml
