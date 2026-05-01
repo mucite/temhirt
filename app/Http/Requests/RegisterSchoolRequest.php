@@ -45,6 +45,7 @@ class RegisterSchoolRequest extends FormRequest
             'license_number' => 'required|string|max:64',
             'region' => 'required|in:'.implode(',', AuthController::REGIONS),
             'city' => ['required', 'string', 'max:64', new CityForRegion($this->input('region'))],
+            'address' => 'nullable|string|max:255',
             'principal_name' => 'required|string|max:255',
             'principal_phone' => 'required|regex:'.EthiopianPhone::PATTERN,
             'email' => 'required|email|max:320',

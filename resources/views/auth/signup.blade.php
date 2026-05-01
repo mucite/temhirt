@@ -98,6 +98,14 @@
             <x-city-field :value="old('city', '')" />
           </div>
 
+          {{-- Street-level: kebele / building / landmark. Region + city
+               narrow the verifier to a town; this is what tells them
+               which specific compound to find. Optional — some rural
+               schools have nothing beyond region+city. --}}
+          <x-input name="address" :label="__('set.school.address')"
+                   :hint="__('set.school.kyc.address.hint')"
+                   :value="old('address')" />
+
           <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] pt-2">{{ __('auth.signup.section.principal') }}</div>
           <x-input name="principal_name"  :label="__('auth.signup.principalName')"  placeholder="Hiwot Assefa" :value="old('principal_name')" required />
           <x-input name="principal_phone" :label="__('auth.signup.principalPhone')" :hint="__('auth.signup.principalPhone.hint')" placeholder="0911000111" :value="old('principal_phone')"

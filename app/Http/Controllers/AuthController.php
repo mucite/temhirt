@@ -99,6 +99,7 @@ class AuthController extends Controller
                 'license_number' => $data['license_number'],
                 'region' => $data['region'],
                 'city' => $data['city'],
+                'address' => $data['address'] ?? null,
                 // school_type intentionally omitted at signup — adds form
                 // friction without driving onboarding decisions. Captured
                 // post-hoc by platform admin during KYC review if needed.

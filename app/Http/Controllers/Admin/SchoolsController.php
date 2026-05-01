@@ -365,6 +365,7 @@ class SchoolsController extends Controller
                 'license_number' => $data['license_number'],
                 'region' => $data['region'],
                 'city' => $data['city'],
+                'address' => $data['address'] ?? null,
                 // Auto-verified: super-admin vouched for them by hand.
                 'kyc_status' => 'verified',
                 'kyc_verified_at' => now(),

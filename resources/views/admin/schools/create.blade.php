@@ -70,6 +70,11 @@
       <x-city-field :value="old('city', '')" />
     </div>
 
+    {{-- Street-level: kebele / building / landmark. Same hint as signup. --}}
+    <x-input name="address" :label="__('set.school.address')"
+             :hint="__('set.school.kyc.address.hint')"
+             :value="old('address')" />
+
     <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] pt-2">{{ __('auth.signup.section.principal') }}</div>
     <x-input name="principal_name"  :label="__('auth.signup.principalName')"  :value="old('principal_name')" required />
     <x-input name="principal_phone" :label="__('auth.signup.principalPhone')" :value="old('principal_phone')"
