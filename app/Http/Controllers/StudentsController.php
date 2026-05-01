@@ -11,6 +11,7 @@ use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\SmsMessage;
 use App\Models\Student;
+use App\Models\TuitionPeriod;
 use App\Services\SmsService;
 use App\Sms\Templates;
 use App\Support\EthiopianPhone;
@@ -70,6 +71,20 @@ class StudentsController extends Controller
             ->whereNull('fee_reminded_at')
             ->count();
 
+        // Period count per student — drives the "Tuition overdue · 3
+        // periods" badge on each row, replacing the binary "Overdue"
+        // badge. One GROUP BY query batched across the whole roster,
+        // then a setAttribute on each student.
+        $periodCountById = $overdueIds->isEmpty() ? collect() : TuitionPeriod::query()
+            ->whereIn('student_id', $overdueIds)
+            ->whereNull('cleared_at')
+            ->selectRaw('student_id, count(*) as c')
+            ->groupBy('student_id')
+            ->pluck('c', 'student_id');
+        foreach ($students as $s) {
+            $s->setAttribute('overdue_period_count', (int) ($periodCountById[$s->id] ?? 0));
+        }
+
         return view('students.index', [
             'students' => $students,
             'classes' => $classes,
@@ -109,7 +124,23 @@ class StudentsController extends Controller
             ->limit(20)
             ->get();
 
-        return view('students.show', compact('profile', 'grades', 'attendance', 'sms', 'canSendNote'));
+        // Tuition periods — both currently unpaid (with the per-period
+        // "Mark paid" button) and a short paid-history tail so the
+        // principal sees recent payments at a glance.
+        $unpaidPeriods = $profile->tuitionPeriods()
+            ->whereNull('cleared_at')
+            ->orderByDesc('marked_at')
+            ->get();
+        $paidPeriods = $profile->tuitionPeriods()
+            ->whereNotNull('cleared_at')
+            ->orderByDesc('cleared_at')
+            ->limit(10)
+            ->get();
+
+        return view('students.show', compact(
+            'profile', 'grades', 'attendance', 'sms', 'canSendNote',
+            'unpaidPeriods', 'paidPeriods',
+        ));
     }
 
     /**
@@ -678,10 +709,17 @@ class StudentsController extends Controller
     }
 
     /**
-     * Toggle the tuition_overdue flag on one student. Optional note lets
-     * the principal record context the SMS template can echo back to the
-     * parent ("Term 1 + Term 2", "see receipt"). Principal-only because
+     * Toggle the tuition_overdue flag on one student. Wraps the period
+     * model: marking overdue creates a new tuition_periods row with
+     * the supplied label (defaults to 'Outstanding' if blank, matching
+     * the migration's backfill convention); clearing closes ALL the
+     * student's unpaid periods at once. Principal-only because
      * teachers don't drive payments.
+     *
+     * For per-period add/clear (which is what month-by-month schools
+     * actually need), use the dedicated /tuition/period routes —
+     * this toggle remains as the simple "single binary" path for
+     * principals who haven't graduated to the period-aware UI.
      */
     public function setTuition(Request $request, string $student)
     {
@@ -692,6 +730,7 @@ class StudentsController extends Controller
 
         $data = $request->validate([
             'overdue' => 'required|boolean',
+            'period_label' => 'nullable|string|max:64',
             'note' => 'nullable|string|max:200',
         ]);
 
@@ -699,13 +738,14 @@ class StudentsController extends Controller
             ->where('school_id', $me->school_id)
             ->firstOrFail();
 
-        $row->update([
-            'tuition_overdue' => (bool) $data['overdue'],
-            // Clear the note when marking as cleared — stale context
-            // following a paid student is misleading. Keep the note when
-            // marking overdue so the principal can update it.
-            'tuition_note' => $data['overdue'] ? ($data['note'] ?? null) : null,
-        ]);
+        if ((bool) $data['overdue']) {
+            $label = trim((string) ($data['period_label'] ?? '')) !== ''
+                ? trim((string) $data['period_label'])
+                : 'Outstanding';
+            self::addPeriodFor($row, $label, $data['note'] ?? null);
+        } else {
+            self::clearAllPeriodsFor($row, $me->id);
+        }
 
         return back()->with('toast', $data['overdue']
             ? __('stu.tuition.toast.marked', ['name' => $row->name])
@@ -734,6 +774,14 @@ class StudentsController extends Controller
             return back()->with('error', __('stu.tuition.notOverdue'));
         }
 
+        // Pull the period labels owed so the SMS body lists them
+        // explicitly. Falls back to legacy tuition_note inside the
+        // template if no period rows exist (back-compat).
+        $periods = TuitionPeriod::where('student_id', $row->id)
+            ->whereNull('cleared_at')
+            ->orderBy('marked_at')
+            ->pluck('period_label')->unique()->implode(', ');
+
         $result = $sms->send(
             $me->school_id,
             $row->parent_name,
@@ -741,6 +789,7 @@ class StudentsController extends Controller
             'tuition_overdue',
             [
                 'childName' => $row->name,
+                'periods' => $periods,
                 'note' => $row->tuition_note ?? '',
                 'schoolPhone' => $me->school->phone ?? '',
                 'schoolName' => $me->school->name,
@@ -783,6 +832,19 @@ class StudentsController extends Controller
             return back()->with('toast', __('stu.tuition.toast.noneOverdue'));
         }
 
+        // Per-student period labels for the SMS body. One query for the
+        // full overdue cohort batched into a {student_id => "Apr, May"}
+        // map — the reminder template reads from this so the parent
+        // sees exactly which periods they owe rather than a vague
+        // "tuition unpaid."
+        $periodsByStudent = TuitionPeriod::where('school_id', $me->school_id)
+            ->whereIn('student_id', $rows->pluck('id'))
+            ->whereNull('cleared_at')
+            ->orderBy('marked_at')
+            ->get(['student_id', 'period_label'])
+            ->groupBy('student_id')
+            ->map(fn ($group) => $group->pluck('period_label')->unique()->implode(', '));
+
         // Pre-filter rows whose parent already received a fee reminder
         // inside the cooldown window. The gateway would skip them
         // anyway (Templates::cooldownMinutesFor('fee') = 24h), but
@@ -817,6 +879,10 @@ class StudentsController extends Controller
         // the shared-body broadcast() path doesn't apply.
         $recipients = $sendable->map(fn ($row) => $row->toSmsRecipient([
             'childName' => $row->name,
+            'periods' => $periodsByStudent[$row->id] ?? '',
+            // Keep `note` populated for back-compat — the template
+            // falls back to it when `periods` is empty (e.g. legacy
+            // rows that don't yet have period rows).
             'note' => $row->tuition_note ?? '',
         ]))->all();
 
@@ -866,20 +932,202 @@ class StudentsController extends Controller
             'student_ids.*' => 'required|string',
         ]);
 
-        $cleared = Student::where('school_id', $me->school_id)
-            ->whereIn('id', $data['student_ids'])
-            ->where('tuition_overdue', true)
-            ->update([
-                'tuition_overdue' => false,
-                'tuition_note' => null,
-            ]);
+        // Close every unpaid period for the selected students in one
+        // UPDATE — semantically "these N parents paid in full." A
+        // school billing monthly with 3 periods owed per student
+        // closes all 3 in one click; the per-period clear path is for
+        // partial payments where only April was paid but May/June
+        // stay owing.
+        $periodIds = TuitionPeriod::where('school_id', $me->school_id)
+            ->whereIn('student_id', $data['student_ids'])
+            ->whereNull('cleared_at')
+            ->pluck('id');
 
-        if ($cleared === 0) {
+        if ($periodIds->isEmpty()) {
             return back()->with('error', __('stu.tuition.toast.bulkClearNoop'));
         }
 
+        TuitionPeriod::whereIn('id', $periodIds)->update([
+            'cleared_at' => now(),
+            'cleared_by' => $me->id,
+        ]);
+
+        // Recompute the denormalized boolean for every affected student
+        // and blank the legacy free-form tuition_note (now superseded by
+        // per-period notes; leaving it populated would be stale audit
+        // residue on a now-cleared row).
+        $studentIds = TuitionPeriod::whereIn('id', $periodIds)
+            ->pluck('student_id')->unique();
+        foreach ($studentIds as $sid) {
+            self::recomputeOverdueFor($sid);
+        }
+        Student::whereIn('id', $studentIds)
+            ->whereNotNull('tuition_note')
+            ->update(['tuition_note' => null]);
+
         return back()->with('toast', __('stu.tuition.toast.bulkCleared', [
-            'count' => $cleared,
+            'count' => $studentIds->count(),
         ]));
+    }
+
+    /**
+     * Add a specific tuition period to one student. Used by the
+     * student-profile UI when the principal wants to be precise about
+     * which period (e.g. "May 2026") rather than dumping into the
+     * generic 'Outstanding' bucket.
+     */
+    public function addTuitionPeriod(Request $request, string $student)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'period_label' => 'required|string|min:1|max:64',
+            'note' => 'nullable|string|max:200',
+        ]);
+
+        $row = Student::where('id', $student)
+            ->where('school_id', $me->school_id)
+            ->firstOrFail();
+
+        self::addPeriodFor($row, trim($data['period_label']), $data['note'] ?? null);
+
+        return back()->with('toast', __('stu.tuition.toast.periodAdded', [
+            'name' => $row->name,
+            'period' => $data['period_label'],
+        ]));
+    }
+
+    /**
+     * Mark one specific period as paid. The student stays overdue if
+     * other periods remain unpaid; flips to cleared only when this was
+     * their last outstanding row.
+     */
+    public function clearTuitionPeriod(Request $request, string $period)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
+
+        $row = TuitionPeriod::where('id', $period)
+            ->where('school_id', $me->school_id)
+            ->firstOrFail();
+
+        if ($row->cleared_at !== null) {
+            return back()->with('error', __('stu.tuition.toast.periodAlreadyCleared'));
+        }
+
+        $row->update([
+            'cleared_at' => now(),
+            'cleared_by' => $me->id,
+        ]);
+        self::recomputeOverdueFor($row->student_id);
+
+        return back()->with('toast', __('stu.tuition.toast.periodCleared', [
+            'period' => $row->period_label,
+        ]));
+    }
+
+    /**
+     * Bulk-add the same period to many students. The realistic workflow
+     * for a school billing monthly: at the start of May, the office
+     * marks every student who hasn't paid this month overdue for "May
+     * 2026" in one submit instead of clicking through 30 profiles.
+     */
+    public function addTuitionPeriodBulk(Request $request)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'student_ids' => 'required|array|min:1|max:500',
+            'student_ids.*' => 'required|string',
+            'period_label' => 'required|string|min:1|max:64',
+            'note' => 'nullable|string|max:200',
+        ]);
+
+        // Tenant-scoped student fetch — refuse crafted ids from
+        // another school silently. (Same shape as clearTuitionBulk.)
+        $rows = Student::where('school_id', $me->school_id)
+            ->whereIn('id', $data['student_ids'])
+            ->where('is_active', true)
+            ->get(['id']);
+
+        if ($rows->isEmpty()) {
+            return back()->with('error', __('stu.tuition.toast.bulkAddNoop'));
+        }
+
+        $label = trim($data['period_label']);
+        $now = now();
+        $insert = $rows->map(fn ($s) => [
+            'id' => (string) Str::uuid(),
+            'school_id' => $me->school_id,
+            'student_id' => $s->id,
+            'period_label' => $label,
+            'note' => $data['note'] ?? null,
+            'marked_at' => $now,
+            'cleared_at' => null,
+            'cleared_by' => null,
+            'created_at' => $now,
+        ])->all();
+
+        DB::table('tuition_periods')->insert($insert);
+        Student::whereIn('id', $rows->pluck('id'))->update(['tuition_overdue' => true]);
+
+        return back()->with('toast', __('stu.tuition.toast.bulkAdded', [
+            'count' => $rows->count(),
+            'period' => $label,
+        ]));
+    }
+
+    /**
+     * Helpers — co-located so the controller's setTuition / bulk paths /
+     * dedicated period routes all maintain the periods table the same
+     * way. Keeps the denormalized students.tuition_overdue boolean in
+     * sync with "any uncleared periods exist" without scattering the
+     * recompute logic.
+     */
+    private static function addPeriodFor(Student $student, string $periodLabel, ?string $note): TuitionPeriod
+    {
+        $period = TuitionPeriod::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $student->school_id,
+            'student_id' => $student->id,
+            'period_label' => $periodLabel,
+            'note' => $note,
+            'marked_at' => now(),
+        ]);
+        $student->update(['tuition_overdue' => true]);
+
+        return $period;
+    }
+
+    private static function clearAllPeriodsFor(Student $student, ?string $clearedBy): int
+    {
+        $count = TuitionPeriod::where('student_id', $student->id)
+            ->whereNull('cleared_at')
+            ->update([
+                'cleared_at' => now(),
+                'cleared_by' => $clearedBy,
+            ]);
+        $student->update([
+            'tuition_overdue' => false,
+            'tuition_note' => null,
+        ]);
+
+        return (int) $count;
+    }
+
+    private static function recomputeOverdueFor(string $studentId): void
+    {
+        $hasUnpaid = TuitionPeriod::where('student_id', $studentId)
+            ->whereNull('cleared_at')
+            ->exists();
+        Student::where('id', $studentId)->update(['tuition_overdue' => $hasUnpaid]);
     }
 }

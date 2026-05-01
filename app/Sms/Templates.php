@@ -19,14 +19,17 @@ use InvalidArgumentException;
 final class Templates
 {
     /**
-     * @return array{
+     * Map of template-id → template-shape. The shape is uniform across
+     * all templates (id, type, subject, description, variables, body).
+     *
+     * @return array<string, array{
      *   id: string,
      *   type: string,
      *   subject: string,
      *   description: string,
      *   variables: string[],
      *   body: callable
-     * }
+     * }>
      */
     private static function registry(): array
     {
@@ -113,16 +116,22 @@ final class Templates
             'id' => 'tuition_overdue',
             'type' => 'fee',
             'subject' => 'Tuition reminder',
-            'description' => 'Generic unpaid-tuition reminder to a parent',
-            'variables' => ['childName', 'note', 'schoolPhone', 'schoolName'],
+            'description' => 'Tuition reminder listing the periods the parent owes',
+            'variables' => ['childName', 'periods', 'note', 'schoolPhone', 'schoolName'],
             'body' => function (array $v, string $lang) {
+                // The caller passes `periods` as a comma-joined string of
+                // period labels owed (e.g. "April 2026, May 2026"). For
+                // back-compat with the pre-periods caller, fall back to
+                // the legacy free-form `note` if periods isn't supplied.
+                $periods = trim((string) ($v['periods'] ?? ''));
                 $note = trim((string) ($v['note'] ?? ''));
-                $noteAm = $note !== '' ? " ({$note})" : '';
-                $noteEn = $note !== '' ? " ({$note})" : '';
+                $detail = $periods !== '' ? $periods : $note;
+                $detailAm = $detail !== '' ? " ({$detail})" : '';
+                $detailEn = $detail !== '' ? " ({$detail})" : '';
 
                 return $lang === 'am'
-                    ? "ሰላም! የ{$v['childName']} የትምህርት ክፍያ አልተከፈለም{$noteAm}። እባክዎ ወደ ትምህርት ቤት ይምጡ ወይም ይደውሉ: {$v['schoolPhone']} — {$v['schoolName']}"
-                    : "Hello! Tuition for {$v['childName']} is unpaid{$noteEn}. Please come to the school or call: {$v['schoolPhone']} — {$v['schoolName']}";
+                    ? "ሰላም! የ{$v['childName']} የትምህርት ክፍያ አልተከፈለም{$detailAm}። እባክዎ ወደ ትምህርት ቤት ይምጡ ወይም ይደውሉ: {$v['schoolPhone']} — {$v['schoolName']}"
+                    : "Hello! Tuition for {$v['childName']} is unpaid{$detailEn}. Please come to the school or call: {$v['schoolPhone']} — {$v['schoolName']}";
             },
         ];
 

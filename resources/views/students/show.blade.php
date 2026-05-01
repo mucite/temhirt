@@ -105,36 +105,83 @@
         </div>
       </form>
 
-      {{-- Tuition reminder: principal-only. Owns BOTH the state edit
-           (toggle + note) and the actual send action — folded into one
-           tab so there's exactly one place to manage tuition. --}}
+      {{-- Tuition: principal-only, period-aware. Replaces the old
+           binary toggle with a list of unpaid periods (each clearable
+           individually), an "Add overdue period" form to add new ones,
+           a short paid-history tail, and the reminder-send action.
+           Manages everything in one place. --}}
       @if ($me->isPrincipal())
-        <div x-show="tab==='tuition'" class="space-y-4" style="display:none">
-          <form method="POST" action="{{ route('students.tuition', $profile->id) }}" class="space-y-3"
-                x-data="{ overdue: {{ $profile->tuition_overdue ? 'true' : 'false' }} }">
-            @csrf
-            {{-- Hidden 0 wins when the checkbox is unchecked: HTML omits
-                 unchecked checkboxes from the POST entirely, which would
-                 otherwise fail the `overdue: required|boolean` validation
-                 and silently leave the row stuck at the previous value. --}}
-            <input type="hidden" name="overdue" value="0">
-            <label class="flex items-center gap-3 cursor-pointer">
-              <input type="checkbox" name="overdue" value="1" x-model="overdue"
-                     class="w-4 h-4 rounded border-[var(--color-border)] text-[var(--color-accent)] focus:ring-[var(--color-accent)]/30">
-              <span class="text-sm text-[var(--color-ink)]">{{ __('stu.tuition.markOverdue') }}</span>
-            </label>
-            <div x-show="overdue" x-collapse>
-              <textarea name="note" rows="2" maxlength="200"
-                        placeholder="{{ __('stu.tuition.note.placeholder') }}"
-                        class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                               px-3 py-2 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">{{ $profile->tuition_note }}</textarea>
+        <div x-show="tab==='tuition'" class="space-y-5" style="display:none">
+
+          {{-- Unpaid periods list. Each period is a separate row with
+               its own "Mark paid" form so partial payments work
+               cleanly: parent paid April but not May → close April,
+               leave May. --}}
+          @if ($unpaidPeriods->isEmpty())
+            <div class="text-sm text-[var(--color-ink-muted)] italic">
+              {{ __('stu.tuition.noUnpaidPeriods') }}
             </div>
+          @else
+            <div>
+              <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">
+                {{ __('stu.tuition.unpaidHeading', ['count' => $unpaidPeriods->count()]) }}
+              </div>
+              <div class="space-y-2">
+                @foreach ($unpaidPeriods as $p)
+                  <div class="flex items-center justify-between gap-3 bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 rounded-[var(--radius-md)] px-3 py-2">
+                    <div class="min-w-0 flex-1">
+                      <div class="text-sm text-[var(--color-ink)] font-medium truncate">{{ $p->period_label }}</div>
+                      <div class="text-[11px] text-[var(--color-ink-muted)]">
+                        {{ __('stu.tuition.markedAt', ['date' => ec_date($p->marked_at, 'date')]) }}
+                        @if ($p->note)
+                          · <span class="text-[var(--color-ink-subtle)]">{{ $p->note }}</span>
+                        @endif
+                      </div>
+                    </div>
+                    <form method="POST" action="{{ route('students.tuition.clearPeriod', $p->id) }}" class="shrink-0">
+                      @csrf
+                      <x-confirm
+                        :title="__('stu.tuition.period.confirmClearTitle')"
+                        :message="__('stu.tuition.period.confirmClearMessage', ['period' => $p->period_label])"
+                        :confirmText="__('stu.tuition.period.markPaid')"
+                        :cancelText="__('btn.cancel')"
+                        size="sm"
+                        variant="accent"
+                        icon="check"
+                      >{{ __('stu.tuition.period.markPaid') }}</x-confirm>
+                    </form>
+                  </div>
+                @endforeach
+              </div>
+            </div>
+          @endif
+
+          {{-- Add a new overdue period. Free-form label so EC ("ሚያዝያ
+               2018"), GC ("April 2026"), and term-style ("Term 1") all
+               work. Optional note for context the SMS won't carry but
+               the audit will. --}}
+          <form method="POST" action="{{ route('students.tuition.addPeriod', $profile->id) }}" class="space-y-2">
+            @csrf
+            <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)]">
+              {{ __('stu.tuition.addPeriod.heading') }}
+            </div>
+            <input type="text" name="period_label" maxlength="64" required minlength="1"
+                   placeholder="{{ __('stu.tuition.addPeriod.labelPlaceholder') }}"
+                   class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                          px-3 py-2 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+            <textarea name="note" rows="2" maxlength="200"
+                      placeholder="{{ __('stu.tuition.addPeriod.notePlaceholder') }}"
+                      class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                             px-3 py-2 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
             <div class="flex justify-end">
-              <x-button type="submit" size="sm" variant="secondary">{{ __('btn.save') }}</x-button>
+              <x-button type="submit" size="sm" variant="secondary">
+                {{ __('stu.tuition.addPeriod.cta') }}
+              </x-button>
             </div>
           </form>
 
-          @if ($profile->tuition_overdue)
+          {{-- Send reminder action — only when there's something owed. --}}
+          @if ($unpaidPeriods->isNotEmpty())
             <div class="border-t border-[var(--color-border)] pt-4">
               <form method="POST" action="{{ route('students.tuition.reminder', $profile->id) }}">
                 @csrf
@@ -148,10 +195,26 @@
                 </div>
               </form>
             </div>
-          @else
-            <div class="border-t border-[var(--color-border)] pt-4">
-              <p class="text-xs text-[var(--color-ink-subtle)]">{{ __('stu.tuition.reminder.lockedHint') }}</p>
-            </div>
+          @endif
+
+          {{-- Paid history. Quiet, foldable, last 10 — proves to the
+               principal at a glance "yes, May 2026 was cleared on
+               2026-06-03." Helpful at parent meetings. --}}
+          @if ($paidPeriods->isNotEmpty())
+            <details class="text-xs">
+              <summary class="cursor-pointer text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
+                {{ __('stu.tuition.paidHistoryHeading', ['count' => $paidPeriods->count()]) }}
+              </summary>
+              <div class="mt-2 space-y-1">
+                @foreach ($paidPeriods as $p)
+                  <div class="text-[11px] text-[var(--color-ink-subtle)] pl-3 border-l border-[var(--color-border)]">
+                    <span class="text-[var(--color-success)]">✓</span>
+                    {{ $p->period_label }}
+                    · {{ __('stu.tuition.paidOn', ['date' => ec_date($p->cleared_at, 'date')]) }}
+                  </div>
+                @endforeach
+              </div>
+            </details>
           @endif
         </div>
       @endif

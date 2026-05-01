@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\TuitionPeriod;
 use App\Support\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,7 +44,7 @@ class StudentsBulkClearTuitionTest extends TestCase
 
     private function overdueStudent(string $schoolId, string $name = 'Liya'): Student
     {
-        return Student::create([
+        $student = Student::create([
             'id' => (string) Str::uuid(),
             'school_id' => $schoolId,
             'class_id' => $this->classFor($schoolId)->id,
@@ -55,6 +56,19 @@ class StudentsBulkClearTuitionTest extends TestCase
             'tuition_note' => 'Term 1 + Term 2',
             'is_active' => true,
         ]);
+
+        // Period rows accompany the boolean — the new model treats
+        // periods as the source of truth, so a test student that's
+        // tuition_overdue but has no period rows is malformed state.
+        TuitionPeriod::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $schoolId,
+            'student_id' => $student->id,
+            'period_label' => 'Outstanding',
+            'marked_at' => now(),
+        ]);
+
+        return $student;
     }
 
     public function test_principal_can_bulk_clear_overdue_students(): void

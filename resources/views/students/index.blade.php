@@ -101,6 +101,54 @@
     </form>
   @endif
 
+  {{-- Bulk-add overdue period — collapsed by default; principal opens
+       it once a month to mark every active student in the current
+       class overdue for the new period. The "select students"
+       semantics are class-scoped (whatever the active class shows)
+       which matches the realistic monthly-billing workflow: at the
+       start of May, the office opens Grade 4A and clicks one button. --}}
+  @if ($isPrincipal && $isClassActive = (bool) ($activeClass = request()->attributes->get('activeClass')))
+    @php
+      $activeRoster = $students->where('is_active', true);
+    @endphp
+    @if ($activeRoster->isNotEmpty())
+      <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] mb-4">
+        <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
+          <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('stu.tuition.bulkAdd.heading') }}</span>
+          <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
+        </summary>
+        <form method="POST" action="{{ route('students.tuition.addPeriodBulk') }}" class="px-4 pb-4 pt-1 space-y-2">
+          @csrf
+          @foreach ($activeRoster as $rs)
+            <input type="hidden" name="student_ids[]" value="{{ $rs->id }}">
+          @endforeach
+          <input type="text" name="period_label" maxlength="64" required minlength="1"
+                 placeholder="{{ __('stu.tuition.bulkAdd.labelPlaceholder') }}"
+                 class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
+                        px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+          <textarea name="note" rows="2" maxlength="200"
+                    placeholder="{{ __('stu.tuition.addPeriod.notePlaceholder') }}"
+                    class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
+                           px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <span class="text-xs text-[var(--color-ink-muted)]">
+              {{ __('stu.tuition.bulkAdd.scope', ['count' => $activeRoster->count(), 'class' => $activeClass->name]) }}
+            </span>
+            <x-confirm
+              :title="__('stu.tuition.bulkAdd.confirmTitle')"
+              :message="__('stu.tuition.bulkAdd.confirmMessage')"
+              :confirmText="__('stu.tuition.bulkAdd.cta')"
+              :cancelText="__('btn.cancel')"
+              size="sm"
+              variant="warning"
+              icon="alert"
+            >{{ __('stu.tuition.bulkAdd.cta') }}</x-confirm>
+          </div>
+        </form>
+      </details>
+    @endif
+  @endif
+
   @if ($isPrincipal && $overdueCount > 0)
     @if ($allCooldowned)
       {{-- Every overdue parent already got a reminder in the last 24h.
@@ -172,7 +220,16 @@
           <div class="hidden sm:flex items-center gap-2 shrink-0">
             <x-badge>{{ $s->class_->name ?? '' }}</x-badge>
             @if ($s->tuition_overdue)
-              <x-badge variant="danger">{{ __('stu.tuition.overdue') }}</x-badge>
+              {{-- Period-count badge: "Overdue · 2 periods" when more
+                   than one period is outstanding, plain "Overdue" when
+                   it's a single period (or legacy data without rows).
+                   Tells the principal at a glance whether this is a
+                   one-month vs accumulating-debt situation. --}}
+              <x-badge variant="danger">
+                {{ ($s->overdue_period_count ?? 0) > 1
+                  ? __('stu.tuition.overdueWithCount', ['count' => $s->overdue_period_count])
+                  : __('stu.tuition.overdue') }}
+              </x-badge>
               @if (! empty($s->fee_reminded_at))
                 {{-- Cooldown-active marker. The actual SMS layer will
                      skip a re-send within 24h; surface that here so

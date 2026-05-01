@@ -149,8 +149,9 @@ class DemoSeeder extends Seeder
                 continue;
             }
 
+            $studentId = (string) Str::uuid();
             Student::create([
-                'id' => (string) Str::uuid(),
+                'id' => $studentId,
                 'school_id' => $schoolId,
                 'class_id' => $classId,
                 'name' => $name,
@@ -160,6 +161,39 @@ class DemoSeeder extends Seeder
                 'tuition_overdue' => $overdue,
                 'is_active' => true,
             ]);
+
+            // For the overdue students, also seed two unpaid periods
+            // (last month + this month) so the period-aware UI has
+            // something realistic to render in the demo. A school
+            // billing monthly with two months owing is the typical
+            // sales-call shape — not an empty list, not a one-off.
+            if ($overdue) {
+                $now = now();
+                DB::table('tuition_periods')->insert([
+                    [
+                        'id' => (string) Str::uuid(),
+                        'school_id' => $schoolId,
+                        'student_id' => $studentId,
+                        'period_label' => $now->copy()->subMonth()->format('F Y'),
+                        'note' => null,
+                        'marked_at' => $now->copy()->subMonth()->startOfMonth(),
+                        'cleared_at' => null,
+                        'cleared_by' => null,
+                        'created_at' => $now,
+                    ],
+                    [
+                        'id' => (string) Str::uuid(),
+                        'school_id' => $schoolId,
+                        'student_id' => $studentId,
+                        'period_label' => $now->format('F Y'),
+                        'note' => null,
+                        'marked_at' => $now->startOfMonth(),
+                        'cleared_at' => null,
+                        'cleared_by' => null,
+                        'created_at' => $now,
+                    ],
+                ]);
+            }
         }
 
         $this->command?->info('Demo principal:    hiwot@boleprimary.et / changeme123');

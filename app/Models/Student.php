@@ -52,6 +52,18 @@ class Student extends Model
     }
 
     /**
+     * All tuition periods this student has ever owed, paid or unpaid.
+     * Filter `->whereNull('cleared_at')` for currently outstanding;
+     * `->whereNotNull('cleared_at')` for the payment history. The
+     * boolean students.tuition_overdue is a denormalized index of
+     * "any uncleared periods exist" — derived from this relation.
+     */
+    public function tuitionPeriods(): HasMany
+    {
+        return $this->hasMany(TuitionPeriod::class);
+    }
+
+    /**
      * Build the recipient dict that SmsService::sendPerRecipient (and the
      * broadcast path, which ignores the extra keys) expects. The mapping
      * `parent_* → recipient_*` was previously written inline in three

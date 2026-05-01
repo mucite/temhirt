@@ -200,6 +200,15 @@ Route::middleware('auth.school')->group(function () {
         ->name('students.tuition.reminder');
     Route::post('/students/tuition/clear-bulk', [StudentsController::class, 'clearTuitionBulk'])
         ->name('students.tuition.clearBulk');
+    // Per-period tuition routes — the realistic flow for a school
+    // billing monthly. Add a period to one student, mark one period
+    // paid, or bulk-add the same period to many students at once.
+    Route::post('/students/{student}/tuition/period', [StudentsController::class, 'addTuitionPeriod'])
+        ->name('students.tuition.addPeriod');
+    Route::post('/students/tuition/period/{period}/clear', [StudentsController::class, 'clearTuitionPeriod'])
+        ->name('students.tuition.clearPeriod');
+    Route::post('/students/tuition/period/bulk', [StudentsController::class, 'addTuitionPeriodBulk'])
+        ->name('students.tuition.addPeriodBulk');
     Route::post('/students/tuition/reminders', [StudentsController::class, 'sendTuitionRemindersBulk'])
         ->middleware('throttle:6,60')
         ->name('students.tuition.reminders');
