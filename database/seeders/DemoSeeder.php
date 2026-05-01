@@ -6,6 +6,7 @@ use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\EthiopianDate;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -163,18 +164,29 @@ class DemoSeeder extends Seeder
             ]);
 
             // For the overdue students, also seed two unpaid periods
-            // (last month + this month) so the period-aware UI has
-            // something realistic to render in the demo. A school
-            // billing monthly with two months owing is the typical
-            // sales-call shape — not an empty list, not a one-off.
+            // (last EC month + this EC month) so the period-aware UI
+            // has something realistic to render in the demo. The
+            // labels use Ethiopian Calendar months — same convention
+            // as every other date surface in the app — so a sales
+            // call shows what a real school would actually type.
             if ($overdue) {
                 $now = now();
+                $ecMonths = EthiopianDate::monthNames('en');
+                [$ecY, $ecM] = EthiopianDate::nowEc();
+
+                // Previous EC month with year wrap. EC has 13 months
+                // (Meskerem=1 … Pagume=13); the % rather than naive
+                // subtraction keeps the wrap correct on a Meskerem
+                // seed run.
+                $prevMonth = $ecM === 1 ? 13 : $ecM - 1;
+                $prevYear = $ecM === 1 ? $ecY - 1 : $ecY;
+
                 DB::table('tuition_periods')->insert([
                     [
                         'id' => (string) Str::uuid(),
                         'school_id' => $schoolId,
                         'student_id' => $studentId,
-                        'period_label' => $now->copy()->subMonth()->format('F Y'),
+                        'period_label' => "{$ecMonths[$prevMonth]} {$prevYear}",
                         'note' => null,
                         'marked_at' => $now->copy()->subMonth()->startOfMonth(),
                         'cleared_at' => null,
@@ -185,7 +197,7 @@ class DemoSeeder extends Seeder
                         'id' => (string) Str::uuid(),
                         'school_id' => $schoolId,
                         'student_id' => $studentId,
-                        'period_label' => $now->format('F Y'),
+                        'period_label' => "{$ecMonths[$ecM]} {$ecY}",
                         'note' => null,
                         'marked_at' => $now->startOfMonth(),
                         'cleared_at' => null,
