@@ -153,11 +153,12 @@
         'publisher' => ['@type' => 'Organization', 'name' => 'Temhirt by Easymaz', 'url' => $base.'/'],
       ],
       // HowTo — Google sometimes promotes this as a step-by-step rich result.
+      // Five steps: signup → verify → roster → invite → first SMS.
       [
         '@context' => 'https://schema.org', '@type' => 'HowTo',
         'name' => __('landing.how.title'), 'description' => __('landing.how.subtitle'),
-        'totalTime' => 'PT15M',
-        'step' => collect([1, 2, 3])->map(fn ($n) => [
+        'totalTime' => 'PT30M',
+        'step' => collect([1, 2, 3, 4, 5])->map(fn ($n) => [
           '@type' => 'HowToStep', 'position' => $n,
           'name' => __("landing.how.step{$n}.title"),
           'text' => __("landing.how.step{$n}.desc"),
@@ -477,7 +478,11 @@
     </div>
   </section>
 
-  {{-- ── How it works — vertical timeline ──────────────────── --}}
+  {{-- ── How it works — 5-step day-1 timeline ──────────────────
+       Five visible steps because that's the actual onboarding shape:
+       signup → verify → roster → invite → first SMS. The vertical
+       step-rail (the dotted spine + numbered nodes) is a single CSS
+       construct so it scales naturally across viewport widths. --}}
   <section id="how" class="max-w-3xl mx-auto px-6 py-24">
     <div class="text-center mb-12">
       <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
@@ -488,7 +493,7 @@
     </div>
 
     <ol class="step-rail space-y-8">
-      @foreach ([1, 2, 3] as $n)
+      @foreach ([1, 2, 3, 4, 5] as $n)
         <li class="flex gap-6 items-start">
           <div class="relative z-10 flex-shrink-0 w-9 h-9 rounded-full bg-[var(--color-bg)]
                       border-2 border-[var(--color-accent)] text-[var(--color-accent)]
@@ -502,6 +507,91 @@
         </li>
       @endforeach
     </ol>
+  </section>
+
+  {{-- ── Who does what — three role cards ────────────────────
+       Sits between #how (what happens) and #pricing (what it costs).
+       Buyers want to know "what will my staff actually have to do?"
+       before they get to the price tag — this answers that.
+       Cards use the same accent / ink / success palette as the rest
+       of the page; we deliberately did NOT introduce a gold/teal
+       palette here to keep the visual identity tight. --}}
+  <section id="roles" class="max-w-6xl mx-auto px-6 py-24">
+    <div class="text-center max-w-2xl mx-auto mb-12">
+      <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+        {{ __('landing.roles.eyebrow') }}
+      </div>
+      <h2 class="font-serif text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.roles.title') }}</h2>
+      <p class="text-[var(--color-ink-muted)] mt-4 leading-relaxed">{{ __('landing.roles.subtitle') }}</p>
+    </div>
+
+    @php
+      // Three role cards, three bullets each — symmetric on purpose so
+      // the eye doesn't read one column as "more work" than another.
+      // Icons replace the letter-avatar pattern; the role-tinted soft
+      // background gives each card its own identity without resorting
+      // to four different palettes. Translation keys land in
+      // lang/{am,en}.json under landing.roles.{key}.{name,am,cadence,bN.{title,desc}}.
+      $roles = [
+        [
+          'key' => 'principal',
+          'icon' => 'settings',
+          'tint' => 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]',
+          'pillTint' => 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]',
+        ],
+        [
+          'key' => 'teachers',
+          'icon' => 'users',
+          'tint' => 'bg-[var(--color-elevated)] text-[var(--color-ink)]',
+          'pillTint' => 'bg-[var(--color-elevated)] text-[var(--color-ink-muted)]',
+        ],
+        [
+          'key' => 'parents',
+          'icon' => 'message',
+          'tint' => 'bg-[var(--color-success-bg)] text-[var(--color-success)]',
+          'pillTint' => 'bg-[var(--color-success-bg)] text-[var(--color-success)]',
+        ],
+      ];
+    @endphp
+
+    <div class="grid md:grid-cols-3 gap-6">
+      @foreach ($roles as $role)
+        <article class="bg-[var(--color-surface)] border border-[var(--color-border)]
+                        rounded-[var(--radius-lg)] p-7 shadow-sm flex flex-col gap-5
+                        hover:border-[var(--color-ink-faint)] transition-colors">
+          <header class="flex items-start gap-4">
+            <div class="w-11 h-11 rounded-[var(--radius-md)] flex items-center justify-center
+                        flex-shrink-0 {{ $role['tint'] }}">
+              <x-icon :name="$role['icon']" class="w-5 h-5" />
+            </div>
+            <div class="min-w-0 flex-1">
+              <h3 class="font-serif text-xl text-[var(--color-ink)] leading-tight">{{ __("landing.roles.{$role['key']}.name") }}</h3>
+              <div class="text-sm text-[var(--color-ink-muted)] mt-0.5 truncate">{{ __("landing.roles.{$role['key']}.am") }}</div>
+            </div>
+          </header>
+
+          <span class="self-start inline-flex items-center gap-1.5 px-3 py-1
+                       rounded-[var(--radius-sm)] text-xs font-medium {{ $role['pillTint'] }}">
+            {{ __("landing.roles.{$role['key']}.cadence") }}
+          </span>
+
+          <ul class="flex flex-col gap-4">
+            @for ($i = 1; $i <= 3; $i++)
+              <li class="flex items-start gap-3">
+                <span class="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-success-bg)]
+                             text-[var(--color-success)] flex items-center justify-center mt-0.5">
+                  <x-icon name="check" class="w-3 h-3" />
+                </span>
+                <div class="flex-1 min-w-0">
+                  <div class="font-medium text-sm text-[var(--color-ink)] leading-snug">{{ __("landing.roles.{$role['key']}.b{$i}.title") }}</div>
+                  <div class="text-xs text-[var(--color-ink-muted)] mt-1 leading-relaxed">{{ __("landing.roles.{$role['key']}.b{$i}.desc") }}</div>
+                </div>
+              </li>
+            @endfor
+          </ul>
+        </article>
+      @endforeach
+    </div>
   </section>
 
   {{-- ── Pricing — single confident card ───────────────────── --}}
