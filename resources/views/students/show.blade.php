@@ -132,7 +132,7 @@
                     <div class="min-w-0 flex-1">
                       <div class="text-sm text-[var(--color-ink)] font-medium truncate">{{ $p->period_label }}</div>
                       <div class="text-[11px] text-[var(--color-ink-muted)]">
-                        {{ __('stu.tuition.markedAt', ['date' => ec_date($p->marked_at, 'date')]) }}
+                        {{ __('stu.tuition.markedAt', ['date' => ec_date($p->marked_at, 'long')]) }}
                         @if ($p->note)
                           · <span class="text-[var(--color-ink-subtle)]">{{ $p->note }}</span>
                         @endif
@@ -210,7 +210,7 @@
                   <div class="text-[11px] text-[var(--color-ink-subtle)] pl-3 border-l border-[var(--color-border)]">
                     <span class="text-[var(--color-success)]">✓</span>
                     {{ $p->period_label }}
-                    · {{ __('stu.tuition.paidOn', ['date' => ec_date($p->cleared_at, 'date')]) }}
+                    · {{ __('stu.tuition.paidOn', ['date' => ec_date($p->cleared_at, 'long')]) }}
                   </div>
                 @endforeach
               </div>

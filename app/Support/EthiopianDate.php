@@ -74,6 +74,17 @@ final class EthiopianDate
         $native->setTimezone(new DateTimeZone('Africa/Addis_Ababa'));
         $eth = new EthDateTime($native);
 
+        // Refuse unknown styles loudly. Pre-fix, an unknown value
+        // ('date', 'medium', whatever) silently fell through to the
+        // `default => $style` branch on the Amharic path — Andegna
+        // then parsed each character as a date-format token, producing
+        // nonsense like "23ውደቀት30የምስራቅ አፍሪካ ሰዓት" when someone passed
+        // 'date'. Throwing here makes the typo visible in dev / tests
+        // instead of silently rendering gibberish in production.
+        if (! in_array($style, ['long', 'short', 'date_time', 'weekday'], true)) {
+            throw new \InvalidArgumentException("Unknown ec_date style: {$style}. Use one of: long, short, date_time, weekday.");
+        }
+
         // Amharic: let Andegna do the whole format with its own textual day
         // and month names.
         if ($locale === 'am') {
@@ -82,7 +93,6 @@ final class EthiopianDate
                 'short' => 'j/n/Y',
                 'date_time' => 'j/n/Y, H:i',
                 'weekday' => 'l፣ F j',
-                default => $style,
             };
 
             return $eth->format($spec);
@@ -103,7 +113,6 @@ final class EthiopianDate
             'short' => "{$day}/{$monthNo}/{$year}",
             'date_time' => "{$day}/{$monthNo}/{$year}, {$time}",
             'weekday' => "{$wdayEn}, {$monthEn} {$day}",
-            default => "{$day}/{$monthNo}/{$year}",
         };
     }
 
