@@ -55,21 +55,15 @@ final class AfroGateway implements SmsGateway
             }
 
             // AfroMessage returned a 2xx HTTP but acknowledge != success.
-            // Walk the response shape for a human-readable reason; fall
-            // through to a payload snippet if nothing expected matches
-            // — much better than the old "status 200" mystery message.
-            $reason = $data['response']['errors'][0]['description']
-                ?? $data['response']['errors'][0]['message']
-                ?? $data['response']['error']
-                ?? $data['message']
-                ?? $data['error']
-                ?? null;
+            // Walk the response shape; AfroMessage's actual error
+            // payload (per their /api/send 200-error response) puts a
+            // bare string into response.errors[]:
+            //   {"acknowledge":"error","response":{"errors":["…"]}}
+            // Older variants and other endpoints used objects with
+            // .description/.message; we still handle those.
+            $reason = self::extractAfroError($data);
 
             if ($reason === null) {
-                // Log the full payload so we can teach the parser the
-                // shape AfroMessage is actually using here, then fall
-                // back to a snippet so the principal at least sees what
-                // came back.
                 Log::warning('[SMS] provider rejected with unrecognised payload', [
                     'status' => $res->status(),
                     'payload' => $data,
@@ -138,15 +132,9 @@ final class AfroGateway implements SmsGateway
                 ];
             }
 
-            // Same broader walk + payload-snippet fallback as the
-            // single-send path — see send() for the rationale.
-            $reason = $data['response']['errors'][0]['description']
-                ?? $data['response']['errors'][0]['message']
-                ?? $data['response']['error']
-                ?? $data['response']['message']
-                ?? $data['message']
-                ?? $data['error']
-                ?? null;
+            // Same shared parser as the single-send path — see send()
+            // and extractAfroError().
+            $reason = self::extractAfroError($data);
 
             if ($reason === null) {
                 Log::warning('[SMS] provider bulk rejected with unrecognised payload', [
@@ -161,5 +149,59 @@ final class AfroGateway implements SmsGateway
         } catch (\Throwable $e) {
             return ['success' => false, 'error' => $e->getMessage()];
         }
+    }
+
+    /**
+     * Extract a human-readable rejection reason from an AfroMessage
+     * "acknowledge != success" payload. Handles every shape we've
+     * actually observed:
+     *
+     *   {response: {errors: ["sender id invalid…"]}}        ← /api/send 200-error
+     *   {response: {errors: [{description: "…"}]}}           ← older variants
+     *   {response: {errors: [{message: "…"}]}}               ← bulk endpoint
+     *   {response: {error: "…"}} | {response: {message: "…"}} ← occasionally
+     *   {message: "…"} | {error: "…"}                        ← fall-throughs
+     *
+     * Returns null when the payload uses a shape we don't recognise;
+     * the caller logs the full payload + dumps a snippet into the
+     * error_message so we can teach this method the new shape.
+     *
+     * @param  array<mixed>  $data
+     */
+    private static function extractAfroError(array $data): ?string
+    {
+        $resp = $data['response'] ?? null;
+        $errors = is_array($resp) ? ($resp['errors'] ?? null) : null;
+
+        if (is_array($errors) && ! empty($errors)) {
+            $first = $errors[0];
+            if (is_string($first) && $first !== '') {
+                return $first;
+            }
+            if (is_array($first)) {
+                $fromObj = $first['description'] ?? $first['message'] ?? null;
+                if (is_string($fromObj) && $fromObj !== '') {
+                    return $fromObj;
+                }
+            }
+        }
+        if (is_string($errors) && $errors !== '') {
+            return $errors;
+        }
+
+        foreach (['error', 'message'] as $key) {
+            $v = is_array($resp) ? ($resp[$key] ?? null) : null;
+            if (is_string($v) && $v !== '') {
+                return $v;
+            }
+        }
+        foreach (['message', 'error'] as $key) {
+            $v = $data[$key] ?? null;
+            if (is_string($v) && $v !== '') {
+                return $v;
+            }
+        }
+
+        return null;
     }
 }
