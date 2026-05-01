@@ -30,7 +30,24 @@ php artisan migrate --seed       # seeds a demo school + super-admin
 php artisan serve                # http://localhost:8000
 ```
 
-Demo login: `hiwot@boleprimary.et / changeme123` (principal, full feature set).
+### Seeded logins (every password is `changeme123`)
+
+| Role | Email | School | Demos |
+|---|---|---|---|
+| Super admin | `admin@temhirt.et` | platform-admin | `/admin` panel — KYC, top-ups, sender IDs, billing levers |
+| Principal | `hiwot@boleprimary.et` | Bole Primary | Full principal dashboard — buyer's POV |
+| Head teacher | `head@boleprimary.et` | Bole Primary | Homeroom of Grade 4A — daily attendance, class-wide announcements |
+| Subject teacher | `teacher@boleprimary.et` | Bole Primary | Math + Science only — constrained subject-teacher view |
+
+**Provisioning a new platform admin** (support hire, BD, ops):
+
+```bash
+php artisan admin:create helen@easymaz.et "Helen / BD" 0911555444
+# Auto-generates a 16-char temp password and prints it once.
+# Pass --password=<value> to supply your own.
+```
+
+The new admin lands under `school_id=platform-admin` with `role=super_admin`, phone + email pre-verified. They must enrol TOTP at `/admin/security` on first login — the SuperAdmin middleware refuses every other route until 2FA is set up. Refuses duplicate emails (won't silently rotate someone's password). See `tests/Feature/AdminCreateCommandTest.php` for the full contract.
 
 ## Local quality gate
 
