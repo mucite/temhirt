@@ -526,69 +526,52 @@
     </div>
 
     @php
-      // Three role cards, three bullets each — symmetric on purpose so
-      // the eye doesn't read one column as "more work" than another.
-      // Icons replace the letter-avatar pattern; the role-tinted soft
-      // background gives each card its own identity without resorting
-      // to four different palettes. Translation keys land in
-      // lang/{am,en}.json under landing.roles.{key}.{name,am,cadence,bN.{title,desc}}.
+      // Three role cards in lockstep with the pricing-card design
+      // language: same p-8 padding, same border-t divider before the
+      // bullet block, same plain ✓ glyph, same shadow-sm, same hover
+      // border. The cadence sits as a small role-tinted badge in the
+      // header — mirrors the "14 days free" green badge that sits
+      // alongside SCHOOL PASS. Decorative icon backdrops, doubled
+      // separators, and the heavier checkmark bubble have been
+      // stripped out to match the school-pass restraint.
       $roles = [
-        [
-          'key' => 'principal',
-          'icon' => 'settings',
-          'tint' => 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]',
-          'pillTint' => 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]',
-        ],
-        [
-          'key' => 'teachers',
-          'icon' => 'users',
-          'tint' => 'bg-[var(--color-elevated)] text-[var(--color-ink)]',
-          'pillTint' => 'bg-[var(--color-elevated)] text-[var(--color-ink-muted)]',
-        ],
-        [
-          'key' => 'parents',
-          'icon' => 'message',
-          'tint' => 'bg-[var(--color-success-bg)] text-[var(--color-success)]',
-          'pillTint' => 'bg-[var(--color-success-bg)] text-[var(--color-success)]',
-        ],
+        ['key' => 'principal', 'badge' => 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'],
+        ['key' => 'teachers',  'badge' => 'bg-[var(--color-elevated)] text-[var(--color-ink-muted)]'],
+        ['key' => 'parents',   'badge' => 'bg-[var(--color-success-bg)] text-[var(--color-success)]'],
       ];
     @endphp
 
     <div class="grid md:grid-cols-3 gap-6">
       @foreach ($roles as $role)
         <article class="bg-[var(--color-surface)] border border-[var(--color-border)]
-                        rounded-[var(--radius-lg)] p-7 shadow-sm flex flex-col gap-5
+                        rounded-[var(--radius-lg)] p-8 shadow-sm
                         hover:border-[var(--color-ink-faint)] transition-colors">
-          <header class="flex items-start gap-4">
-            <div class="w-11 h-11 rounded-[var(--radius-md)] flex items-center justify-center
-                        flex-shrink-0 {{ $role['tint'] }}">
-              <x-icon :name="$role['icon']" class="w-5 h-5" />
+          {{-- Header: eyebrow gloss + cadence pill on one row, big
+               serif name underneath — same shape as the pricing card's
+               (LABEL · BADGE) → big number layout. --}}
+          <div class="flex items-baseline justify-between gap-3">
+            <div class="font-mono text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] truncate">
+              {{ __("landing.roles.{$role['key']}.am") }}
             </div>
-            <div class="min-w-0 flex-1">
-              <h3 class="font-serif text-xl text-[var(--color-ink)] leading-tight">{{ __("landing.roles.{$role['key']}.name") }}</h3>
-              <div class="text-sm text-[var(--color-ink-muted)] mt-0.5 truncate">{{ __("landing.roles.{$role['key']}.am") }}</div>
+            <div class="text-[10px] uppercase tracking-wider {{ $role['badge'] }} px-2 py-0.5 rounded-full whitespace-nowrap">
+              {{ __("landing.roles.{$role['key']}.cadence") }}
             </div>
-          </header>
+          </div>
+          <div class="font-serif mt-2 mb-6 text-3xl text-[var(--color-ink)] leading-tight">
+            {{ __("landing.roles.{$role['key']}.name") }}
+          </div>
 
-          <span class="self-start inline-flex items-center gap-1.5 px-3 py-1
-                       rounded-[var(--radius-sm)] text-xs font-medium {{ $role['pillTint'] }}">
-            {{ __("landing.roles.{$role['key']}.cadence") }}
-          </span>
-
-          <ul class="flex flex-col gap-4">
+          <div class="border-t border-[var(--color-border)] pt-5 space-y-4">
             @for ($i = 1; $i <= 3; $i++)
-              <li class="flex items-start gap-3">
-                <span class="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-success-bg)]
-                             text-[var(--color-success)] flex items-center justify-center mt-0.5">
-                  <x-icon name="check" class="w-3 h-3" />
-                </span>
+              <div class="flex items-start gap-2.5 text-sm text-[var(--color-ink)]">
+                <span class="text-[var(--color-success)] flex-shrink-0 mt-0.5">✓</span>
                 <div class="flex-1 min-w-0">
-                  <div class="font-medium text-sm text-[var(--color-ink)] leading-snug">{{ __("landing.roles.{$role['key']}.b{$i}.title") }}</div>
+                  <div class="font-medium leading-snug">{{ __("landing.roles.{$role['key']}.b{$i}.title") }}</div>
                   <div class="text-xs text-[var(--color-ink-muted)] mt-1 leading-relaxed">{{ __("landing.roles.{$role['key']}.b{$i}.desc") }}</div>
                 </div>
-              </li>
+              </div>
             @endfor
-          </ul>
+          </div>
         </article>
       @endforeach
     </div>
