@@ -28,3 +28,5 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+.DS_Store
+/onboarding_flow.html
