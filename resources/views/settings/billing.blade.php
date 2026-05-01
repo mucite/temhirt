@@ -161,7 +161,10 @@
       $lines = array_filter(array_map('trim', explode("\n", $me->school->kyc_notes)));
       $last  = end($lines);
       // Format is "[YYYY-MM-DD HH:MM] rejected by Name: reason text".
-      if ($last && preg_match('/:\s*(.+)$/', $last, $m)) {
+      // Anchor past the timestamp bracket so the HH:MM colon doesn't
+      // get matched as the reason separator (otherwise the displayed
+      // "reason" reads "07] rejected by Name: real reason").
+      if ($last && preg_match('/^\[[^\]]+\][^:]*:\s*(.+)$/', $last, $m)) {
         $rejectReason = $m[1];
       }
     }
@@ -171,6 +174,10 @@
     <div class="mt-5 text-sm text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3 py-2">
       <div class="font-medium mb-0.5">{{ __('bill.kycRejected.title') }}</div>
       <div>{{ __('bill.kycRejected.body', ['reason' => $rejectReason ?? __('bill.kycRejected.noReason')]) }}</div>
+      <a href="{{ route('settings.school') }}#kyc"
+         class="inline-block mt-2 font-medium text-[var(--color-danger)] hover:underline">
+        {{ __('bill.kycRejected.cta') }} →
+      </a>
     </div>
   @elseif (! $kycVerified)
     <div class="mt-5 text-sm text-[var(--color-warning)] bg-[var(--color-warning-bg)] border border-[var(--color-warning)]/20 rounded-md px-3 py-2">

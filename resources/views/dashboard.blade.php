@@ -152,7 +152,7 @@
       <div class="text-xs text-[var(--color-ink-muted)]">
         {{ __('dash.bill.queuedSmsSolo', ['count' => number_format($queuedSmsCount)]) }}
       </div>
-      <a href="{{ route('sms-log') }}"
+      <a href="{{ route('sms-log', ['status' => 'scheduled']) }}"
          class="text-xs font-medium text-[var(--color-accent)] hover:underline shrink-0">
         {{ __('dash.bill.queuedSmsCta') }} →
       </a>

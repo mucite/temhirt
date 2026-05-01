@@ -131,8 +131,19 @@ class SmsLogController extends Controller
             if ($allowedRelated !== null) {
                 $query->whereIn('related_id', $allowedRelated);
             }
+            // Active-class narrowing is a browse affordance for completed
+            // traffic. Scheduled rows often carry related_id = null
+            // (broadcasts, billing notices) and are a school-level signal —
+            // hiding them when an active class is set creates a divergence
+            // with the dashboard's school-wide queued count, where the
+            // principal sees "1 queued" but finds an empty log. Whitelist
+            // status='scheduled' past the class narrowing while still
+            // honouring the school_id + allowedRelated guards above.
             if ($activeRelated !== null) {
-                $query->whereIn('related_id', $activeRelated);
+                $query->where(function ($q) use ($activeRelated) {
+                    $q->whereIn('related_id', $activeRelated)
+                        ->orWhere('status', 'scheduled');
+                });
             }
         };
 

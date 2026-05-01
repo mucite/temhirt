@@ -13,6 +13,7 @@ use App\Services\SmsService;
 use App\Support\EthiopianDate;
 use App\Support\EthiopianPhone;
 use App\Support\PasswordAttemptLimiter;
+use App\Support\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -358,6 +359,86 @@ class SettingsController extends Controller
         School::where('id', $request->attributes->get('me')->school_id)->update($data);
 
         return back()->with('toast', __('common.saved'));
+    }
+
+    /**
+     * Principal-driven KYC resubmit. After a super-admin rejects a school,
+     * the principal sees the reason on /settings/billing and an editable
+     * KYC section on /settings/school. This endpoint accepts the corrected
+     * fields, flips kyc_status from 'rejected' back to 'pending', appends
+     * a line to the kyc_notes audit trail, and pages the founder so the
+     * next review can happen quickly. Only valid when the school is
+     * currently 'rejected' — verified schools never need to resubmit, and
+     * 'pending' schools just have to wait.
+     */
+    public function resubmitKyc(Request $request, SmsService $sms)
+    {
+        $me = $request->attributes->get('me');
+        $school = $me->school;
+
+        if ($school->kyc_status !== 'rejected') {
+            return back()->with('error', __('set.school.kyc.error.notRejected'));
+        }
+
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'license_number' => 'required|string|max:100',
+            'region' => 'required|in:'.implode(',', AuthController::REGIONS),
+            'city' => 'required|string|max:100',
+            'note' => 'nullable|string|max:500',
+        ]);
+
+        $stamp = now()->format('Y-m-d H:i');
+        $line = "[{$stamp}] resubmitted by {$me->name}";
+        if (! empty($data['note'])) {
+            $line .= ': '.$data['note'];
+        }
+        $newNotes = $school->kyc_notes
+            ? trim($school->kyc_notes).PHP_EOL.$line
+            : $line;
+
+        School::where('id', $school->id)->update([
+            'name' => $data['name'],
+            'license_number' => $data['license_number'],
+            'region' => $data['region'],
+            'city' => $data['city'],
+            'kyc_status' => 'pending',
+            'kyc_verified_at' => null,
+            'kyc_verified_by' => null,
+            'kyc_notes' => $newNotes,
+        ]);
+
+        // Best-effort founder page so the principal isn't waiting in
+        // limbo. Mirrors AuthController::notifyAdminOfSignup — same
+        // template (admin_new_signup) since the verifier sees the same
+        // /admin/schools queue regardless of whether it's a fresh signup
+        // or a resubmit. Failure here must not block the resubmit.
+        $adminPhone = (string) config('services.support.phone', '');
+        if ($adminPhone !== '') {
+            try {
+                TenantContext::runWithout(function () use ($sms, $adminPhone, $me, $data) {
+                    $sms->send(
+                        'platform-admin',
+                        'Platform Admin',
+                        $adminPhone,
+                        'admin_new_signup',
+                        [
+                            'schoolName' => $data['name'].' (resubmit)',
+                            'principalName' => $me->name,
+                            'phone' => $me->phone,
+                        ],
+                        'en',
+                        $me->school_id,
+                        null,
+                    );
+                });
+            } catch (\Throwable $e) {
+                Log::warning('[ADMIN ALERT] resubmit notify failed', ['err' => $e->getMessage()]);
+            }
+        }
+
+        return redirect()->route('settings.school')
+            ->with('toast', __('set.school.kyc.toast.resubmitted'));
     }
 
     /** Structure (grade levels + sections) ─────────────── */

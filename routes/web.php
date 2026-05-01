@@ -231,6 +231,8 @@ Route::middleware('auth.school')->group(function () {
     Route::middleware('principal')->group(function () {
         Route::get('/settings/school', [SettingsController::class, 'school'])->name('settings.school');
         Route::post('/settings/school', [SettingsController::class, 'updateSchool']);
+        Route::post('/settings/school/resubmit-kyc', [SettingsController::class, 'resubmitKyc'])
+            ->name('settings.school.resubmitKyc');
         Route::post('/settings/school/holidays', [SettingsController::class, 'addHoliday'])
             ->name('settings.school.holidays.add');
         Route::delete('/settings/school/holidays/{holiday}', [SettingsController::class, 'removeHoliday'])
@@ -282,6 +284,7 @@ Route::middleware(['auth.school', 'super.admin'])->prefix('admin')->name('admin.
     Route::post('/schools/{school}/extend-period', [AdminSchoolsController::class, 'extendPeriod'])->name('schools.extendPeriod');
     Route::post('/schools/{school}/suspend', [AdminSchoolsController::class, 'suspend'])->name('schools.suspend');
     Route::post('/schools/{school}/unsuspend', [AdminSchoolsController::class, 'unsuspend'])->name('schools.unsuspend');
+    Route::delete('/schools/{school}', [AdminSchoolsController::class, 'destroy'])->name('schools.destroy');
     // SMS sender ID — per-school override of the platform default.
     // The platform-default path writes to the internal platform-admin row,
     // which School::platformDefaultSender() reads ahead of the env config.

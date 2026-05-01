@@ -1,4 +1,5 @@
 @use('App\Models\School')
+@use('App\Http\Controllers\AuthController')
 <x-layouts.app>
 <x-slot:title>{{ __('set.section.school') }}</x-slot:title>
 
@@ -56,6 +57,72 @@
     </div>
   </form>
 </x-card>
+
+{{-- ── KYC resubmit ─────────────────────────────────────────
+     Only rendered when the school is currently rejected. Lets the
+     principal correct the fields the verifier flagged (license_number,
+     region, city, name) and put the school back into the queue without
+     having to email support. Pending and verified schools never see
+     this card. --}}
+@if ($me->school->kyc_status === 'rejected')
+  @php
+    // Pull the most recent reason from the append-only kyc_notes trail.
+    // Anchor past the [YYYY-MM-DD HH:MM] bracket so the HH:MM colon
+    // can't be mistaken for the reason separator.
+    $rejectReason = null;
+    if ($me->school->kyc_notes) {
+      $lines = array_filter(array_map('trim', explode("\n", $me->school->kyc_notes)));
+      $last = end($lines);
+      if ($last && preg_match('/^\[[^\]]+\][^:]*:\s*(.+)$/', $last, $m)) {
+        $rejectReason = $m[1];
+      }
+    }
+  @endphp
+  <x-card padding="lg" class="mt-4" id="kyc">
+    <div class="font-serif text-xl text-[var(--color-ink)] mb-1">{{ __('set.school.kyc.title') }}</div>
+    <p class="text-sm text-[var(--color-ink-muted)] mb-3">{{ __('set.school.kyc.desc') }}</p>
+
+    <div class="text-sm text-[var(--color-danger)] bg-[var(--color-danger-bg)]
+                border border-[var(--color-danger)]/20 rounded-md px-3 py-2 mb-4">
+      <div class="font-medium mb-0.5">{{ __('set.school.kyc.rejectedTitle') }}</div>
+      <div>{{ $rejectReason ?? __('set.school.kyc.noReason') }}</div>
+    </div>
+
+    <form method="POST" action="{{ route('settings.school.resubmitKyc') }}" class="space-y-4">
+      @csrf
+      <x-input name="name" :label="__('auth.signup.schoolName')"
+               :value="old('name', $me->school->name)" required />
+      <x-input name="license_number" :label="__('auth.signup.licenseNumber')"
+               :hint="__('auth.signup.licenseNumber.hint')"
+               :value="old('license_number', $me->school->license_number)" required />
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5"
+                 for="kyc_region">{{ __('auth.signup.region') }}</label>
+          <select id="kyc_region" name="region" required
+                  class="w-full bg-[var(--color-surface)] border border-[var(--color-border)]
+                         rounded-[var(--radius-md)] px-3 h-9 text-sm
+                         hover:border-[var(--color-ink-faint)]
+                         focus:border-[var(--color-accent)] focus:outline-none transition-colors">
+            @foreach (AuthController::REGIONS as $r)
+              <option value="{{ $r }}" @selected(old('region', $me->school->region) === $r)>{{ __($r) }}</option>
+            @endforeach
+          </select>
+        </div>
+        <x-input name="city" :label="__('auth.signup.city')"
+                 :value="old('city', $me->school->city)" required />
+      </div>
+
+      <x-input name="note" :label="__('set.school.kyc.note.label')"
+               :hint="__('set.school.kyc.note.hint')" :value="old('note')" />
+
+      <div class="flex justify-end">
+        <x-button type="submit">{{ __('set.school.kyc.cta') }}</x-button>
+      </div>
+    </form>
+  </x-card>
+@endif
 
 {{-- ── Holidays ─────────────────────────────────────────────
      Per-school list of off-dates. Composes with class_days above:
