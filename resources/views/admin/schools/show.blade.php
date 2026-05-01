@@ -315,15 +315,26 @@
         </summary>
         <div class="px-4 pb-4 pt-1">
           <p class="text-xs text-[var(--color-ink-muted)] mb-3">{{ __('admin.schools.tools.suspend.desc') }}</p>
-          <form method="POST" action="{{ route('admin.schools.suspend', $school->id) }}" class="space-y-2"
-                onsubmit="return confirm('{{ __('admin.schools.tools.confirmDestructive') }}')">
+          <form method="POST" action="{{ route('admin.schools.suspend', $school->id) }}" class="space-y-2">
             @csrf
             <textarea name="reason" rows="2" maxlength="500" required minlength="3"
                       placeholder="{{ __('admin.schools.tools.reasonPh') }}"
                       class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
                              px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30"></textarea>
             <div class="flex justify-end">
-              <x-button type="submit" variant="danger">{{ __('admin.schools.tools.suspend.cta') }}</x-button>
+              {{-- Same x-confirm modal used everywhere else in the codebase
+                   for destructive actions. Replaces the alert()-style
+                   onsubmit confirm — consistent UX, no browser-native
+                   dialog flavour. --}}
+              <x-confirm
+                :title="__('admin.schools.tools.suspend.title')"
+                :message="__('admin.schools.tools.confirmDestructive')"
+                :confirmText="__('admin.schools.tools.suspend.cta')"
+                :cancelText="__('btn.cancel')"
+                size="sm"
+                variant="danger"
+                icon="alert"
+              >{{ __('admin.schools.tools.suspend.cta') }}</x-confirm>
             </div>
           </form>
         </div>

@@ -65,8 +65,7 @@
     <form method="POST" action="{{ route('students.tuition.clearBulk') }}"
           x-show="cleared.length > 0"
           x-cloak
-          class="sticky top-2 z-20 mb-3"
-          @submit="if (! confirm('{{ __('stu.tuition.bulkClear.confirm') }}'.replace(':count', cleared.length))) $event.preventDefault();">
+          class="sticky top-2 z-20 mb-3">
       @csrf
       <template x-for="id in cleared" :key="id">
         <input type="hidden" name="student_ids[]" :value="id">
@@ -82,12 +81,20 @@
                     class="text-xs px-3 py-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] text-[var(--color-ink-muted)] hover:bg-[var(--color-elevated)]">
               {{ __('btn.cancel') }}
             </button>
-            <button type="submit"
-                    class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-[var(--radius-md)]
-                           bg-[var(--color-success)] text-white hover:opacity-90">
-              <x-icon name="check" class="w-4 h-4" />
-              {{ __('stu.tuition.bulkClear.cta') }}
-            </button>
+            {{-- Same x-confirm modal pattern used everywhere else in the
+                 codebase. Count lives in the action-bar label above
+                 ("3 selected — mark tuition cleared") so the modal
+                 message stays static; the principal already sees the
+                 number when they decide to click the button. --}}
+            <x-confirm
+              :title="__('stu.tuition.bulkClear.confirmTitle')"
+              :message="__('stu.tuition.bulkClear.confirmMessage')"
+              :confirmText="__('stu.tuition.bulkClear.cta')"
+              :cancelText="__('btn.cancel')"
+              size="sm"
+              variant="accent"
+              icon="check"
+            >{{ __('stu.tuition.bulkClear.cta') }}</x-confirm>
           </div>
         </div>
       </x-card>
