@@ -24,6 +24,11 @@ return new class extends Migration
             $t->foreign('recorded_by')->references('id')->on('users')->nullOnDelete();
             $t->index('student_id', 'grades_student_idx');
             $t->index('class_id', 'grades_class_idx');
+            // Student profile shows recent grades; (student_id,
+            // created_at) lets MySQL skip the sort.
+            $t->index(['student_id', 'created_at'], 'grades_student_created_idx');
+            // Per-class grade-by-subject reads (settings.grades).
+            $t->index(['class_id', 'subject'], 'grades_class_subject_idx');
         });
     }
 

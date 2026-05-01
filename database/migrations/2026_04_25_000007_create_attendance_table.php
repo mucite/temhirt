@@ -22,6 +22,9 @@ return new class extends Migration
             $t->foreign('marked_by')->references('id')->on('users')->nullOnDelete();
             $t->index('date', 'attendance_date_idx');
             $t->index(['student_id', 'date'], 'attendance_student_date_idx');
+            // Dashboard's present/absent counts and AttendanceController::show
+            // both filter (class_id, date). This composite covers both.
+            $t->index(['class_id', 'date'], 'attendance_class_date_idx');
         });
     }
 
