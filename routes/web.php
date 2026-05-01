@@ -88,7 +88,12 @@ Route::view('/dpa', 'legal.dpa')->name('legal.dpa');
 //   join/{token}    : 5/min  → token-guess + invite spam
 Route::middleware('guest')->group(function () {
     Route::view('/login', 'auth.login')->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+    // throttle:10,1 = 10 attempts/min per IP. Tight enough to slow a
+    // single-source brute force, loose enough that a real user
+    // mistyping their password twice then refreshing doesn't hit
+    // the 429 page. The hard security gate against credential
+    // stuffing is PasswordAttemptLimiter (per-email, 5/15min).
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
     // Slug carries the high-intent keywords ("school SMS", "Ethiopia") for
     // Bing/Google ranking. The legacy /signup path 301s here so existing
