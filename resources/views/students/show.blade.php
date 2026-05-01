@@ -50,7 +50,24 @@
        SMS). Anti-spam (cooldown + daily cap) lives in SmsService — see
        its dedupeMinutesFor() / RECIPIENT_DAILY_CAP. --}}
   <section id="note" class="mb-8 scroll-mt-20"
-           x-data="{ tab: 'note', msg: '' }">
+           x-data="{
+             // Sync the active tab to a ?tab=… query param so it
+             // survives the form-submit → back() round trip. Without
+             // this, every clearPeriod / addPeriod redirect lands on
+             // the default 'note' tab and the principal loses their
+             // place mid-task. Reads the param on init; writes it
+             // back via replaceState whenever the user switches tabs
+             // so the back() Referer carries the right value.
+             tab: (new URLSearchParams(location.search).get('tab') === 'tuition') ? 'tuition' : 'note',
+             msg: '',
+             init() {
+               this.$watch('tab', (v) => {
+                 const u = new URL(location.href);
+                 u.searchParams.set('tab', v);
+                 window.history.replaceState({}, '', u);
+               });
+             }
+           }">
     <h2 class="font-serif text-xl text-[var(--color-ink)] mb-3">{{ __('stu.compose.title') }}</h2>
 
     {{-- Tells the user up-front when we're outside the daily SMS send
