@@ -198,39 +198,6 @@
     @endif
   </p>
 
-  {{-- Recent failures surface — when SMS is being rejected (sender ID
-       not approved at AfroMessage, account out of credits, recipient
-       on an unsupported network), the principal sees the count + the
-       most recent reason here without having to dig into /sms-log.
-       Common diagnostic signal for "is my sender approved?" — if the
-       reason mentions sender / authentication, support knows to
-       follow up on the AfroMessage registration. --}}
-  @if (! empty($recentSmsFailureCount) && $recentSmsFailureCount > 0 && $latestSmsFailure)
-    <div class="mt-3 bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 rounded-[var(--radius-md)] p-3">
-      <div class="flex items-start gap-2.5">
-        <x-icon name="alert" class="w-4 h-4 text-[var(--color-danger)] shrink-0 mt-0.5" />
-        <div class="min-w-0 flex-1 text-xs">
-          <div class="font-medium text-[var(--color-ink)] mb-1">
-            {{ __('set.school.sms.failures.heading', ['count' => $recentSmsFailureCount]) }}
-          </div>
-          <div class="text-[var(--color-ink-muted)] leading-relaxed">
-            {{ __('set.school.sms.failures.lastReason', ['reason' => $latestSmsFailure->error_message ?? __('common.unknown')]) }}
-          </div>
-          <div class="mt-2 flex flex-wrap gap-3 text-[var(--color-accent)]">
-            <a href="{{ route('sms-log') }}?status=failed" class="hover:underline">
-              {{ __('set.school.sms.failures.viewLog') }} →
-            </a>
-            @if ($supportPhone)
-              <a href="tel:{{ $supportPhoneTel }}" class="hover:underline">
-                {{ __('set.school.sms.failures.contactSupport') }} →
-              </a>
-            @endif
-          </div>
-        </div>
-      </div>
-    </div>
-  @endif
-
   {{-- Contact support — visible call-to-action, two channels --}}
   <div class="mt-4 bg-[var(--color-accent-soft)]/40 border border-[var(--color-accent)]/20
               rounded-[var(--radius-md)] p-4">

@@ -152,23 +152,70 @@ final class AfroGateway implements SmsGateway
     }
 
     /**
-     * Extract a human-readable rejection reason from an AfroMessage
-     * "acknowledge != success" payload. Handles every shape we've
-     * actually observed:
+     * Extract a SHORT, principal-friendly rejection reason from an
+     * AfroMessage "acknowledge != success" payload. The full raw
+     * reason still gets logged for support diagnosis; this returns
+     * just the category the principal can scan in 2 seconds.
      *
-     *   {response: {errors: ["sender id invalid…"]}}        ← /api/send 200-error
-     *   {response: {errors: [{description: "…"}]}}           ← older variants
-     *   {response: {errors: [{message: "…"}]}}               ← bulk endpoint
-     *   {response: {error: "…"}} | {response: {message: "…"}} ← occasionally
-     *   {message: "…"} | {error: "…"}                        ← fall-throughs
+     * Categorisation is keyword-driven against the raw text — exact
+     * patterns AfroMessage uses for their major failure modes:
      *
-     * Returns null when the payload uses a shape we don't recognise;
-     * the caller logs the full payload + dumps a snippet into the
-     * error_message so we can teach this method the new shape.
+     *   sender / short code / approved → "Sender name not approved yet"
+     *   credit / balance / insufficient → "SMS provider out of credit"
+     *   token / unauthor / 401         → "SMS provider authentication failed"
+     *   phone / number / format        → "Invalid phone number"
+     *
+     * Falls back to "SMS provider rejected the message" when nothing
+     * matches — short, honest, no jargon. The full raw text + payload
+     * goes to the laravel.log warning channel for support to pull on.
      *
      * @param  array<mixed>  $data
      */
     private static function extractAfroError(array $data): ?string
+    {
+        $raw = self::rawAfroErrorString($data);
+        if ($raw === null) {
+            return null;
+        }
+
+        // Always log the verbatim text + payload so support can read
+        // exactly what AfroMessage said even though the principal
+        // sees only the short category. Same warning channel the
+        // existing non-JSON logger uses.
+        Log::warning('[SMS] provider rejection', [
+            'raw' => $raw,
+            'payload' => $data,
+        ]);
+
+        $hay = mb_strtolower($raw);
+
+        // Order matters — sender-id rejection text often contains
+        // the word "approved" too, so we check it first.
+        if (str_contains($hay, 'sender') || str_contains($hay, 'short code') || str_contains($hay, 'identifier')) {
+            return 'Sender name not approved yet — contact support to register it';
+        }
+        if (str_contains($hay, 'credit') || str_contains($hay, 'balance') || str_contains($hay, 'insufficient')) {
+            return 'SMS provider out of credit — contact support';
+        }
+        if (str_contains($hay, 'unauthor') || str_contains($hay, 'token') || str_contains($hay, '401')) {
+            return 'SMS provider authentication failed — contact support';
+        }
+        if (str_contains($hay, 'phone') || str_contains($hay, 'number')) {
+            return 'Invalid phone number';
+        }
+
+        return 'SMS provider rejected the message — contact support';
+    }
+
+    /**
+     * Pull the raw rejection text from AfroMessage's payload. Handles
+     * every shape we've observed (bare-string errors[], object errors[]
+     * with .description / .message, response.error, response.message,
+     * root .message / .error). Returns null when nothing matches.
+     *
+     * @param  array<mixed>  $data
+     */
+    private static function rawAfroErrorString(array $data): ?string
     {
         $resp = $data['response'] ?? null;
         $errors = is_array($resp) ? ($resp['errors'] ?? null) : null;

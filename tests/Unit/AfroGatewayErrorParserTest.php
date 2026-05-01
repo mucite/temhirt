@@ -16,11 +16,11 @@ class AfroGatewayErrorParserTest extends TestCase
 {
     /**
      * The shape that prompted this test — bare-string entries in
-     * response.errors[]. Pre-fix, the parser only checked errors[0].
-     * description / .message and fell through to the unhelpful
-     * "status 200" string. Real principal-facing reason now surfaces.
+     * response.errors[] containing AfroMessage's verbose sender-not-
+     * approved text. Principal sees a SHORT category ("Sender name
+     * not approved…"), full raw payload still goes to logs.
      */
-    public function test_parses_bare_string_in_errors_array(): void
+    public function test_categorises_sender_not_approved_to_short_reason(): void
     {
         Http::fake([
             'api.afromessage.com/*' => Http::response([
@@ -36,14 +36,27 @@ class AfroGatewayErrorParserTest extends TestCase
         $result = (new AfroGateway)->send('+251911000222', 'hi', 'INVALID');
 
         $this->assertFalse($result['success']);
-        $this->assertStringContainsString('your sender id/name or the identifier', $result['error']);
-        $this->assertStringStartsWith('SMS provider:', $result['error']);
+        // Short, principal-friendly category — NOT the verbose AfroMessage paragraph.
+        $this->assertSame('SMS provider: Sender name not approved yet — contact support to register it', $result['error']);
     }
 
-    public function test_parses_object_entry_with_description_in_errors_array(): void
+    public function test_categorises_balance_keyword_to_credit_reason(): void
     {
-        // Older AfroMessage variants returned errors as objects with
-        // a 'description' field. Still in the wild on some endpoints.
+        Http::fake([
+            'api.afromessage.com/*' => Http::response([
+                'acknowledge' => 'error',
+                'response' => ['errors' => ['Insufficient balance to deliver this campaign']],
+            ], 200),
+        ]);
+
+        $result = (new AfroGateway)->send('+251911000222', 'hi', 'TESTSND');
+
+        $this->assertFalse($result['success']);
+        $this->assertSame('SMS provider: SMS provider out of credit — contact support', $result['error']);
+    }
+
+    public function test_categorises_unauthorised_to_auth_reason(): void
+    {
         Http::fake([
             'api.afromessage.com/*' => Http::response([
                 'acknowledge' => 'error',
@@ -58,31 +71,32 @@ class AfroGatewayErrorParserTest extends TestCase
         $result = (new AfroGateway)->send('+251911000222', 'hi', 'TESTSND');
 
         $this->assertFalse($result['success']);
-        $this->assertStringContainsString('Unauthorised — token expired', $result['error']);
+        $this->assertSame('SMS provider: SMS provider authentication failed — contact support', $result['error']);
     }
 
-    public function test_falls_back_to_root_message_when_response_is_empty(): void
+    public function test_unknown_keyword_falls_back_to_generic_short_reason(): void
     {
         Http::fake([
             'api.afromessage.com/*' => Http::response([
                 'acknowledge' => 'error',
-                'message' => 'rate limit exceeded',
+                'message' => 'rate limit exceeded for this hour',
             ], 200),
         ]);
 
         $result = (new AfroGateway)->send('+251911000222', 'hi', 'TESTSND');
 
         $this->assertFalse($result['success']);
-        $this->assertStringContainsString('rate limit exceeded', $result['error']);
+        $this->assertSame('SMS provider: SMS provider rejected the message — contact support', $result['error']);
     }
 
     public function test_unknown_payload_shape_falls_through_to_snippet(): void
     {
         // Defensive: when AfroMessage rejects with a shape we don't
-        // recognise, the principal still sees a snippet of what came
-        // back instead of the old contradictory "status 200" string.
-        // The bare warning gets logged so we can teach the parser
-        // the new shape on next pass.
+        // recognise (no errors[], no message, no error fields), the
+        // raw extraction returns null and the caller dumps a payload
+        // snippet so we can teach the parser the new shape on the
+        // next pass. The principal sees the snippet — ugly, but
+        // visible diagnostics beat silent failures.
         Http::fake([
             'api.afromessage.com/*' => Http::response([
                 'acknowledge' => 'error',
