@@ -51,11 +51,12 @@ class SeedersProductionSafetyTest extends TestCase
         // never overwrites an existing super-admin's password — the
         // first write wins, even if INITIAL_ADMIN_PASSWORD changes
         // later. Pin both behaviours here.
-        config([]);  // no-op; sanity
-        putenv('INITIAL_ADMIN_EMAIL=founder@easymaz.et');
-        putenv('INITIAL_ADMIN_PASSWORD=initial-prod-password');
-        putenv('INITIAL_ADMIN_NAME=Founder');
-        putenv('INITIAL_ADMIN_PHONE=0911999000');
+        $this->setInitialAdminEnv([
+            'INITIAL_ADMIN_EMAIL' => 'founder@easymaz.et',
+            'INITIAL_ADMIN_PASSWORD' => 'initial-prod-password',
+            'INITIAL_ADMIN_NAME' => 'Founder',
+            'INITIAL_ADMIN_PHONE' => '0911999000',
+        ]);
 
         (new PlatformAdminSeeder)->run();
 
@@ -72,7 +73,7 @@ class SeedersProductionSafetyTest extends TestCase
         // Re-seeding with a DIFFERENT password must not silently rotate
         // the existing admin's password. Idempotency means "no surprise
         // credential rotation when redeploying."
-        putenv('INITIAL_ADMIN_PASSWORD=different-on-redeploy');
+        $this->setInitialAdminEnv(['INITIAL_ADMIN_PASSWORD' => 'different-on-redeploy']);
         (new PlatformAdminSeeder)->run();
         $admin->refresh();
         $this->assertTrue(Hash::check('initial-prod-password', $admin->password_hash),
@@ -101,10 +102,25 @@ class SeedersProductionSafetyTest extends TestCase
     protected function tearDown(): void
     {
         // Reset env vars we set so other tests aren't surprised.
-        putenv('INITIAL_ADMIN_EMAIL');
-        putenv('INITIAL_ADMIN_PASSWORD');
-        putenv('INITIAL_ADMIN_NAME');
-        putenv('INITIAL_ADMIN_PHONE');
+        foreach (['INITIAL_ADMIN_EMAIL', 'INITIAL_ADMIN_PASSWORD', 'INITIAL_ADMIN_NAME', 'INITIAL_ADMIN_PHONE'] as $key) {
+            putenv($key);
+            unset($_ENV[$key], $_SERVER[$key]);
+        }
         parent::tearDown();
+    }
+
+    /**
+     * Write env vars via every channel phpdotenv may read from. Laravel's
+     * `env()` repository can be built with or without the putenv adapter
+     * depending on init order; setting $_ENV and $_SERVER too guarantees
+     * the seeder's `env()` call sees the value regardless.
+     */
+    private function setInitialAdminEnv(array $values): void
+    {
+        foreach ($values as $key => $value) {
+            putenv("{$key}={$value}");
+            $_ENV[$key] = $value;
+            $_SERVER[$key] = $value;
+        }
     }
 }
