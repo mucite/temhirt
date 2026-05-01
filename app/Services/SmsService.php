@@ -848,6 +848,15 @@ final class SmsService
                         'status' => 'sent',
                         'provider_ref' => $providerRef,
                         'sent_at' => now(),
+                        // Clear the deferral reason that was written
+                        // when the row was scheduled ("Held until
+                        // 17:00…", "Outside the daily SMS window…").
+                        // Once the row sends successfully the reason
+                        // is just stale audit residue — and the
+                        // /sms-log view renders any non-empty
+                        // error_message in red, which makes a sent
+                        // row look like a partial failure.
+                        'error_message' => null,
                     ])
                 );
                 $sent += $count;
@@ -1307,6 +1316,9 @@ final class SmsService
                     'status' => 'sent',  // optimistic — real per-message status arrives via statusCallback
                     'provider_ref' => $providerRef,
                     'sent_at' => now(),
+                    // Clear any deferral reason — see the matching
+                    // comment in deliverDue().
+                    'error_message' => null,
                 ]);
                 $succeeded += count($langRows);
             } else {
@@ -1543,6 +1555,10 @@ final class SmsService
                 'status' => 'sent',
                 'provider_ref' => $providerRef,
                 'sent_at' => now(),
+                // Same hygiene as deliverDue + broadcast — clear any
+                // earlier deferral reason so a successful send doesn't
+                // carry stale "Held until 17:00…" residue.
+                'error_message' => null,
             ]);
             $succeeded = count($pendingIds);
         } else {

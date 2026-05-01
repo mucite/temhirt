@@ -343,12 +343,28 @@ final class Templates
         $teacherNote = [
             'id' => 'teacher_note_to_parent',
             'type' => 'note',
-            'subject' => 'Teacher note about a student',
-            'description' => 'Free-text note from a teacher about a single student',
-            'variables' => ['childName', 'message', 'teacherName', 'schoolName'],
-            'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "የ{$v['childName']} መምህር {$v['teacherName']} ይላሉ: {$v['message']} — {$v['schoolName']}"
-                : "About {$v['childName']} — from teacher {$v['teacherName']}: {$v['message']} — {$v['schoolName']}",
+            'subject' => 'Note about a student',
+            'description' => 'Free-text note from a staff member about a single student',
+            'variables' => ['childName', 'message', 'teacherName', 'senderRole', 'schoolName'],
+            'body' => function (array $v, string $lang) {
+                // Pick the title from the sender's role so the SMS doesn't
+                // call the principal "teacher". Defaults to 'teacher' for
+                // back-compat with callers (controllers, tests) that
+                // haven't started passing senderRole yet — they're
+                // typically the per-student note path which is teacher-
+                // dominant. Roles map to the existing role.* translations
+                // (am: መምህር / ርዕሰ መምህር / አስተዳዳሪ; en: Teacher / Principal /
+                // Admin). Locale is the explicit $lang the caller passed,
+                // not app()->getLocale() — the queue worker may be
+                // running under a different default than the parent's
+                // preferred language.
+                $role = $v['senderRole'] ?? 'teacher';
+                $title = __("role.{$role}", [], $lang);
+
+                return $lang === 'am'
+                    ? "የ{$v['childName']} {$title} {$v['teacherName']} ይላሉ: {$v['message']} — {$v['schoolName']}"
+                    : "About {$v['childName']} — from ".mb_strtolower($title)." {$v['teacherName']}: {$v['message']} — {$v['schoolName']}";
+            },
         ];
 
         return [

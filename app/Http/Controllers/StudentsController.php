@@ -376,6 +376,10 @@ class StudentsController extends Controller
                 'childName' => $profile->name,
                 'message' => $msg,
                 'teacherName' => $me->name,
+                // Pass the actual role so the SMS title matches who's
+                // sending. A note from the principal reads "ርዕሰ መምህር
+                // Hiwot ይላሉ", not "መምህር Hiwot ይላሉ".
+                'senderRole' => $me->role,
                 'schoolName' => $me->school->name,
             ],
             $profile->parent_language ?? 'am',
