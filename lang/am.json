@@ -1,5 +1,6 @@
 {
   "common.appName": "ትምህርት",
+  "common.unknown": "ምክንያት አልተመዘገበም",
   "btn.viewDetails": "ዝርዝር ይመልከቱ",
   "set.billing.statusLabel.trial_active": "ሙከራ ላይ",
   "set.billing.statusLabel.trial_expired": "ሙከራ አብቅቷል — ለመቀጠል ያንቁ",
@@ -942,6 +943,10 @@
   "set.school.sms.badge.custom": "ብጁ — ጸድቋል",
   "set.school.sms.help.platform": "ትምህርት ቤትዎ በመድረክ ላኪ \":sender\" ስም ይልካል። የእራስዎን የትምህርት ቤት ስም እንደ ላኪ መታወቂያ ለመጠቀም በኦፕሬተሩ መመዝገብ እና መጽደቅ ያስፈልጋል — ለመጀመር ድጋፍን ያግኙ (በተለምዶ 1–3 ሳምንት ይወስዳል)።",
   "set.school.sms.help.custom": "ወላጆች ከ\":sender\" SMS ይቀበላሉ። በኦፕሬተሩ ከጸደቀ በኋላ በ Easymaz ሰራተኞች ተዘጋጅቷል። ለመቀየር፣ ድጋፍን ያግኙ።",
+  "set.school.sms.failures.heading": "ባለፉት 7 ቀናት ውስጥ :count SMS ወላጆችን አልደረሱም።",
+  "set.school.sms.failures.lastReason": "ከSMS ላኪ የተመለሰው የቅርብ ጊዜ ምክንያት — \":reason\"። \"sender\"፣ \"authentication\" ወይም \"unauthorised\" የሚል ቃል ካለ የእርስዎ ላኪ ስም ገና በኦፕሬተሩ ላይ ላይጸድቅ ይችላል። እንድንፈትሽ ድጋፍን ያግኙ።",
+  "set.school.sms.failures.viewLog": "ያልደረሱ SMS ይመልከቱ",
+  "set.school.sms.failures.contactSupport": "ለድጋፍ ይደውሉ",
   "support.contactTitle": "ብጁ ላኪ ይፈልጋሉ ወይም ሌላ ጥያቄ አለዎት?",
   "support.contactDesc": "ቡድናችን የላኪ መታወቂያዎን በኦፕሬተሩ ለማስመዝገብ (1–3 ሳምንት) ይረዳዎታል፣ ሲጸድቅም ያዘጋጀዋል።",
   "support.email": "ኢሜል",

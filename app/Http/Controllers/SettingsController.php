@@ -7,6 +7,7 @@ use App\Models\Invite;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Session as SessionRow;
+use App\Models\SmsMessage;
 use App\Models\User;
 use App\Services\BillingGate;
 use App\Services\SmsService;
@@ -258,6 +259,23 @@ class SettingsController extends Controller
             ->orderBy('date')
             ->get();
 
+        // Recent SMS failures — surfaces the "your sender ID isn't
+        // approved yet" scenario directly on the SMS card so the
+        // principal sees it without having to dig into /sms-log. Look-
+        // back is 7 days because the sender-approval issue typically
+        // shows up as repeated failures across the same window. Just
+        // the count + the most recent error_message; the link sends
+        // them to the full audit view.
+        $recentSmsFailureCount = SmsMessage::where('school_id', $me->school_id)
+            ->where('status', 'failed')
+            ->where('created_at', '>=', now()->subDays(7))
+            ->count();
+        $latestSmsFailure = SmsMessage::where('school_id', $me->school_id)
+            ->where('status', 'failed')
+            ->where('created_at', '>=', now()->subDays(7))
+            ->orderByDesc('created_at')
+            ->first(['error_message', 'created_at']);
+
         // Ethiopian-calendar bits for the holiday picker. Same shape the
         // announcements composer uses, so the date UX is identical
         // everywhere principals enter dates.
@@ -265,7 +283,10 @@ class SettingsController extends Controller
         $ecMonths = EthiopianDate::monthNames(app()->getLocale());
         $ecYears = range($ecY, $ecY + 2);
 
-        return view('settings.school', compact('holidays', 'ecY', 'ecM', 'ecD', 'ecMonths', 'ecYears'));
+        return view('settings.school', compact(
+            'holidays', 'ecY', 'ecM', 'ecD', 'ecMonths', 'ecYears',
+            'recentSmsFailureCount', 'latestSmsFailure',
+        ));
     }
 
     /** Add a single holiday. Principal-only (route is in the principal group). */
