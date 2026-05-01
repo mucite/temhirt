@@ -840,4 +840,46 @@ class StudentsController extends Controller
             'skipped' => $skippedCount,
         ]));
     }
+
+    /**
+     * Bulk-clear tuition_overdue for the selected students. Driven by the
+     * checkboxes on /students — when a school collects 30 weekly payments
+     * (cash, Telebirr direct, bank transfer), 30 separate toggle clicks
+     * is friction without value. One submit clears them all in one
+     * UPDATE.
+     *
+     * Always principal-only (teachers don't drive payments). Tenant-
+     * scoped: the WHERE on school_id refuses crafted IDs from another
+     * school, even if the form is tampered with. Notes are blanked
+     * because they're contextual to the unpaid state — keeping a "Term
+     * 1 + Term 2" note on a now-cleared row is just stale data.
+     */
+    public function clearTuitionBulk(Request $request)
+    {
+        $me = $request->attributes->get('me');
+        if (! $me->isPrincipal()) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'student_ids' => 'required|array|min:1|max:500',
+            'student_ids.*' => 'required|string',
+        ]);
+
+        $cleared = Student::where('school_id', $me->school_id)
+            ->whereIn('id', $data['student_ids'])
+            ->where('tuition_overdue', true)
+            ->update([
+                'tuition_overdue' => false,
+                'tuition_note' => null,
+            ]);
+
+        if ($cleared === 0) {
+            return back()->with('error', __('stu.tuition.toast.bulkClearNoop'));
+        }
+
+        return back()->with('toast', __('stu.tuition.toast.bulkCleared', [
+            'count' => $cleared,
+        ]));
+    }
 }

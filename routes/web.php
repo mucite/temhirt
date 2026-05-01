@@ -198,6 +198,8 @@ Route::middleware('auth.school')->group(function () {
     Route::post('/students/{student}/tuition/reminder', [StudentsController::class, 'sendTuitionReminder'])
         ->middleware('throttle:10,60')
         ->name('students.tuition.reminder');
+    Route::post('/students/tuition/clear-bulk', [StudentsController::class, 'clearTuitionBulk'])
+        ->name('students.tuition.clearBulk');
     Route::post('/students/tuition/reminders', [StudentsController::class, 'sendTuitionRemindersBulk'])
         ->middleware('throttle:6,60')
         ->name('students.tuition.reminders');

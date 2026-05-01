@@ -28,7 +28,17 @@
   $allCooldowned = $overdueCount > 0 && $remindable === 0;
 @endphp
 
-<div x-data="{ search: '', overdueOnly: {{ $initialFilter === 'overdue' ? 'true' : 'false' }} }">
+<div x-data="{
+       search: '',
+       overdueOnly: {{ $initialFilter === 'overdue' ? 'true' : 'false' }},
+       cleared: [],
+       isChecked(id) { return this.cleared.includes(id); },
+       toggle(id) {
+         this.cleared = this.isChecked(id)
+           ? this.cleared.filter(x => x !== id)
+           : [...this.cleared, id];
+       },
+     }">
   <div class="flex gap-3 mb-4 items-center flex-wrap">
     <div class="flex-1 min-w-[220px] relative">
       <x-icon name="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-ink-subtle)] pointer-events-none" />
@@ -46,6 +56,43 @@
       @endif
     </button>
   </div>
+
+  {{-- Bulk-clear bar — appears when at least one overdue checkbox is
+       ticked. Posts the collected student_ids to /students/tuition/clear-bulk
+       which marks them paid in one UPDATE. Sticky so it stays visible
+       as the principal scrolls a long roster. --}}
+  @if ($isPrincipal && $overdueCount > 0)
+    <form method="POST" action="{{ route('students.tuition.clearBulk') }}"
+          x-show="cleared.length > 0"
+          x-cloak
+          class="sticky top-2 z-20 mb-3"
+          @submit="if (! confirm('{{ __('stu.tuition.bulkClear.confirm') }}'.replace(':count', cleared.length))) $event.preventDefault();">
+      @csrf
+      <template x-for="id in cleared" :key="id">
+        <input type="hidden" name="student_ids[]" :value="id">
+      </template>
+      <x-card class="border-[var(--color-success)]/40 bg-[var(--color-success-bg)] shadow-md">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div class="text-sm text-[var(--color-ink)]">
+            <span x-text="cleared.length"></span>
+            <span>{{ __('stu.tuition.bulkClear.summary') }}</span>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button type="button" @click="cleared = []"
+                    class="text-xs px-3 py-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] text-[var(--color-ink-muted)] hover:bg-[var(--color-elevated)]">
+              {{ __('btn.cancel') }}
+            </button>
+            <button type="submit"
+                    class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-[var(--radius-md)]
+                           bg-[var(--color-success)] text-white hover:opacity-90">
+              <x-icon name="check" class="w-4 h-4" />
+              {{ __('stu.tuition.bulkClear.cta') }}
+            </button>
+          </div>
+        </div>
+      </x-card>
+    </form>
+  @endif
 
   @if ($isPrincipal && $overdueCount > 0)
     @if ($allCooldowned)
@@ -128,6 +175,20 @@
                     'time' => \Carbon\CarbonImmutable::parse($s->fee_reminded_at)->diffForHumans(['short' => true]),
                   ]) }}
                 </span>
+              @endif
+              @if ($isPrincipal)
+                {{-- Bulk-clear checkbox. Lives outside the per-student
+                     toggle form (which is a separate route + flow).
+                     Selected ids are tracked in Alpine state and
+                     submitted by the floating bar above. --}}
+                <label class="inline-flex items-center gap-1.5 text-xs text-[var(--color-ink-muted)] cursor-pointer ml-1"
+                       title="{{ __('stu.tuition.bulkClear.checkboxLabel') }}">
+                  <input type="checkbox"
+                         :checked="isChecked('{{ $s->id }}')"
+                         @change="toggle('{{ $s->id }}')"
+                         class="w-3.5 h-3.5 rounded border-[var(--color-border)] text-[var(--color-success)] focus:ring-[var(--color-success)]/30">
+                  <span>{{ __('stu.tuition.bulkClear.paid') }}</span>
+                </label>
               @endif
             @endif
           </div>
