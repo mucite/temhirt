@@ -1,4 +1,4 @@
-# Temhirt — School-to-Parent SMS for Ethiopia
+# Temhirt by Easymaz — School-to-Parent SMS for Ethiopia
 
 > Mark attendance, record grades, send announcements. Every parent gets it as an Amharic SMS on the phone they already own — no app, no smartphone, no data plan.
 
@@ -62,7 +62,7 @@ Without one of these, scheduled SMS never delivers, queued broadcasts never run,
 | **System cron (SSH)** | `* * * * * cd /var/www/temhirt && php artisan schedule:run >> /dev/null 2>&1` |
 | **External webhook** | Set `CRON_TICK_TOKEN=<random>` in `.env`, then [cron-job.org](https://cron-job.org) every 1 min → `https://temhirt.et/internal/cron-tick?token=<token>`. Use this on hosts where system cron is denied. |
 
-Once one is live, `schedule:run` invokes the registered tasks: `drain-queue` (1 min), `deliver-scheduled-sms` (5 min, 06:00–21:00 Addis), `billing-reminders` (daily 08:00 Addis), `prune-*` (daily). All defined in `routes/console.php`.
+Once one is live, `schedule:run` invokes the registered tasks: `drain-queue` (1 min), `deliver-scheduled-sms` (5 min, 06:00–21:00 Addis), `roll-over-undelivered-sms` (daily 21:01 Addis — bumps undelivered scheduled rows by +24h so evening-push grades retain their 17:00 wall-clock instead of becoming dawn alerts), `billing-reminders` (daily 08:00 Addis), `cancel-stale-checkouts` (hourly), `prune-*` (daily). All defined in `routes/console.php`.
 
 ## What's tunable in `.env` (no code change)
 
@@ -70,6 +70,7 @@ Once one is live, `schedule:run` invokes the registered tasks: `drain-queue` (1 
 |---|---|---|
 | `BILLING_SCHOOL_PRICE_ETB` | `11500` | Quarter price — propagates to Chapa checkout, landing tile, legal terms, SEO meta |
 | `BILLING_TOPUP_1K_PRICE_ETB` | `800` | Top-up bundle price |
+| `SMS_SENDER` | `SCHOOL` | Platform-default sender ID handed to AfroMessage when no per-school override is set. The admin UI on `/admin/schools` overrides this without touching `.env` (writes to the internal `platform-admin` school row's `sms_sender`); `SMS_SENDER` is the fallback for un-set environments. |
 | `SMS_SEND_START_TIME` | `06:00` | Daily SMS window start (Addis Ababa). Saves outside the window are deferred (status `scheduled`) and fire when the window opens, not refused. |
 | `SMS_SEND_END_TIME` | `21:00` | Daily SMS window end |
 | `SMS_EVENING_PUSH_TIME` | `17:00` | Grade + teacher-note SMS are held until this hour so parents read them when the student is home |
@@ -83,11 +84,16 @@ Run `php artisan config:clear` after editing on prod.
 
 - **Custom `tmh_session` cookie + `sessions` table** — not Laravel's built-in auth. `AuthSchool` middleware reads the cookie, joins session ⨝ user ⨝ school in one query, sets `$me` + `availableClasses` + `activeClass` + `uiLang` on the request.
 - **`TenantContext`** — static singleton, set by `AuthSchool`, read by every model with the `BelongsToSchool` trait. Auto-scopes SELECTs to the current school and refuses cross-tenant writes.
-- **`SmsService`** — the only place SMS goes out. Handles the daily 06:00–21:00 window (with auto-deferral for after-hours saves), Sunday rest day (deferred to Monday), evening-push for grade + note types (held until ~17:00 so the parent reads them when the student is home), anti-spam (per-recipient daily cap, type-specific cooldown), billing gate, top-up debit, and the gateway call. Three entry points: `send()` (one-off), `broadcast()` (same body, many recipients, one HTTP call), `sendPerRecipient()` (per-recipient body via `bulkSendPersonalized`, one HTTP call). All three paths use the same deferral logic — engagement-first design: every call succeeds whenever the row can be honoured (now or later). Hard refusal is reserved for billing-inactive, monthly-cap-hit, anti-spam, and cross-day stale absentee SMS.
-- **Scheduled delivery + cancel** — after-hours sends write `status='scheduled'` + `scheduled_for=next 06:00`. The `deliver-scheduled-sms` task runs every 5 min during the send window, atomically claims due rows (status: scheduled → pending), and fires the gateway. Re-checks `BillingGate` at delivery time so a school that lapsed between schedule and deliver doesn't get free sends. Both `/sms-log` (per-row) and `/announcements` (bulk-per-announcement) carry a Cancel action — atomic `UPDATE … WHERE status='scheduled'`, so a cancel racing the worker either wins cleanly or returns "Too late" with no rollback. `SmsService::previewOutcome($type)` returns `'send' | 'defer' | 'skip-stale'` — the single source of truth for queued-job controllers deciding which post-save toast to show.
-- **Per-status delivery view** — every Announcement carries an aggregate breakdown (✓ delivered · 🕒 scheduled · ⊘ cancelled · ⚠ not delivered) read off the per-recipient `SmsMessage.related_id` rows. The `/announcements` list shows live counts, deep-links to the filtered SMS log, and surfaces a "Pending delivery to N parents" warning when no rows exist yet (queue not drained or worker offline) — designed to make a broken cron immediately visible.
+- **`SmsService`** — the only place SMS goes out. Handles the daily 06:00–21:00 window (with auto-deferral for after-hours saves), Sunday rest day (deferred to Monday), evening-push for grade + note types (held until ~17:00 so the parent reads them when the student is home), anti-spam (per-recipient daily cap, type-specific cooldown), billing gate, top-up debit, and the gateway call. Three entry points: `send()` (one-off), `broadcast()` (same body, many recipients, one HTTP call), `sendPerRecipient()` (per-recipient body via `bulkSendPersonalized`, one HTTP call). All three paths use the same deferral logic — engagement-first design: every call succeeds whenever the row can be honoured (now or later). Hard refusal is reserved for billing-inactive, anti-spam, and cross-day stale absentee SMS.
+- **Bulk-per-school `deliverDue`** — the every-5-min worker pulls up to 500 due rows, atomically claims them in one batch UPDATE, then groups by school and submits **one bulk gateway call per school** (`bulkSendPersonalized`) instead of N single sends. AfroMessage paces delivery to Ethio Telecom on their side at the carrier's accepted rate, so the worker is no longer the rate limiter. A multi-school evening-push storm (every grade/note across every school converging on 17:00) drains in a single tick. Single-row schools fall through to `/api/send` because the bulk endpoint misbehaves on one-entry payloads.
+- **Cap-aware claim** — per-school, `deliverDue` claims only as many rows as `BillingGate::effectiveRemaining` allows (`min(dailyRemaining, monthlyRemaining + topupBalance)`); the rest stays `scheduled` and the daily 21:01 rollover (`rollOverUndelivered`) bumps `scheduled_for` by +24h to retry tomorrow's window. Distinguishes "cap hit" (`paid_monthly_exhausted` → defer) from "plan dead" (`paid_expired` / `trial_expired` / `suspended` → fail rows so the queue doesn't accumulate forever). Top-ups respected end-to-end — successful sends call `chargeTopupOverage` which atomically debits `sms_topup_balance` for the portion past the free monthly bucket.
+- **Per-template freshness windows** — `Templates::FRESHNESS_WINDOW_MINUTES_BY_TYPE` declares how long each type stays relevant (12h absent, 48h grade, 24h announce, 72h note/welcome, indefinite for fee/custom). `deliverDue` partitions due rows into fresh + stale BEFORE the per-school claim; stale rows skip directly to `status='skipped'` with reason `Message expired before delivery — past its freshness window`. Bounds the rollover at relevance — no row carries forward past its window — and surfaces "what was missed" cleanly in the audit log.
+- **Scheduled delivery + cancel + resend** — after-hours sends write `status='scheduled'` + `scheduled_for=next 06:00`. Both `/sms-log` (per-row) and `/announcements` (bulk-per-announcement) carry a Cancel action — atomic `UPDATE … WHERE status='scheduled'`, so a cancel racing the worker either wins cleanly or returns "Too late" with no rollback. Expired rows get a per-row **Resend** on `/sms-log` (writes a fresh row through the same gates — no bypass) and announcements get a batched **"Send follow-up to N"** that opens the composer pre-filled with the source's body + audience. The original `skipped` row is preserved as audit; the new row's `created_at` is now() so its own freshness window starts fresh. `SmsService::previewOutcome($type)` returns `'send' | 'defer' | 'defer-evening' | 'skip-stale'` — the single source of truth for queued-job controllers deciding which post-save toast to show.
+- **Per-status delivery view** — every Announcement carries an aggregate breakdown (✓ delivered · 🕒 scheduled · ⏱ expired · ⊘ cancelled · ⚠ not delivered) read off the per-recipient `SmsMessage.related_id` rows. The `/announcements` list shows live counts, deep-links to the filtered SMS log (`?reason=expired` narrows to the freshness-window subset), and surfaces a "Pending delivery to N parents" warning when no rows exist yet (queue not drained or worker offline) — designed to make a broken cron immediately visible.
+- **Queued-SMS dashboard hint** — when the principal hits their daily/monthly cap, rolled-over rows accumulate as `status='scheduled'`. The dashboard surfaces a count ("N message(s) waiting in the queue. Buying a top-up clears them right away.") so the visible UX matches the underlying state — no silent queue, no "I bought a top-up but nothing changed" failure mode.
+- **Platform-default sender admin UI** — `/admin/schools` has three sender-control paths: per-school (`POST /admin/schools/{id}/sender`), bulk (checkboxes + one POST), and platform-default (writes to the internal `platform-admin` school row's `sms_sender`, read by `School::platformDefaultSender()` ahead of `services.sms.sender`). All three audit through `admin_actions` with reason required.
 - **`BillingGate::status()`** — single source of truth for "is this school allowed to send right now?" Memoized per process.
-- **Templates registry** (`app/Sms/Templates.php`) — every SMS template + its policy (cooldown, daily-cap bypass, quiet-hours bypass, same-day-only deferral) lives in one file. Adding a new template = one edit.
+- **Templates registry** (`app/Sms/Templates.php`) — every SMS template + its policy (cooldown, daily-cap bypass, quiet-hours bypass, same-day-only deferral, freshness window) lives in one file. Adding a new template = one edit.
 - **Queues**: SMS broadcasts and per-recipient sends go through `BroadcastAnnouncementSms` + `SendPerRecipientSms` jobs. DB-backed queue, drained by a 1-min `schedule:work` tick.
 
 ## Where the surprises live
@@ -104,7 +110,7 @@ GitHub Actions workflow at `.github/workflows/ci.yml`. On every push to `main` a
 2. `php artisan about` smoke test
 3. Pint format check
 4. Larastan level 5 (with baseline)
-5. PHPUnit (86 tests, SQLite `:memory:`)
+5. PHPUnit (144 tests, SQLite `:memory:`)
 
 Runs in ~2 minutes; concurrency-cancels superseded runs.
 
@@ -139,13 +145,13 @@ app/
 └── Support/                — EthiopianPhone, EthiopianDate, TenantContext
 
 config/services.php          — sms, chapa, billing, support, seo, cron, platform
-database/migrations/         — 45 migrations
+database/migrations/         — 45+ migrations
 docs/SALES.md                — value prop, demo playbook, onboarding checklist
 lang/{am,en}.json            — 1100+ keys each
 resources/views/             — Blade pages + components + layouts
 routes/web.php               — every web route
 routes/console.php           — every scheduled cron + custom artisan command
-tests/                       — 15 test files, 86 tests, 343 assertions
+tests/                       — 144 tests, 644 assertions
 .githooks/pre-push           — runs `composer check` before allowing a push
 ```
 
