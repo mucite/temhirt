@@ -93,6 +93,16 @@ x-init="
             <span class="font-serif text-sm flex-1 truncate"
                   :class="city === opt ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-ink)]'"
                   x-text="labels[opt]"></span>
+            {{-- Check icon on the selected row — matches the region picker.
+                 svg inline (rather than <x-icon>) because <template x-for>
+                 child must be a single root element, and x-if inside the
+                 for sometimes confuses Alpine's keyed reconciliation. --}}
+            <svg x-show="city === opt"
+                 class="w-4 h-4 text-[var(--color-accent)] shrink-0"
+                 fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12l5 5L20 7"/>
+            </svg>
           </button>
         </template>
       </div>
