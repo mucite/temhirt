@@ -73,11 +73,23 @@ class AnnouncementsController extends Controller
             ->groupBy('related_id')
             ->pluck('c', 'related_id');
 
+        // Compose eligibility — principals always can; teachers need at
+        // least one class where they're the attendance taker
+        // (teacher_classes.is_primary=1). Pre-fix, the "+ New
+        // announcement" button rendered for everyone and only the
+        // compose form gated on the role; the teacher would click,
+        // hit a polite-but-confusing dead end, and learn the wrong
+        // mental model. Hiding the button up-front avoids the dead
+        // click entirely.
+        $canCompose = $me->isPrincipal()
+            || $me->classes()->wherePivot('is_primary', true)->exists();
+
         return view('announcements.index', [
             'items' => $items,
             'totalItems' => $totalItems,
             'deliveryStats' => $deliveryStats,
             'expiredCounts' => $expiredCounts,
+            'canCompose' => $canCompose,
         ]);
     }
 

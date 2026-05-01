@@ -9,9 +9,15 @@
       {{ __('ann.list.count', ['count' => $totalItems]) }}
     </p>
   </div>
-  <x-button :href="route('announcements.create')">
-    <x-icon name="plus" class="w-4 h-4" /> {{ __('ann.new') }}
-  </x-button>
+  {{-- Compose CTA only for users who can actually compose (principals
+       + attendance takers). Hiding it here avoids the previous dead-
+       click path where a non-attendance-taker clicked through and
+       hit a "you can't do this" gate. --}}
+  @if ($canCompose ?? true)
+    <x-button :href="route('announcements.create')">
+      <x-icon name="plus" class="w-4 h-4" /> {{ __('ann.new') }}
+    </x-button>
+  @endif
 </header>
 
 @if ($items->isEmpty())
@@ -19,8 +25,12 @@
     <div class="text-center py-6">
       <x-icon name="megaphone" class="w-8 h-8 mx-auto text-[var(--color-ink-faint)] mb-3" />
       <div class="font-serif text-base text-[var(--color-ink)] mb-2">{{ __('ann.list.empty.title') }}</div>
-      <p class="text-sm text-[var(--color-ink-muted)] mb-4">{{ __('ann.list.empty.desc') }}</p>
-      <x-button :href="route('announcements.create')">{{ __('ann.new') }}</x-button>
+      <p class="text-sm text-[var(--color-ink-muted)] mb-4">
+        {{ ($canCompose ?? true) ? __('ann.list.empty.desc') : __('ann.list.empty.descNoCompose') }}
+      </p>
+      @if ($canCompose ?? true)
+        <x-button :href="route('announcements.create')">{{ __('ann.new') }}</x-button>
+      @endif
     </div>
   </x-card>
 @else
