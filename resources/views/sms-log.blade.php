@@ -252,6 +252,27 @@
               </div>
             @elseif ($m->error_message)
               <div class="text-xs text-[var(--color-danger)] mt-1.5">{{ $m->error_message }}</div>
+              @php
+                // "Resend" is offered ONLY for the freshness-window subset
+                // of skipped rows (the platform held them past relevance
+                // and gave up). Other skip reasons — cooldown, daily cap,
+                // anti-spam — are policy refusals where re-sending the
+                // exact same row makes no sense and a fresh compose is
+                // the right answer.
+                $isExpired = $m->status === 'skipped'
+                  && str_contains((string) $m->error_message, 'expired before delivery');
+                $canResend = $isExpired
+                  && ($me->isPrincipal() || $m->sent_by === $me->id);
+              @endphp
+              @if ($canResend)
+                <form method="POST" action="{{ route('sms-log.resend', $m->id) }}" class="inline mt-1.5">
+                  @csrf
+                  <button type="submit"
+                          class="text-xs text-[var(--color-accent)] hover:underline">
+                    {{ __('log.resend.trigger') }} →
+                  </button>
+                </form>
+              @endif
             @endif
           </div>
           <div class="text-xs text-[var(--color-ink-subtle)] shrink-0 text-right">

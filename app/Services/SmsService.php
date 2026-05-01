@@ -915,6 +915,74 @@ final class SmsService
     }
 
     /**
+     * Resend an expired SMS by writing a fresh row that goes through the
+     * normal queue. The original 'skipped' row is intentionally untouched
+     * so the audit trail keeps the freshness pledge intact, and the new
+     * row's created_at is now() — its freshness window starts from this
+     * moment, not the long-stale composition time.
+     *
+     * Same gates as a fresh send():
+     *   - quiet hours (Sunday or outside 06:00–21:00) → defer to next window
+     *   - evening-push type composed before 17:00 → defer to today 17:00
+     *   - same-day-only type whose deferral would cross calendar days →
+     *     refuse (an absent_alert resent at 22:00 to land at 06:00
+     *     tomorrow is archaeology)
+     *
+     * The resend respects timing rules instead of bypassing them — the
+     * principal acknowledged the original miss but parents still benefit
+     * from the design intent (e.g., grades land at 17:00 with the family
+     * together, not at 09:00 while everyone's at work and school).
+     *
+     * @return array{ok:bool, id?:string, deferred?:bool, when?:CarbonImmutable, whenLabel?:string, reason?:string}
+     */
+    public function resendExpired(SmsMessage $stale, ?string $sentBy = null): array
+    {
+        $type = (string) $stale->type;
+
+        $outcome = self::previewOutcome($type);
+        if ($outcome === 'skip-stale') {
+            // Same-day-only type past the same-day window — resending
+            // would just produce another stale row. Refuse cleanly.
+            return ['ok' => false, 'reason' => 'same-day-only'];
+        }
+
+        $when = match ($outcome) {
+            'defer-evening' => self::isBeforeEveningPushHour() && ! self::isQuietNow()
+                ? self::eveningPushOpenToday()
+                : self::nextEveningOpen(),
+            'defer' => self::nextWindowOpen(),
+            default => null, // 'send' — fire as soon as deliverDue picks up
+        };
+
+        $newId = (string) Str::uuid();
+        TenantContext::runWithout(fn () => SmsMessage::create([
+            'id' => $newId,
+            'school_id' => $stale->school_id,
+            'recipient_name' => $stale->recipient_name,
+            'recipient_phone' => $stale->recipient_phone,
+            'body' => $stale->body,
+            'type' => $type,
+            'status' => 'scheduled',
+            // 'send' gets scheduled_for = now() so the very next deliverDue
+            // tick (within ≤5 min) claims and ships. Defer outcomes get
+            // their respective wall-clock targets.
+            'scheduled_for' => ($when ?? now())->setTimezone('UTC'),
+            'related_id' => $stale->related_id,
+            'sent_by' => $sentBy,
+            'error_message' => null,
+            'created_at' => now(),
+        ]));
+
+        return [
+            'ok' => true,
+            'id' => $newId,
+            'deferred' => $when !== null,
+            'when' => $when,
+            'whenLabel' => $when?->setTimezone('Africa/Addis_Ababa')->format('H:i'),
+        ];
+    }
+
+    /**
      * End-of-day rollover. Anything still status='scheduled' with a past
      * scheduled_for at the daily 21:01 sweep didn't drain inside today's
      * send window — bump scheduled_for forward by +24h so an evening-push

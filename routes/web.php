@@ -205,6 +205,13 @@ Route::middleware('auth.school')->group(function () {
     Route::get('/sms-log', [SmsLogController::class, 'show'])->name('sms-log');
     Route::post('/sms-log/{sms}/cancel', [SmsLogController::class, 'cancel'])
         ->name('sms-log.cancel');
+    // Per-row resend for SMS that expired past their freshness window.
+    // Writes a fresh row into the queue with current created_at; the
+    // original 'skipped' row is preserved as audit. Same gates as a
+    // normal send() — may queue again if outside the window or before
+    // an evening-push hour.
+    Route::post('/sms-log/{sms}/resend', [SmsLogController::class, 'resend'])
+        ->name('sms-log.resend');
 
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
     Route::get('/settings/account', [SettingsController::class, 'account'])->name('settings.account');

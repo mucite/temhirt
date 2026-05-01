@@ -6,6 +6,7 @@ use App\Models\Announcement;
 use App\Models\SmsMessage;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\SmsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -288,5 +289,60 @@ class SmsLogController extends Controller
         }
 
         return back()->with('toast', __('log.cancel.done'));
+    }
+
+    /**
+     * Resend an expired SMS by writing a fresh row that goes through the
+     * normal queue. The original 'skipped' row is intentionally untouched
+     * — the audit trail keeps the freshness pledge intact, and the new
+     * row carries a current created_at so its own freshness window starts
+     * from now, not from the long-stale composition time.
+     *
+     * Same gates as a fresh send (quiet hours, evening-push for grades /
+     * notes, billing, daily cap). The resend may queue again instead of
+     * firing immediately — that's by design: the principal is
+     * acknowledging the original miss, not bypassing the timing rules
+     * that protect parents.
+     *
+     * Authorization mirrors cancel:
+     *   - principal: any expired row in their school
+     *   - teacher:   only rows they themselves originated (sent_by)
+     */
+    public function resend(Request $request, SmsService $sms, string $id)
+    {
+        $me = $request->attributes->get('me');
+
+        $row = SmsMessage::where('id', $id)
+            ->where('school_id', $me->school_id)
+            ->first();
+        if (! $row) {
+            abort(404);
+        }
+
+        if (! $me->isPrincipal() && $row->sent_by !== $me->id) {
+            abort(403);
+        }
+
+        // Larastan reads the original migration's narrow enum union
+        // ('pending'|'sent'|'delivered'|'failed') for $row->status; the
+        // 'skipped' value was added by a later MySQL-only ALTER it can't
+        // see. Use the raw attribute via the array accessor so the
+        // comparison isn't pre-narrowed away.
+        $rowStatus = (string) $row->getAttribute('status');
+        if ($rowStatus !== 'skipped' || ! str_contains((string) $row->error_message, 'expired before delivery')) {
+            return back()->with('error', __('log.resend.notExpired'));
+        }
+
+        $result = $sms->resendExpired($row, $me->id);
+
+        if (! $result['ok']) {
+            return back()->with('error', $result['reason'] ?? __('log.resend.failed'));
+        }
+
+        if ($result['deferred'] ?? false) {
+            return back()->with('toast', __('log.resend.queued', ['time' => $result['whenLabel'] ?? '—']));
+        }
+
+        return back()->with('toast', __('log.resend.queuedNow'));
     }
 }
