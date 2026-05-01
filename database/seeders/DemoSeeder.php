@@ -144,8 +144,71 @@ class DemoSeeder extends Seeder
             ]);
         }
 
+        $this->seedBdSandbox();
+
         $this->command?->info('Demo principal:    hiwot@boleprimary.et / changeme123');
         $this->command?->info('Demo head teacher: head@boleprimary.et / changeme123 (homeroom of Grade 4A)');
         $this->command?->info('Demo teacher:      teacher@boleprimary.et / changeme123 (Math + Science only)');
+        $this->command?->info('BD sandbox:        bd@easymaz.et / changeme123 (own school, full principal access — play freely)');
+    }
+
+    /**
+     * Internal sandbox school for the business-development hire to learn
+     * the product against. Separate from the canonical Bole Primary
+     * demo so prospect-facing demos and her own experiments don't
+     * clobber each other — she can break it, reset it, send 300 SMS to
+     * her own phone, and Hiwot's account stays clean for the next
+     * sales call. Seeded as plan='trial' with the standard 14-day
+     * window so the buyer-journey banners (trial-ending-soon, etc.)
+     * fire on the same schedule a real signup sees.
+     */
+    private function seedBdSandbox(): void
+    {
+        $schoolId = 'bd-sandbox';
+        $userId = 'bd-sandbox-user';
+        $classId = 'bd-sandbox-class';
+
+        School::updateOrCreate(['id' => $schoolId], [
+            'name' => 'Easymaz Sandbox',
+            'phone' => '0911000444',
+            'address' => 'Internal',
+            'license_number' => 'EMZ-SANDBOX',
+            'region' => 'Addis Ababa',
+            'city' => 'Addis Ababa',
+            'school_type' => 'private',
+            'kyc_status' => 'verified',
+            'kyc_verified_at' => now(),
+            // No custom sender ID — the sandbox falls through to the
+            // platform default, which is the most realistic experience
+            // a fresh school sees on day one.
+            'sms_sender' => 'SCHOOL',
+            'plan' => 'trial',
+            'trial_ends_at' => now()->addDays((int) config('services.billing.trial_days', 14)),
+        ]);
+
+        User::updateOrCreate(['id' => $userId], [
+            'school_id' => $schoolId,
+            'name' => 'BD Sandbox',
+            'email' => 'bd@easymaz.et',
+            'phone' => '0911000444',
+            'password_hash' => Hash::make('changeme123'),
+            'role' => 'principal',
+            'phone_verified_at' => now(),
+            'email_verified_at' => now(),
+        ]);
+
+        // One starter class so the BD hire's first action ("how do I
+        // mark attendance?") doesn't trip on the no-class empty state
+        // — she sees the real flow immediately. She can make more.
+        SchoolClass::updateOrCreate(['id' => $classId], [
+            'school_id' => $schoolId,
+            'name' => 'Sample Class',
+            'grade_level' => '5',
+        ]);
+
+        DB::table('teacher_classes')->updateOrInsert(
+            ['teacher_id' => $userId, 'class_id' => $classId],
+            ['is_primary' => 1, 'created_at' => now()],
+        );
     }
 }
