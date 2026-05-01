@@ -54,9 +54,29 @@ final class AfroGateway implements SmsGateway
                 ];
             }
 
+            // AfroMessage returned a 2xx HTTP but acknowledge != success.
+            // Walk the response shape for a human-readable reason; fall
+            // through to a payload snippet if nothing expected matches
+            // — much better than the old "status 200" mystery message.
             $reason = $data['response']['errors'][0]['description']
+                ?? $data['response']['errors'][0]['message']
+                ?? $data['response']['error']
                 ?? $data['message']
-                ?? "status {$res->status()}";
+                ?? $data['error']
+                ?? null;
+
+            if ($reason === null) {
+                // Log the full payload so we can teach the parser the
+                // shape AfroMessage is actually using here, then fall
+                // back to a snippet so the principal at least sees what
+                // came back.
+                Log::warning('[SMS] provider rejected with unrecognised payload', [
+                    'status' => $res->status(),
+                    'payload' => $data,
+                ]);
+                $snippet = mb_substr(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 300);
+                $reason = "rejected ({$res->status()}) — {$snippet}";
+            }
 
             return ['success' => false, 'error' => "SMS provider: {$reason}"];
         } catch (\Throwable $e) {
@@ -118,10 +138,24 @@ final class AfroGateway implements SmsGateway
                 ];
             }
 
+            // Same broader walk + payload-snippet fallback as the
+            // single-send path — see send() for the rationale.
             $reason = $data['response']['errors'][0]['description']
+                ?? $data['response']['errors'][0]['message']
+                ?? $data['response']['error']
                 ?? $data['response']['message']
                 ?? $data['message']
-                ?? "status {$res->status()}";
+                ?? $data['error']
+                ?? null;
+
+            if ($reason === null) {
+                Log::warning('[SMS] provider bulk rejected with unrecognised payload', [
+                    'status' => $res->status(),
+                    'payload' => $data,
+                ]);
+                $snippet = mb_substr(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 300);
+                $reason = "rejected ({$res->status()}) — {$snippet}";
+            }
 
             return ['success' => false, 'error' => "SMS provider bulk: {$reason}"];
         } catch (\Throwable $e) {
