@@ -27,30 +27,30 @@
   <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
     @if ($pastGrace > 0)
       <a href="{{ route('admin.schools', ['view' => 'attention']) }}"
-         class="group flex items-center justify-between gap-3 rounded-[var(--radius-lg)] p-4 transition-colors
+         class="flex items-center justify-between gap-3 rounded-[var(--radius-lg)] p-4 transition-all
                 bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30
-                hover:bg-[var(--color-danger)] hover:text-white">
+                hover:border-[var(--color-danger)]/70 hover:shadow-[var(--shadow-sm)]">
         <div>
-          <div class="text-xs uppercase tracking-wider opacity-80">{{ __('admin.dashboard.urgent') }}</div>
-          <div class="font-serif text-lg mt-0.5 text-[var(--color-danger)] group-hover:text-white">
+          <div class="text-xs uppercase tracking-wider text-[var(--color-ink-muted)]">{{ __('admin.dashboard.urgent') }}</div>
+          <div class="font-serif text-lg mt-0.5 text-[var(--color-danger)]">
             {{ __('admin.dashboard.pastGraceCall', ['count' => $pastGrace]) }}
           </div>
         </div>
-        <span class="text-2xl">→</span>
+        <span class="text-2xl text-[var(--color-danger)]">→</span>
       </a>
     @endif
     @if ($kycPending > 0)
       <a href="{{ route('admin.schools', ['status' => 'pending']) }}"
-         class="group flex items-center justify-between gap-3 rounded-[var(--radius-lg)] p-4 transition-colors
+         class="flex items-center justify-between gap-3 rounded-[var(--radius-lg)] p-4 transition-all
                 bg-[var(--color-warning-bg)] border border-[var(--color-warning)]/30
-                hover:bg-[var(--color-warning)] hover:text-white">
+                hover:border-[var(--color-warning)]/70 hover:shadow-[var(--shadow-sm)]">
         <div>
-          <div class="text-xs uppercase tracking-wider opacity-80">{{ __('admin.dashboard.action') }}</div>
-          <div class="font-serif text-lg mt-0.5 text-[var(--color-warning)] group-hover:text-white">
+          <div class="text-xs uppercase tracking-wider text-[var(--color-ink-muted)]">{{ __('admin.dashboard.action') }}</div>
+          <div class="font-serif text-lg mt-0.5 text-[var(--color-warning)]">
             {{ __('admin.dashboard.kycPendingCall', ['count' => $kycPending]) }}
           </div>
         </div>
-        <span class="text-2xl">→</span>
+        <span class="text-2xl text-[var(--color-warning)]">→</span>
       </a>
     @endif
   </div>
