@@ -250,13 +250,21 @@
                 <x-icon name="clock" class="w-3 h-3" />
                 <span>{{ __('log.cancelledWasFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}</span>
               </div>
-            @elseif ($m->error_message)
-              {{-- error_message holds either a translation key (e.g.
-                   sms.error.senderNotApproved) or a literal string
-                   (legacy rows / unrecognised payloads). __() returns
-                   the translated text when the key matches and the
-                   raw string otherwise — covers both cases without
-                   a branch. --}}
+            @elseif ($m->error_message && in_array($m->status, ['failed', 'skipped'], true))
+              {{-- Render error_message in red ONLY for failure-shaped
+                   statuses. Pre-fix, the view rendered the column for
+                   any non-empty value — meaning a sent row that still
+                   carried a stale deferral reason ("Held until 17:00…")
+                   from when it was scheduled looked like a partial
+                   failure. The deliverDue / broadcast / sendPerRecipient
+                   sent-paths now clear the column on success going
+                   forward, but legacy rows still carry the old text;
+                   guarding by status hides that residue safely.
+
+                   error_message holds either a translation key (e.g.
+                   sms.error.senderNotApproved) or a literal string;
+                   __() translates the former and passes the latter
+                   through unchanged. --}}
               <div class="text-xs text-[var(--color-danger)] mt-1.5">{{ __($m->error_message) }}</div>
               @php
                 // "Resend" is offered ONLY for the freshness-window subset
