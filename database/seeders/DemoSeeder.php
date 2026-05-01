@@ -12,10 +12,18 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * Demo data — Bole Primary School + Hiwot (principal) + Grade 4A class +
- * eight students with realistic Ethiopian names. Useful for local dev,
- * QA, and demos. **Never seeded in production** (DatabaseSeeder gates
- * the call).
+ * Demo data — Bole Primary School + Hiwot (principal) + Selamawit
+ * (head teacher) + Abebe (subject teacher) + Grade 4A + 8 students
+ * with realistic Ethiopian names. Useful for local dev, QA, and
+ * sales demos. **Never seeded in production.**
+ *
+ * Two layers of protection against ending up with fake students in
+ * the live DB:
+ *   1. DatabaseSeeder skips this class when APP_ENV=production.
+ *   2. THIS class itself refuses to run if APP_ENV=production —
+ *      defends against someone running `php artisan db:seed
+ *      --class=DemoSeeder --force` directly and bypassing the
+ *      DatabaseSeeder gate.
  *
  * Fully idempotent — uses updateOrCreate keyed by stable IDs so re-runs
  * don't multiply the data.
@@ -24,6 +32,16 @@ class DemoSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->environment('production')) {
+            // Belt-and-braces: even if a future ops mistake calls this
+            // seeder directly on prod, the demo school + Hiwot + the
+            // 8 fake parent phone numbers must never land. Refuse
+            // loudly so the operator notices.
+            $this->command?->warn('Refusing — DemoSeeder must not run in production. (DatabaseSeeder normally gates this; you called this class directly.)');
+
+            return;
+        }
+
         $schoolId = 'demo-school';
         $classId = 'demo-class';
         $userId = 'demo-user';                  // principal
