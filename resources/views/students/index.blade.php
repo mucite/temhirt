@@ -22,6 +22,10 @@
 
 @php
   $overdueCount = $students->where('tuition_overdue', true)->count();
+  // Falls back to $overdueCount on legacy controller calls that don't pass
+  // the cooldown-aware decoration. New flow always populates it.
+  $remindable = $remindableOverdueCount ?? $overdueCount;
+  $allCooldowned = $overdueCount > 0 && $remindable === 0;
 @endphp
 
 <div x-data="{ search: '', overdueOnly: {{ $initialFilter === 'overdue' ? 'true' : 'false' }} }">
@@ -44,29 +48,47 @@
   </div>
 
   @if ($isPrincipal && $overdueCount > 0)
-    <form method="POST" action="{{ route('students.tuition.reminders') }}" class="mb-4">
-      @csrf
-      @if ($activeClass = request()->attributes->get('activeClass'))
-        <input type="hidden" name="class_id" value="{{ $activeClass->id }}">
-      @endif
-      <x-card class="border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)]">
-        <div class="flex items-center justify-between gap-3 flex-wrap">
-          <div class="text-sm text-[var(--color-ink)]">
-            {{ __('stu.tuition.bulk.body', ['count' => $overdueCount]) }}
-          </div>
-          <x-confirm
-            :title="__('stu.tuition.bulk.confirm.title')"
-            :message="__('stu.tuition.bulk.confirm.message', ['count' => $overdueCount])"
-            :confirmText="__('stu.tuition.sendAllReminders')"
-            size="sm"
-            icon="message"
-            variant="accent"
-          >
-            <x-icon name="message" class="w-4 h-4" /> {{ __('stu.tuition.sendAllReminders') }}
-          </x-confirm>
+    @if ($allCooldowned)
+      {{-- Every overdue parent already got a reminder in the last 24h.
+           The fee template's cooldown would silently skip a re-send,
+           so don't pretend the button works — show the principal what
+           they actually need to know. --}}
+      <x-card class="mb-4 border-[var(--color-border)] bg-[var(--color-elevated)]">
+        <div class="text-sm text-[var(--color-ink-muted)] flex items-center gap-2 flex-wrap">
+          <x-icon name="check" class="w-4 h-4 text-[var(--color-success)]" />
+          {{ __('stu.tuition.bulk.allReminded', ['count' => $overdueCount]) }}
         </div>
       </x-card>
-    </form>
+    @else
+      <form method="POST" action="{{ route('students.tuition.reminders') }}" class="mb-4">
+        @csrf
+        @if ($activeClass = request()->attributes->get('activeClass'))
+          <input type="hidden" name="class_id" value="{{ $activeClass->id }}">
+        @endif
+        <x-card class="border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)]">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div class="text-sm text-[var(--color-ink)]">
+              {{ __('stu.tuition.bulk.body', ['count' => $remindable]) }}
+              @if ($remindable < $overdueCount)
+                <div class="text-xs text-[var(--color-ink-muted)] mt-1">
+                  {{ __('stu.tuition.bulk.someCooldowned', ['count' => $overdueCount - $remindable]) }}
+                </div>
+              @endif
+            </div>
+            <x-confirm
+              :title="__('stu.tuition.bulk.confirm.title')"
+              :message="__('stu.tuition.bulk.confirm.message', ['count' => $remindable])"
+              :confirmText="__('stu.tuition.sendAllReminders')"
+              size="sm"
+              icon="message"
+              variant="accent"
+            >
+              <x-icon name="message" class="w-4 h-4" /> {{ __('stu.tuition.sendAllReminders') }}
+            </x-confirm>
+          </div>
+        </x-card>
+      </form>
+    @endif
   @endif
 
   @if ($students->isEmpty())
@@ -97,6 +119,16 @@
             <x-badge>{{ $s->class_->name ?? '' }}</x-badge>
             @if ($s->tuition_overdue)
               <x-badge variant="danger">{{ __('stu.tuition.overdue') }}</x-badge>
+              @if (! empty($s->fee_reminded_at))
+                {{-- Cooldown-active marker. The actual SMS layer will
+                     skip a re-send within 24h; surface that here so
+                     the principal doesn't wonder why nothing happens. --}}
+                <span class="text-[10px] text-[var(--color-ink-subtle)] tabular-nums">
+                  {{ __('stu.tuition.remindedAgo', [
+                    'time' => \Carbon\CarbonImmutable::parse($s->fee_reminded_at)->diffForHumans(['short' => true]),
+                  ]) }}
+                </span>
+              @endif
             @endif
           </div>
 

@@ -12,6 +12,7 @@ use App\Models\SchoolClass;
 use App\Models\SmsMessage;
 use App\Models\Student;
 use App\Services\SmsService;
+use App\Sms\Templates;
 use App\Support\EthiopianPhone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -38,12 +39,44 @@ class StudentsController extends Controller
         $students = $rosterQ->orderBy('name')->get();
         $classes = $request->attributes->get('availableClasses');
 
+        // Cooldown decoration: when was the last fee SMS sent to each
+        // overdue student's parent? The fee template carries a 24h
+        // cooldown (Templates::COOLDOWN_MINUTES_BY_TYPE['fee']) — re-
+        // sending within that window has the gateway silently skip
+        // the row, which from the principal's seat looks like nothing
+        // happened. Decorate the rows here so the view can render
+        // "Reminded Xh ago" and the bulk button can be honest about
+        // how many recipients are still cooldown-eligible.
+        $overdueIds = $students->where('tuition_overdue', true)->pluck('id');
+        $cooldownAtById = collect();
+        if ($overdueIds->isNotEmpty()) {
+            $cooldownStart = now()->subMinutes(Templates::cooldownMinutesFor('fee'));
+            $cooldownAtById = SmsMessage::where('school_id', $me->school_id)
+                ->where('type', 'fee')
+                ->whereIn('related_id', $overdueIds)
+                ->whereIn('status', ['sent', 'delivered', 'pending', 'scheduled'])
+                ->where('created_at', '>=', $cooldownStart)
+                ->selectRaw('related_id, MAX(created_at) as last_at')
+                ->groupBy('related_id')
+                ->pluck('last_at', 'related_id');
+        }
+        foreach ($students as $s) {
+            // setAttribute lets us decorate without declaring a column
+            // on the model — same pattern the dashboard uses for
+            // monthly_sms_used / lifecycle on School rows.
+            $s->setAttribute('fee_reminded_at', $cooldownAtById[$s->id] ?? null);
+        }
+        $remindableOverdueCount = $students->where('tuition_overdue', true)
+            ->whereNull('fee_reminded_at')
+            ->count();
+
         return view('students.index', [
             'students' => $students,
             'classes' => $classes,
             'isPrincipal' => $me->isPrincipal(),
             'initialFilter' => $request->query('filter'),
             'initialClass' => $request->query('class', $active?->id),
+            'remindableOverdueCount' => $remindableOverdueCount,
         ]);
     }
 
@@ -750,12 +783,39 @@ class StudentsController extends Controller
             return back()->with('toast', __('stu.tuition.toast.noneOverdue'));
         }
 
+        // Pre-filter rows whose parent already received a fee reminder
+        // inside the cooldown window. The gateway would skip them
+        // anyway (Templates::cooldownMinutesFor('fee') = 24h), but
+        // queuing the job for them makes the toast lie ("30 reminders
+        // sent" when really 25 will silently skip). Filter here so the
+        // toast counts the actually-sendable recipients.
+        $cooldownStart = now()->subMinutes(Templates::cooldownMinutesFor('fee'));
+        $cooldownedIds = SmsMessage::where('school_id', $me->school_id)
+            ->where('type', 'fee')
+            ->whereIn('related_id', $rows->pluck('id'))
+            ->whereIn('status', ['sent', 'delivered', 'pending', 'scheduled'])
+            ->where('created_at', '>=', $cooldownStart)
+            ->pluck('related_id')
+            ->all();
+
+        $sendable = $rows->whereNotIn('id', $cooldownedIds);
+        $skippedCount = $rows->count() - $sendable->count();
+
+        if ($sendable->isEmpty()) {
+            // Everyone in the overdue list got a reminder in the last
+            // 24h. Don't queue an empty job; tell the principal what
+            // they actually need to know — when they can try again.
+            return back()->with('toast', __('stu.tuition.toast.allCooldowned', [
+                'count' => $rows->count(),
+            ]));
+        }
+
         // Queued because for a school's whole overdue list this can run
         // 50+ gateway calls — at ~200ms each, that's > 10s blocking the
         // principal's request. Per-recipient because tuition_overdue's
         // body has child-specific fields (childName, tuition_note), so
         // the shared-body broadcast() path doesn't apply.
-        $recipients = $rows->map(fn ($row) => $row->toSmsRecipient([
+        $recipients = $sendable->map(fn ($row) => $row->toSmsRecipient([
             'childName' => $row->name,
             'note' => $row->tuition_note ?? '',
         ]))->all();
@@ -771,8 +831,13 @@ class StudentsController extends Controller
             $me->id,
         );
 
-        return back()->with('toast', __('stu.tuition.toast.bulkSent', [
-            'count' => $rows->count(),
+        $toastKey = $skippedCount > 0
+            ? 'stu.tuition.toast.bulkSentWithSkips'
+            : 'stu.tuition.toast.bulkSent';
+
+        return back()->with('toast', __($toastKey, [
+            'count' => $sendable->count(),
+            'skipped' => $skippedCount,
         ]));
     }
 }
