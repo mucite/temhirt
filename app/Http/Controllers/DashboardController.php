@@ -196,6 +196,47 @@ class DashboardController extends Controller
      */
     private function principalChecklist(User $me): array
     {
+        // KYC tri-state. Default "todo" copy is written for the never-yet-
+        // submitted case (which only happens defensively — signup always
+        // writes 'pending'). Pending and rejected each get tailored copy
+        // so the principal sees what's actually happening on this row
+        // instead of "Add your school details" while the data is already
+        // in. 'pending' is non-actionable on their side (waiting on us),
+        // so the view renders it as an "Under review" status, not a CTA.
+        $kycStatus = $me->school instanceof School ? $me->school->kyc_status : null;
+        $kycItem = ['key' => 'kyc', 'route' => 'settings.school'];
+        if ($kycStatus === 'verified') {
+            $kycItem += [
+                'title' => __('dash.checklist.kyc'),
+                'desc' => __('dash.checklist.kycDesc'),
+                'state' => 'done',
+                'done' => true,
+            ];
+        } elseif ($kycStatus === 'rejected') {
+            $kycItem += [
+                'title' => __('dash.checklist.kycRejected'),
+                'desc' => __('dash.checklist.kycRejectedDesc'),
+                'state' => 'todo',
+                'done' => false,
+                'cta' => __('dash.checklist.kycRejectedCta'),
+            ];
+        } elseif ($kycStatus === 'pending') {
+            $kycItem += [
+                'title' => __('dash.checklist.kycPending'),
+                'desc' => __('dash.checklist.kycPendingDesc'),
+                'state' => 'pending',
+                'done' => false,
+            ];
+        } else {
+            // No school row yet — shouldn't reach this, but defensive.
+            $kycItem += [
+                'title' => __('dash.checklist.kyc'),
+                'desc' => __('dash.checklist.kycDesc'),
+                'state' => 'todo',
+                'done' => false,
+            ];
+        }
+
         return [
             [
                 'key' => 'phone',
@@ -204,13 +245,7 @@ class DashboardController extends Controller
                 'route' => 'verify.phone',
                 'done' => $me->isPhoneVerified(),
             ],
-            [
-                'key' => 'kyc',
-                'title' => __('dash.checklist.kyc'),
-                'desc' => __('dash.checklist.kycDesc'),
-                'route' => 'settings.school',
-                'done' => $me->school instanceof School && $me->school->isKycVerified(),
-            ],
+            $kycItem,
             [
                 'key' => 'class',
                 'title' => __('dash.checklist.firstClass'),

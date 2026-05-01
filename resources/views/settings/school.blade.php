@@ -21,6 +21,26 @@
   </a>
 </header>
 
+{{-- Pending-review notice: shown when the dashboard checklist sends a
+     principal here from the "Add your school details" row while their
+     KYC is still in 'pending'. Without this they'd land on the regular
+     edit form with no signal that the actionable item is "wait for us".
+     'rejected' has its own KYC card further down; 'verified' sees nothing. --}}
+@if ($me->school->kyc_status === 'pending')
+  <div class="mb-4 flex items-start gap-3 rounded-[var(--radius-md)]
+              bg-[var(--color-accent-soft)]/40 border border-[var(--color-accent)]/20
+              px-4 py-3">
+    <div class="w-8 h-8 rounded-[var(--radius-sm)] bg-[var(--color-accent-soft)]
+                text-[var(--color-accent)] flex items-center justify-center shrink-0">
+      <x-icon name="clock" class="w-4 h-4" />
+    </div>
+    <div class="min-w-0 flex-1">
+      <div class="text-sm font-medium text-[var(--color-ink)]">{{ __('set.school.kyc.pending.title') }}</div>
+      <div class="text-xs text-[var(--color-ink-muted)] mt-0.5 leading-relaxed">{{ __('set.school.kyc.pending.body') }}</div>
+    </div>
+  </div>
+@endif
+
 <x-card padding="lg">
   <form method="POST" action="{{ route('settings.school') }}" class="space-y-4">
     @csrf

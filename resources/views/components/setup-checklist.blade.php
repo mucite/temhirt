@@ -17,14 +17,35 @@
 
   Items shape (each):
     [ 'key' => 'phone', 'title' => '…', 'desc' => '…',
-      'route' => 'verify.phone', 'done' => bool ]
+      'route' => 'verify.phone', 'done' => bool,
+      'state' => 'done'|'pending'|'todo'  (optional; derived from `done`),
+      'cta'   => 'Fix details'             (optional; CTA label override) ]
+
+  Three row states:
+    - done    → green check + line-through title + "Done" badge
+    - pending → clock + "Under review" badge, small View link, NOT
+                eligible for the primary CTA. Used for things waiting on
+                us (e.g. KYC review) so the principal sees the actual
+                status instead of an empty checkbox they can't tick.
+    - todo    → empty circle + title/desc; the first todo gets the
+                primary "Start" button so attention has one home.
 --}}
 @if (! empty($items))
   @php
+    // Normalise: derive a tri-state from `done` when an explicit `state`
+    // isn't set. Keeps callers that only set `done` working unchanged.
+    $items = collect($items)->map(function ($i) {
+      $i['state'] ??= ($i['done'] ?? false) ? 'done' : 'todo';
+      return $i;
+    })->all();
+
     $total = count($items);
-    $done  = collect($items)->where('done', true)->count();
+    $done  = collect($items)->where('state', 'done')->count();
     $pct   = $total > 0 ? (int) round(($done / $total) * 100) : 0;
-    $firstPending = collect($items)->search(fn ($i) => ! $i['done']);
+    // Primary CTA goes on the first actionable todo. Pending rows are
+    // skipped — the principal can't act on them and a big "Start" there
+    // would just dump them on a "we're reviewing" page with nothing to do.
+    $firstTodo = collect($items)->search(fn ($i) => $i['state'] === 'todo');
   @endphp
 
   <x-card padding="lg" class="mb-6">
@@ -47,32 +68,46 @@
 
     <ol class="divide-y divide-[var(--color-border)]">
       @foreach ($items as $i => $item)
-        @php $isFirstPending = ($i === $firstPending); @endphp
+        @php
+          $state = $item['state'];
+          $isFirstTodo = ($state === 'todo' && $i === $firstTodo);
+          $ctaLabel = $item['cta'] ?? __('dash.checklist.cta');
+        @endphp
         <li class="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
           <div class="shrink-0 mt-0.5">
-            @if ($item['done'])
-              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full
-                           bg-[var(--color-success)] text-white">
-                <x-icon name="check" class="w-3.5 h-3.5" />
-              </span>
-            @else
-              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full
-                           border-2
-                           {{ $isFirstPending
-                              ? 'border-[var(--color-accent)]'
-                              : 'border-[var(--color-border)]' }}"
-                    aria-hidden="true"></span>
-            @endif
+            @switch($state)
+              @case('done')
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full
+                             bg-[var(--color-success)] text-white">
+                  <x-icon name="check" class="w-3.5 h-3.5" />
+                </span>
+                @break
+              @case('pending')
+                {{-- Clock + accent-soft fill: "we know about it, we're working
+                     on it, no action needed from you." --}}
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full
+                             bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+                  <x-icon name="clock" class="w-3.5 h-3.5" />
+                </span>
+                @break
+              @default
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full
+                             border-2
+                             {{ $isFirstTodo
+                                ? 'border-[var(--color-accent)]'
+                                : 'border-[var(--color-border)]' }}"
+                      aria-hidden="true"></span>
+            @endswitch
           </div>
 
           <div class="flex-1 min-w-0">
             <div class="text-sm font-medium
-                        {{ $item['done']
+                        {{ $state === 'done'
                            ? 'text-[var(--color-ink-muted)] line-through decoration-[var(--color-ink-faint)]'
                            : 'text-[var(--color-ink)]' }}">
               {{ $item['title'] }}
             </div>
-            @if (! $item['done'])
+            @if ($state !== 'done')
               <div class="text-xs text-[var(--color-ink-muted)] mt-0.5 leading-relaxed">
                 {{ $item['desc'] }}
               </div>
@@ -80,20 +115,30 @@
           </div>
 
           <div class="shrink-0 self-center">
-            @if ($item['done'])
-              <span class="text-xs text-[var(--color-ink-subtle)]">
-                {{ __('dash.checklist.done') }}
-              </span>
-            @elseif ($isFirstPending)
-              <x-button :href="route($item['route'])" size="sm">
-                {{ __('dash.checklist.cta') }} →
-              </x-button>
-            @else
-              <a href="{{ route($item['route']) }}"
-                 class="text-xs font-medium text-[var(--color-accent)] hover:underline">
-                {{ __('dash.checklist.cta') }} →
-              </a>
-            @endif
+            @switch($state)
+              @case('done')
+                <span class="text-xs text-[var(--color-ink-subtle)]">
+                  {{ __('dash.checklist.done') }}
+                </span>
+                @break
+              @case('pending')
+                <a href="{{ route($item['route']) }}"
+                   class="text-xs font-medium text-[var(--color-accent)] hover:underline whitespace-nowrap">
+                  {{ __('dash.checklist.underReview') }} →
+                </a>
+                @break
+              @default
+                @if ($isFirstTodo)
+                  <x-button :href="route($item['route'])" size="sm">
+                    {{ $ctaLabel }} →
+                  </x-button>
+                @else
+                  <a href="{{ route($item['route']) }}"
+                     class="text-xs font-medium text-[var(--color-accent)] hover:underline">
+                    {{ $ctaLabel }} →
+                  </a>
+                @endif
+            @endswitch
           </div>
         </li>
       @endforeach
