@@ -27,7 +27,7 @@
   <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
     @if ($pastGrace > 0)
       <a href="{{ route('admin.schools', ['view' => 'attention']) }}"
-         class="flex items-center justify-between gap-3 rounded-[var(--radius-lg)] p-4 transition-colors
+         class="group flex items-center justify-between gap-3 rounded-[var(--radius-lg)] p-4 transition-colors
                 bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30
                 hover:bg-[var(--color-danger)] hover:text-white">
         <div>
@@ -41,12 +41,12 @@
     @endif
     @if ($kycPending > 0)
       <a href="{{ route('admin.schools', ['status' => 'pending']) }}"
-         class="flex items-center justify-between gap-3 rounded-[var(--radius-lg)] p-4 transition-colors
+         class="group flex items-center justify-between gap-3 rounded-[var(--radius-lg)] p-4 transition-colors
                 bg-[var(--color-warning-bg)] border border-[var(--color-warning)]/30
                 hover:bg-[var(--color-warning)] hover:text-white">
         <div>
           <div class="text-xs uppercase tracking-wider opacity-80">{{ __('admin.dashboard.action') }}</div>
-          <div class="font-serif text-lg mt-0.5 text-[var(--color-warning)]">
+          <div class="font-serif text-lg mt-0.5 text-[var(--color-warning)] group-hover:text-white">
             {{ __('admin.dashboard.kycPendingCall', ['count' => $kycPending]) }}
           </div>
         </div>
