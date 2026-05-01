@@ -226,6 +226,7 @@
             }
           }
         @endphp
+        @php $joinUrl = url('/join/'.$i->id); @endphp
         <x-card>
           <div class="flex items-start justify-between gap-3 flex-wrap">
             <div class="min-w-0 flex-1">
@@ -237,15 +238,44 @@
               </div>
             </div>
             @if ($me->isPrincipal())
-              <form method="POST" action="{{ route('settings.teachers.cancelInvite', $i->id) }}" class="shrink-0">
-                @csrf @method('DELETE')
-                <x-confirm
-                  :title="__('confirm.cancelInvite.title')"
-                  :message="__('confirm.cancelInvite.message', ['name' => $i->name])"
-                  :confirmText="__('tch.invite.cancel')"
-                  size="sm"
-                />
-              </form>
+              <div class="shrink-0 flex items-center gap-2"
+                   x-data="{
+                     copied: false,
+                     async copy() {
+                       try {
+                         await navigator.clipboard.writeText(@js($joinUrl));
+                       } catch (e) {
+                         // Clipboard API unavailable (insecure context, old
+                         // browser, permissions). Surface the URL so the
+                         // principal can long-press / select-all manually.
+                         window.prompt(@js(__('tch.invite.copyFallbackPrompt')), @js($joinUrl));
+                         return;
+                       }
+                       this.copied = true;
+                       setTimeout(() => this.copied = false, 1800);
+                     },
+                   }">
+                <button type="button" @click="copy()"
+                        class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5
+                               rounded-[var(--radius-sm)]
+                               text-[var(--color-ink-muted)] hover:bg-[var(--color-elevated)] hover:text-[var(--color-ink)]
+                               transition-colors"
+                        :class="copied && 'text-[var(--color-success)]'"
+                        :aria-label="copied ? @js(__('tch.invite.copied')) : @js(__('tch.invite.copy'))">
+                  <template x-if="! copied"><x-icon name="copy" class="w-3.5 h-3.5" /></template>
+                  <template x-if="copied"><x-icon name="check" class="w-3.5 h-3.5" /></template>
+                  <span x-text="copied ? @js(__('tch.invite.copied')) : @js(__('tch.invite.copy'))"></span>
+                </button>
+                <form method="POST" action="{{ route('settings.teachers.cancelInvite', $i->id) }}">
+                  @csrf @method('DELETE')
+                  <x-confirm
+                    :title="__('confirm.cancelInvite.title')"
+                    :message="__('confirm.cancelInvite.message', ['name' => $i->name])"
+                    :confirmText="__('tch.invite.cancel')"
+                    size="sm"
+                  />
+                </form>
+              </div>
             @endif
           </div>
           @if (! empty($entries))
