@@ -275,21 +275,35 @@ Schedule::call(function () {
     ]);
 })->daily()->name('prune-failed-jobs')->onOneServer();
 
-// `cache` + `cache_locks` — Laravel's database cache driver writes
-// expiration timestamps but never deletes expired rows itself (it just
-// returns a miss on read). On a host that uses CACHE_STORE=database
-// plus `throttle:` middleware on auth/OTP routes, this table grows
-// monotonically. Every login attempt, every OTP request, every
-// /api hit is a write that lingers as dead weight after expiry.
+// File-cache sweeper. CACHE_STORE=file writes one file per cache key
+// in storage/framework/cache/data/<aa>/<bb>/<hash>. Laravel only
+// deletes a file on read-after-expiry — keys that are never re-read
+// (one-shot rate-limit buckets, dead throttle keys, abandoned
+// memoizations) sit on disk forever. On a busy host this is the
+// dominant disk-growth source, easily into the hundreds of MB.
 //
-// Daily delete of expired rows keeps the table at active-key size
-// regardless of school count.
+// We can't cheaply parse each file's embedded TTL, so we sweep by
+// mtime: anything not touched in 7 days is fair game. A live cache
+// entry would be rewritten (mtime updated) on every read or refresh,
+// so this only catches truly stale keys.
+//
+// Recursive walk because Laravel buckets keys two levels deep
+// (data/<aa>/<bb>/<hash>) so a flat glob() misses everything.
 Schedule::call(function () {
-    DB::table('cache')
-        ->where('expiration', '<', time())->delete();
-    DB::table('cache_locks')
-        ->where('expiration', '<', time())->delete();
-})->daily()->name('prune-expired-cache')->onOneServer();
+    $dir = storage_path('framework/cache/data');
+    if (! is_dir($dir)) {
+        return;
+    }
+    $cutoff = now()->subDays(7)->timestamp;
+    $rii = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($rii as $f) {
+        if ($f->isFile() && @filemtime($f->getPathname()) < $cutoff) {
+            @unlink($f->getPathname());
+        }
+    }
+})->daily()->name('prune-file-cache')->onOneServer();
 
 // File-session sweeper. SESSION_DRIVER=file means one file per visitor
 // in storage/framework/sessions/. Laravel's built-in GC fires
@@ -403,6 +417,88 @@ Artisan::command('db:size', function () {
         count($rows)
     ));
 })->purpose('Show database size + per-table breakdown');
+
+/**
+ * One-shot disk reclaim for the storage/framework/* growth that
+ * accumulates on file-driver cache + sessions hosts. Equivalent to
+ * the daily prune-file-cache + prune-file-sessions tasks but runs
+ * RIGHT NOW with looser cutoffs and prints what it freed — useful
+ * when prod is suddenly red-lining the disk quota and you can't
+ * wait for the next scheduled run.
+ *
+ *   php artisan temhirt:reclaim-disk
+ *   php artisan temhirt:reclaim-disk --dry-run
+ *
+ * Pairs with prune-file-cache for steady-state; this command is the
+ * "I need bytes back today" button. Skips a full cache:clear since
+ * that nukes live keys too — the mtime cutoff only takes stale ones.
+ */
+Artisan::command('temhirt:reclaim-disk {--dry-run : Report what would be freed without deleting}', function () {
+    $dry = (bool) $this->option('dry-run');
+    $cacheDir = storage_path('framework/cache/data');
+    $sessionDir = storage_path('framework/sessions');
+    $viewDir = storage_path('framework/views');
+
+    // Match the daily-task cutoffs but tighter — this command is run
+    // when disk is hot, so we sweep further back. File cache still
+    // honours 7d (anything live is rewritten on read); sessions
+    // honour session.lifetime so an in-flight visitor isn't kicked.
+    $cacheCutoff = now()->subDays(7)->timestamp;
+    $sessionCutoff = now()->subMinutes((int) config('session.lifetime') + 1440)->timestamp;
+
+    $sweep = function (string $label, string $dir, int $cutoff, bool $recursive) use ($dry) {
+        if (! is_dir($dir)) {
+            $this->line("  {$label}: directory missing, skipped");
+
+            return ['files' => 0, 'bytes' => 0];
+        }
+
+        $files = 0;
+        $bytes = 0;
+        $iter = $recursive
+            ? new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS))
+            : new FilesystemIterator($dir, FilesystemIterator::SKIP_DOTS);
+        foreach ($iter as $f) {
+            if (! $f->isFile()) {
+                continue;
+            }
+            if (@filemtime($f->getPathname()) >= $cutoff) {
+                continue;
+            }
+            $files++;
+            $bytes += (int) @filesize($f->getPathname());
+            if (! $dry) {
+                @unlink($f->getPathname());
+            }
+        }
+        $this->line(sprintf(
+            '  %s: %s%d files, %s MB',
+            str_pad($label, 12),
+            $dry ? '[dry-run] would free ' : 'freed ',
+            $files,
+            number_format($bytes / 1024 / 1024, 2),
+        ));
+
+        return ['files' => $files, 'bytes' => $bytes];
+    };
+
+    $this->info($dry ? 'Reclaim disk (dry-run):' : 'Reclaim disk:');
+    $a = $sweep('file-cache', $cacheDir, $cacheCutoff, true);
+    $b = $sweep('sessions', $sessionDir, $sessionCutoff, false);
+    // Compiled blades regenerate on next render — sweeping anything
+    // older than 1 day is safe and removes views from deleted blades.
+    $c = $sweep('views', $viewDir, now()->subDay()->timestamp, false);
+
+    $totalFiles = $a['files'] + $b['files'] + $c['files'];
+    $totalMb = ($a['bytes'] + $b['bytes'] + $c['bytes']) / 1024 / 1024;
+    $this->info(sprintf(
+        '%s%d files total, %s MB%s',
+        $dry ? '[dry-run] ' : '',
+        $totalFiles,
+        number_format($totalMb, 2),
+        $dry ? ' (no changes made)' : ' reclaimed.',
+    ));
+})->purpose('Reclaim disk by sweeping stale file-cache, sessions, and compiled views');
 
 Artisan::command('school:reject {id} {--note=}', function (string $id) {
     $s = School::find($id);
