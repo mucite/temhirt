@@ -6,6 +6,8 @@ Built for Ethiopian primary schools (50–800 students). Production-ready on Ple
 
 **Selling Temhirt to a school?** → [`docs/SALES.md`](docs/SALES.md) has the value prop, pricing, demo playbook, objection-handling, and onboarding checklist. Send it to a sales hire on day one.
 
+**Onboarding past school #10?** → [`docs/PRODUCTION_READINESS.md`](docs/PRODUCTION_READINESS.md) is a phased punchlist (1→10, 10→25, 25→50, 50→100) of monitoring, backups, hosting migration, and DR work that needs to happen at each gate. Read it before adding the next school in your current band.
+
 ---
 
 ## Stack
