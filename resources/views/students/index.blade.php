@@ -101,82 +101,41 @@
     </form>
   @endif
 
-  {{-- Bulk-add overdue period — collapsed by default; principal opens
-       it once a month to mark every active student in the current
-       class overdue for the new period. The "select students"
-       semantics are class-scoped (whatever the active class shows)
-       which matches the realistic monthly-billing workflow: at the
-       start of May, the office opens Grade 4A and clicks one button. --}}
-  @if ($isPrincipal && $isClassActive = (bool) ($activeClass = request()->attributes->get('activeClass')))
-    @php
-      $activeRoster = $students->where('is_active', true);
-    @endphp
-    @if ($activeRoster->isNotEmpty())
-      <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] mb-4">
-        <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
-          <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('stu.tuition.bulkAdd.heading') }}</span>
-          <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
-        </summary>
-        <form method="POST" action="{{ route('students.tuition.addPeriodBulk') }}" class="px-4 pb-4 pt-1 space-y-2">
-          @csrf
-          @foreach ($activeRoster as $rs)
-            <input type="hidden" name="student_ids[]" value="{{ $rs->id }}">
-          @endforeach
-          <input type="text" name="period_label" maxlength="64" required minlength="1"
-                 placeholder="{{ __('stu.tuition.bulkAdd.labelPlaceholder') }}"
-                 class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
-                        px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
-          <textarea name="note" rows="2" maxlength="200"
-                    placeholder="{{ __('stu.tuition.addPeriod.notePlaceholder') }}"
-                    class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
-                           px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
-          <div class="flex items-center justify-between gap-3 flex-wrap">
-            <span class="text-xs text-[var(--color-ink-muted)]">
-              {{ __('stu.tuition.bulkAdd.scope', ['count' => $activeRoster->count(), 'class' => $activeClass->name]) }}
-            </span>
-            <x-confirm
-              :title="__('stu.tuition.bulkAdd.confirmTitle')"
-              :message="__('stu.tuition.bulkAdd.confirmMessage')"
-              :confirmText="__('stu.tuition.bulkAdd.cta')"
-              :cancelText="__('btn.cancel')"
-              size="sm"
-              variant="warning"
-              icon="alert"
-            >{{ __('stu.tuition.bulkAdd.cta') }}</x-confirm>
+  {{-- Single consolidated tuition panel. Replaces the trio of separate
+       cards (bulk-reminder, bulk-add details, all-reminded chip) that
+       were stacking up red/green/yellow color noise. Renders only when
+       there's something to act on for this view: any overdue students,
+       OR the principal is inside a class that has an active roster
+       (where bulk-add for a new period is the realistic operation).
+       Sticky bulk-clear bar above stays separate because it's
+       transient (only when checkboxes are ticked). --}}
+  @php
+    $activeClass = request()->attributes->get('activeClass');
+    $activeRoster = ($isPrincipal && $activeClass) ? $students->where('is_active', true) : collect();
+    $showTuitionPanel = $isPrincipal && ($overdueCount > 0 || $activeRoster->isNotEmpty());
+  @endphp
+  @if ($showTuitionPanel)
+    <x-card class="mb-4">
+      <div class="flex items-center justify-between gap-3 flex-wrap mb-3">
+        <div>
+          <div class="font-medium text-sm text-[var(--color-ink)]">{{ __('stu.tuition.panel.title') }}</div>
+          <div class="text-xs text-[var(--color-ink-muted)] mt-0.5">
+            @if ($overdueCount > 0)
+              {{ __('stu.tuition.panel.overdueSummary', ['overdue' => $overdueCount, 'total' => $students->count()]) }}
+            @else
+              {{ __('stu.tuition.panel.allPaid') }}
+            @endif
           </div>
-        </form>
-      </details>
-    @endif
-  @endif
-
-  @if ($isPrincipal && $overdueCount > 0)
-    @if ($allCooldowned)
-      {{-- Every overdue parent already got a reminder in the last 24h.
-           The fee template's cooldown would silently skip a re-send,
-           so don't pretend the button works — show the principal what
-           they actually need to know. --}}
-      <x-card class="mb-4 border-[var(--color-border)] bg-[var(--color-elevated)]">
-        <div class="text-sm text-[var(--color-ink-muted)] flex items-center gap-2 flex-wrap">
-          <x-icon name="check" class="w-4 h-4 text-[var(--color-success)]" />
-          {{ __('stu.tuition.bulk.allReminded', ['count' => $overdueCount]) }}
         </div>
-      </x-card>
-    @else
-      <form method="POST" action="{{ route('students.tuition.reminders') }}" class="mb-4">
-        @csrf
-        @if ($activeClass = request()->attributes->get('activeClass'))
-          <input type="hidden" name="class_id" value="{{ $activeClass->id }}">
-        @endif
-        <x-card class="border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)]">
-          <div class="flex items-center justify-between gap-3 flex-wrap">
-            <div class="text-sm text-[var(--color-ink)]">
-              {{ __('stu.tuition.bulk.body', ['count' => $remindable]) }}
-              @if ($remindable < $overdueCount)
-                <div class="text-xs text-[var(--color-ink-muted)] mt-1">
-                  {{ __('stu.tuition.bulk.someCooldowned', ['count' => $overdueCount - $remindable]) }}
-                </div>
-              @endif
-            </div>
+
+        {{-- Primary action: send reminders. Hidden when there's nothing
+             to remind, or everyone is in the 24h cooldown. --}}
+        @if ($overdueCount > 0 && ! $allCooldowned)
+          <form method="POST" action="{{ route('students.tuition.reminders') }}" class="shrink-0">
+            @csrf
+            @if ($activeClass)
+              <input type="hidden" name="class_id" value="{{ $activeClass->id }}">
+            @endif
             <x-confirm
               :title="__('stu.tuition.bulk.confirm.title')"
               :message="__('stu.tuition.bulk.confirm.message', ['count' => $remindable])"
@@ -185,12 +144,60 @@
               icon="message"
               variant="accent"
             >
-              <x-icon name="message" class="w-4 h-4" /> {{ __('stu.tuition.sendAllReminders') }}
+              <x-icon name="message" class="w-4 h-4" />
+              {{ __('stu.tuition.panel.remindCta', ['count' => $remindable]) }}
             </x-confirm>
-          </div>
-        </x-card>
-      </form>
-    @endif
+          </form>
+        @endif
+      </div>
+
+      {{-- Cooldown footnote when relevant — always quiet, never a
+           full red banner. --}}
+      @if ($overdueCount > 0 && $allCooldowned)
+        <div class="text-xs text-[var(--color-ink-muted)] flex items-center gap-1.5 mb-3">
+          <x-icon name="check" class="w-3.5 h-3.5 text-[var(--color-success)]" />
+          {{ __('stu.tuition.bulk.allReminded', ['count' => $overdueCount]) }}
+        </div>
+      @elseif ($overdueCount > 0 && $remindable < $overdueCount)
+        <div class="text-xs text-[var(--color-ink-muted)] mb-3">
+          {{ __('stu.tuition.bulk.someCooldowned', ['count' => $overdueCount - $remindable]) }}
+        </div>
+      @endif
+
+      {{-- Secondary action: bulk-add a new period for the active class.
+           Quiet expander — only shown when a class is active and has
+           students. Closed by default; the principal opens it once a
+           month at billing time. --}}
+      @if ($activeClass && $activeRoster->isNotEmpty())
+        <details class="group border-t border-[var(--color-border)] -mx-4 px-4 pt-3 -mb-2 pb-2">
+          <summary class="cursor-pointer list-none flex items-center justify-between gap-2 text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
+            <span>{{ __('stu.tuition.panel.bulkAddTrigger', ['count' => $activeRoster->count(), 'class' => $activeClass->name]) }}</span>
+            <span class="text-[var(--color-ink-faint)] font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
+          </summary>
+          <form method="POST" action="{{ route('students.tuition.addPeriodBulk') }}" class="mt-3 space-y-2">
+            @csrf
+            @foreach ($activeRoster as $rs)
+              <input type="hidden" name="student_ids[]" value="{{ $rs->id }}">
+            @endforeach
+            <input type="text" name="period_label" maxlength="64" required minlength="1"
+                   placeholder="{{ __('stu.tuition.bulkAdd.labelPlaceholder') }}"
+                   class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
+                          px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+            <div class="flex justify-end">
+              <x-confirm
+                :title="__('stu.tuition.bulkAdd.confirmTitle')"
+                :message="__('stu.tuition.bulkAdd.confirmMessage')"
+                :confirmText="__('stu.tuition.bulkAdd.cta')"
+                :cancelText="__('btn.cancel')"
+                size="sm"
+                variant="warning"
+                icon="alert"
+              >{{ __('stu.tuition.bulkAdd.cta') }}</x-confirm>
+            </div>
+          </form>
+        </details>
+      @endif
+    </x-card>
   @endif
 
   @if ($students->isEmpty())
