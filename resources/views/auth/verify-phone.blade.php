@@ -33,7 +33,8 @@
                       rounded-md px-3 py-2 text-sm mb-4">{{ session('error') }}</div>
         @endif
 
-        <form method="POST" action="{{ route('verify.phone.submit') }}" class="space-y-4">
+        <form method="POST" action="{{ route('verify.phone.submit') }}" class="space-y-4"
+              x-data="{ submitting: false }" @submit="submitting = true">
           @csrf
           <x-input name="code"
                    :label="__('auth.verify.code')"
@@ -44,14 +45,25 @@
                    maxlength="6"
                    autocomplete="one-time-code"
                    required autofocus />
-          <x-button type="submit" full>{{ __('auth.verify.submit') }}</x-button>
+          <x-button type="submit" full loading :loadingLabel="__('auth.verify.submitting')">
+            {{ __('auth.verify.submit') }}
+          </x-button>
         </form>
 
         <div class="mt-5 pt-5 border-t border-[var(--color-border)] flex items-center justify-between text-sm">
-          <form method="POST" action="{{ route('verify.phone.send') }}">
+          {{-- Resend fires another OTP SMS — slow third-party leg, so
+               disable + spinner the link while the request is in flight. --}}
+          <form method="POST" action="{{ route('verify.phone.send') }}"
+                x-data="{ resending: false }" @submit="resending = true">
             @csrf
-            <button type="submit" class="text-[var(--color-accent)] hover:underline">
-              {{ __('auth.verify.resend') }}
+            <button type="submit"
+                    x-bind:disabled="resending"
+                    class="text-[var(--color-accent)] hover:underline disabled:opacity-60 disabled:cursor-wait">
+              <span x-show="!resending">{{ __('auth.verify.resend') }}</span>
+              <span x-show="resending" class="inline-flex items-center gap-1.5" style="display:none">
+                <x-icon name="spinner" class="w-3 h-3 animate-spin" />
+                {{ __('auth.verify.resending') }}
+              </span>
             </button>
           </form>
           <form method="POST" action="{{ route('verify.phone.skip') }}">

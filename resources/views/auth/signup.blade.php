@@ -36,7 +36,8 @@
         @endif
 
         <form action="{{ route('register') }}" method="POST" class="space-y-4"
-              x-data="{ region: @js(old('region', '')), regionOpen: false }">
+              x-data="{ region: @js(old('region', '')), regionOpen: false, submitting: false }"
+              @submit="submitting = true">
           @csrf
 
           <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('auth.signup.section.school') }}</div>
@@ -122,7 +123,12 @@
             </div>
           @endif
 
-          <x-button type="submit" full>{{ __('btn.signUp') }}</x-button>
+          {{-- Loading state covers the visible delay between submit and
+               the verify-phone redirect: DB transaction + the synchronous
+               admin-notify SMS round-trip (~3-5s on AfroMessage). --}}
+          <x-button type="submit" full loading :loadingLabel="__('auth.signup.submitting')">
+            {{ __('btn.signUp') }}
+          </x-button>
 
           <p class="text-[11px] text-[var(--color-ink-subtle)] text-center leading-relaxed">
             {!! __('auth.signup.legalConsent', [

@@ -22,7 +22,8 @@
 
 <x-card padding="lg">
   <form method="POST" action="{{ route('admin.schools.store') }}" class="space-y-4"
-        x-data="{ region: @js(old('region', '')), regionOpen: false }">
+        x-data="{ region: @js(old('region', '')), regionOpen: false, submitting: false }"
+        @submit="submitting = true">
     @csrf
 
     <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('auth.signup.section.school') }}</div>
@@ -91,7 +92,9 @@
 
     <div class="flex justify-end gap-2 pt-2">
       <x-button variant="secondary" :href="route('admin.schools')">{{ __('btn.cancel') }}</x-button>
-      <x-button type="submit">{{ __('admin.schools.createBtn') }}</x-button>
+      <x-button type="submit" loading :loadingLabel="__('admin.schools.create.submitting')">
+        {{ __('admin.schools.createBtn') }}
+      </x-button>
     </div>
   </form>
 </x-card>

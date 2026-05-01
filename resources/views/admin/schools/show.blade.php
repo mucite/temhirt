@@ -134,13 +134,17 @@
   <x-card padding="lg" class="mb-4">
     <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.schools.verifyTitle') }}</div>
     <p class="text-sm text-[var(--color-ink-muted)] mb-3">{{ __('admin.schools.verifyDesc') }}</p>
-    <form method="POST" action="{{ route('admin.schools.verify', $school->id) }}" class="space-y-3">
+    {{-- Verify also fires a school_verified_notice SMS — synchronous,
+         so the page is unresponsive for ~3-5s during the AfroMessage
+         round-trip. Loader covers that wait. --}}
+    <form method="POST" action="{{ route('admin.schools.verify', $school->id) }}" class="space-y-3"
+          x-data="{ submitting: false }" @submit="submitting = true">
       @csrf
       <textarea name="note" rows="2" maxlength="500" placeholder="{{ __('admin.schools.notePlaceholder.verify') }}"
                 class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
                        px-3 py-2 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
       <div class="flex justify-end">
-        <x-button type="submit">
+        <x-button type="submit" loading :loadingLabel="__('admin.schools.verify.submitting')">
           <x-icon name="check" class="w-4 h-4" />
           {{ __('admin.schools.verifyBtn') }}
         </x-button>
@@ -153,14 +157,18 @@
   <x-card padding="lg">
     <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.schools.rejectTitle') }}</div>
     <p class="text-sm text-[var(--color-ink-muted)] mb-3">{{ __('admin.schools.rejectDesc') }}</p>
-    <form method="POST" action="{{ route('admin.schools.reject', $school->id) }}" class="space-y-3">
+    {{-- Reject also fires a school_rejected_notice SMS — same wait as verify. --}}
+    <form method="POST" action="{{ route('admin.schools.reject', $school->id) }}" class="space-y-3"
+          x-data="{ submitting: false }" @submit="submitting = true">
       @csrf
       <textarea name="note" rows="2" maxlength="500" required
                 placeholder="{{ __('admin.schools.notePlaceholder.reject') }}"
                 class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
                        px-3 py-2 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30"></textarea>
       <div class="flex justify-end">
-        <x-button type="submit" variant="danger">{{ __('admin.schools.rejectBtn') }}</x-button>
+        <x-button type="submit" variant="danger" loading :loadingLabel="__('admin.schools.reject.submitting')">
+          {{ __('admin.schools.rejectBtn') }}
+        </x-button>
       </div>
     </form>
   </x-card>

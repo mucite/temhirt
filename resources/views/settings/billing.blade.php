@@ -215,7 +215,11 @@
       </form>
     </div>
   @else
-    <form method="POST" action="{{ url('/settings/billing/checkout') }}" class="mt-6">
+    {{-- Checkout opens a Chapa session — synchronous third-party
+         leg, principals on Ethiopian mobile networks see this hang
+         for several seconds before the redirect lands. --}}
+    <form method="POST" action="{{ url('/settings/billing/checkout') }}" class="mt-6"
+          x-data="{ submitting: false }" @submit="submitting = true">
       @csrf
       @php
         $cta = $status['state'] === 'paid_active'  ? __('bill.cta.extend')
@@ -223,7 +227,8 @@
       @endphp
       <x-button type="submit" full size="lg"
                 :variant="$status['state'] === 'paid_active' ? 'secondary' : 'primary'"
-                :disabled="! $checkoutOk">
+                :disabled="! $checkoutOk"
+                loading :loadingLabel="__('bill.checkout.submitting')">
         {{ $cta }} · {{ number_format($plan['price']) }} ETB
       </x-button>
     </form>

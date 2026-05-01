@@ -4,6 +4,16 @@
   'full'    => false,
   'href'    => null,
   'type'    => 'button',
+  // When true, renders a swap-to-spinner state driven by a `submitting`
+  // boolean in the enclosing Alpine scope. Convention is to wrap the
+  // form with: x-data="{ submitting: false }" @submit="submitting = true".
+  // Used on any form that waits on a slow third-party call (SMS gateway,
+  // Chapa checkout) — without this, the button gives no feedback during
+  // the seconds the request spends in flight and principals re-tap it.
+  'loading' => false,
+  // Localised label shown while submitting. Defaults to a neutral
+  // "Working…" string if the caller doesn't supply one.
+  'loadingLabel' => null,
 ])
 
 @php
@@ -32,6 +42,17 @@
   <a href="{{ $href }}" {{ $attributes->class($cls) }}>
     {{ $slot }}
   </a>
+@elseif ($loading)
+  <button type="{{ $type }}"
+          x-bind:disabled="submitting"
+          x-bind:aria-busy="submitting"
+          {{ $attributes->class($cls) }}>
+    <span x-show="!submitting">{{ $slot }}</span>
+    <span x-show="submitting" class="inline-flex items-center gap-2" style="display:none">
+      <x-icon name="spinner" class="w-4 h-4 animate-spin" />
+      {{ $loadingLabel ?? __('common.submitting') }}
+    </span>
+  </button>
 @else
   <button type="{{ $type }}" {{ $attributes->class($cls) }}>
     {{ $slot }}

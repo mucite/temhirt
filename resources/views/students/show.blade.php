@@ -60,6 +60,7 @@
              // so the back() Referer carries the right value.
              tab: (new URLSearchParams(location.search).get('tab') === 'tuition') ? 'tuition' : 'note',
              msg: '',
+             submitting: false,
              init() {
                this.$watch('tab', (v) => {
                  const u = new URL(location.href);
@@ -104,8 +105,10 @@
         @endif
       </div>
 
-      {{-- Note: free-text. Open to anyone with canSendNote. --}}
-      <form x-show="tab==='note'" method="POST" action="{{ route('students.note', $profile->id) }}" class="space-y-3" style="display:none">
+      {{-- Note: free-text. Open to anyone with canSendNote. Sends one
+           SMS through the gateway, so the submit waits on AfroMessage. --}}
+      <form x-show="tab==='note'" method="POST" action="{{ route('students.note', $profile->id) }}" class="space-y-3" style="display:none"
+            @submit="submitting = true">
         @csrf
         <textarea name="message" x-model="msg" rows="3" maxlength="200" required minlength="3"
                   placeholder="{{ __('stu.note.placeholder') }}"
@@ -116,7 +119,9 @@
           <span x-text="`${msg.length} / 200`"></span>
         </div>
         <div class="flex justify-end">
-          <x-button type="submit" size="sm" x-bind:disabled="msg.trim().length < 3">
+          <x-button type="submit" size="sm" loading
+                    :loadingLabel="__('stu.note.submitting')"
+                    x-bind:disabled="submitting || msg.trim().length < 3">
             <x-icon name="message" class="w-4 h-4" /> {{ __('stu.note.send') }}
           </x-button>
         </div>

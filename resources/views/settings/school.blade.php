@@ -108,7 +108,8 @@
     </div>
 
     <form method="POST" action="{{ route('settings.school.resubmitKyc') }}" class="space-y-4"
-          x-data="{ region: @js(old('region', $me->school->region ?? '')) }">
+          x-data="{ region: @js(old('region', $me->school->region ?? '')), submitting: false }"
+          @submit="submitting = true">
       @csrf
       <x-input name="name" :label="__('auth.signup.schoolName')"
                :value="old('name', $me->school->name)" required />
@@ -147,7 +148,9 @@
                :hint="__('set.school.kyc.note.hint')" :value="old('note')" />
 
       <div class="flex justify-end">
-        <x-button type="submit">{{ __('set.school.kyc.cta') }}</x-button>
+        <x-button type="submit" loading :loadingLabel="__('set.school.kyc.submitting')">
+          {{ __('set.school.kyc.cta') }}
+        </x-button>
       </div>
     </form>
   </x-card>

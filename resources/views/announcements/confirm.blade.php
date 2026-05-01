@@ -109,9 +109,14 @@
             h-9 px-4 text-sm rounded-[var(--radius-md)]">
     {{ __('ann.confirm.editAgain') }}
   </a>
-  <form method="POST" action="{{ route('announcements.send', $draft->id) }}">
+  {{-- Sending fires one SMS per recipient through AfroMessage — for a
+       300-parent class that's the slowest user-blocking call in the
+       app. Loader is non-negotiable here. --}}
+  <form method="POST" action="{{ route('announcements.send', $draft->id) }}"
+        x-data="{ submitting: false }" @submit="submitting = true">
     @csrf
-    <x-button type="submit" size="lg">
+    <x-button type="submit" size="lg" loading
+              :loadingLabel="__('ann.confirm.submitting', ['count' => $recipientCount])">
       <x-icon name="megaphone" class="w-4 h-4" />
       {{ __('ann.confirm.sendNow', ['count' => $recipientCount]) }}
     </x-button>
