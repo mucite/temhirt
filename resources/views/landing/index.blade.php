@@ -482,7 +482,10 @@
        Five visible steps because that's the actual onboarding shape:
        signup → verify → roster → invite → first SMS. The vertical
        step-rail (the dotted spine + numbered nodes) is a single CSS
-       construct so it scales naturally across viewport widths. --}}
+       construct so it scales naturally across viewport widths.
+       The steps live inside a surface card (same bg-surface + border
+       + shadow-sm as the role and pricing cards) so the section reads
+       as a defined panel instead of loose text on the page bg. --}}
   <section id="how" class="max-w-3xl mx-auto px-6 py-24">
     <div class="text-center mb-12">
       <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
@@ -492,21 +495,24 @@
       <p class="text-[var(--color-ink-muted)] mt-3">{{ __('landing.how.subtitle') }}</p>
     </div>
 
-    <ol class="step-rail space-y-8">
-      @foreach ([1, 2, 3, 4, 5] as $n)
-        <li class="flex gap-6 items-start">
-          <div class="relative z-10 flex-shrink-0 w-9 h-9 rounded-full bg-[var(--color-bg)]
-                      border-2 border-[var(--color-accent)] text-[var(--color-accent)]
-                      flex items-center justify-center font-serif font-medium tabular-nums">
-            {{ $n }}
-          </div>
-          <div class="flex-1 pt-1">
-            <h3 class="font-serif text-xl text-[var(--color-ink)] mb-1.5">{{ __("landing.how.step{$n}.title") }}</h3>
-            <p class="text-[var(--color-ink-muted)] leading-relaxed">{{ __("landing.how.step{$n}.desc") }}</p>
-          </div>
-        </li>
-      @endforeach
-    </ol>
+    <div class="bg-[var(--color-surface)] border border-[var(--color-border)]
+                rounded-[var(--radius-lg)] shadow-sm p-8 sm:p-10">
+      <ol class="step-rail space-y-8">
+        @foreach ([1, 2, 3, 4, 5] as $n)
+          <li class="flex gap-6 items-start">
+            <div class="relative z-10 flex-shrink-0 w-9 h-9 rounded-full bg-[var(--color-accent)]
+                        text-white flex items-center justify-center font-serif font-medium tabular-nums
+                        shadow-sm">
+              {{ $n }}
+            </div>
+            <div class="flex-1 pt-1">
+              <h3 class="font-serif text-xl text-[var(--color-ink)] mb-1.5">{{ __("landing.how.step{$n}.title") }}</h3>
+              <p class="text-[var(--color-ink-muted)] leading-relaxed">{{ __("landing.how.step{$n}.desc") }}</p>
+            </div>
+          </li>
+        @endforeach
+      </ol>
+    </div>
   </section>
 
   {{-- ── Who does what — three role cards ────────────────────
