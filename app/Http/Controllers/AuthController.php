@@ -3,13 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\AuthSchool;
+use App\Http\Requests\RegisterSchoolRequest;
 use App\Models\Invite;
 use App\Models\PasswordResetToken;
 use App\Models\School;
 use App\Models\Session as SessionRow;
 use App\Models\User;
 use App\Services\SmsService;
-use App\Support\EthiopianPhone;
 use App\Support\PasswordAttemptLimiter;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
@@ -83,43 +83,9 @@ class AuthController extends Controller
     }
 
     /** ── Signup ────────────────────────────────────────── */
-    public function register(Request $request)
+    public function register(RegisterSchoolRequest $request)
     {
-        // Pre-normalize the two phone numbers so the validator accepts any
-        // reasonable Ethiopian shape (0911..., 911..., +251 911...).
-        foreach (['school_phone', 'principal_phone'] as $field) {
-            if ($raw = $request->input($field)) {
-                $n = EthiopianPhone::normalize($raw);
-                if ($n) {
-                    $request->merge([$field => $n]);
-                }
-            }
-        }
-
-        $data = $request->validate([
-            'school_name' => 'required|string|max:255',
-            'school_phone' => 'required|regex:'.EthiopianPhone::PATTERN,
-            'license_number' => 'required|string|max:64',
-            'region' => 'required|in:'.implode(',', self::REGIONS),
-            // For chartered-city regions the city must match the sub-city
-            // enum; elsewhere it's free text. The closure resolves the
-            // region value from the same request so a stale value can't
-            // sneak through (e.g. user opens form, picks Bole, switches
-            // region to Oromia, submits — without this, "Bole" would
-            // pass as a free-text Oromia city which is fine, but going
-            // the other way Addis-region with "Bole" stays valid against
-            // the enum).
-            'city' => ['required', 'string', 'max:64', function ($attr, $value, $fail) use ($request) {
-                $allowed = self::subCitiesFor($request->input('region'));
-                if ($allowed !== null && ! in_array($value, $allowed, true)) {
-                    $fail(__('auth.signup.invalidSubCity'));
-                }
-            }],
-            'principal_name' => 'required|string|max:255',
-            'principal_phone' => 'required|regex:'.EthiopianPhone::PATTERN,
-            'email' => 'required|email|max:320',
-            'password' => ['required', 'string', Password::defaults()],
-        ]);
+        $data = $request->validated();
 
         if (User::where('email', strtolower($data['email']))->exists()) {
             return back()->with('error', __('auth.signup.emailTaken'))->withInput();

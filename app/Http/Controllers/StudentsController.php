@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Students\ImportStudents;
 use App\Http\Requests\StudentStoreRequest;
 use App\Http\Requests\StudentUpdateRequest;
 use App\Jobs\SendPerRecipientSms;
@@ -14,7 +15,6 @@ use App\Models\Student;
 use App\Models\TuitionPeriod;
 use App\Services\SmsService;
 use App\Sms\Templates;
-use App\Support\EthiopianPhone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -447,7 +447,7 @@ class StudentsController extends Controller
         ]);
     }
 
-    public function import(Request $request)
+    public function import(Request $request, ImportStudents $importStudents)
     {
         $request->validate([
             'csv_file' => 'required|file|mimes:csv,txt|max:4096',
@@ -458,281 +458,45 @@ class StudentsController extends Controller
             abort(403);
         }
 
-        // Verify the chosen class actually belongs to this school.
-        $classOk = SchoolClass::where('id', $request->input('class_id'))
+        $classId = (string) $request->input('class_id');
+        // Verify the chosen class belongs to this school. Done here in
+        // the controller (HTTP-side authorisation) so the action stays
+        // tenancy-agnostic — pass it the school + class id and trust both.
+        $classOk = SchoolClass::where('id', $classId)
             ->where('school_id', $me->school_id)
             ->exists();
         if (! $classOk) {
             abort(403);
         }
 
-        $path = $request->file('csv_file')->getPathname();
-        $raw = file_get_contents($path);
-        if ($raw === false) {
-            return back()->with('toast', __('stu.import.toast.readFailed'));
-        }
+        $result = $importStudents($me->school, $classId, $request->file('csv_file')->getPathname());
 
-        // Strip UTF-8 BOM Excel adds when "Save as CSV UTF-8".
-        $raw = preg_replace('/^\xEF\xBB\xBF/', '', $raw);
-
-        // If Excel saved as UTF-16 (the silent default for "Save as CSV"
-        // on some macOS Excel builds), convert to UTF-8 so str_getcsv works.
-        if (str_contains(substr($raw, 0, 64), "\x00")) {
-            $raw = mb_convert_encoding($raw, 'UTF-8', 'UTF-16');
-        }
-
-        // Normalize line endings so fgetcsv/SplFileObject doesn't choke on
-        // old-Mac \r-only files exported from very old Excel.
-        $raw = str_replace(["\r\n", "\r"], "\n", $raw);
-
-        // Parse via in-memory stream — keeps the rest of the code identical
-        // to a real file handle but means we control encoding/BOM up-front.
-        $fh = fopen('php://temp', 'r+');
-        fwrite($fh, $raw);
-        rewind($fh);
-
-        $headers = array_map(
-            fn ($h) => self::sanitizeCell($h, lower: true),
-            str_getcsv(fgets($fh) ?: '')
-        );
-
-        // Common header aliases — accept variations principals are likely to
-        // have in their existing rosters.
-        $aliases = [
-            'student_name' => 'name', 'student name' => 'name', 'full_name' => 'name', 'full name' => 'name',
-            'parent name' => 'parent_name', 'guardian' => 'parent_name', 'guardian_name' => 'parent_name', 'mother_name' => 'parent_name', 'father_name' => 'parent_name',
-            'parent phone' => 'parent_phone', 'phone' => 'parent_phone', 'mobile' => 'parent_phone', 'parent_mobile' => 'parent_phone', 'parent number' => 'parent_phone',
-            'language' => 'parent_language', 'lang' => 'parent_language',
-        ];
-        $headers = array_map(fn ($h) => $aliases[$h] ?? $h, $headers);
-
-        $required = ['name', 'parent_name', 'parent_phone'];
-        $missing = array_diff($required, $headers);
-        if ($missing) {
-            fclose($fh);
-
-            return back()->with('toast', __('stu.import.toast.missingHeaders', [
-                'cols' => implode(', ', $missing),
-            ]));
-        }
-
-        $created = 0;
-        $skipped = []; // [['line' => 5, 'name' => 'Abel', 'reason' => 'invalid phone'], ...]
-        $line = 1; // header was line 1
-        // Active-roster cap: compute remaining slots once, decrement per
-        // create/reactivate row, skip the rest with a clear reason. Counted
-        // up front so a 1000-row CSV doesn't run a count() per row.
-        $remainingSlots = max(
-            0,
-            School::STUDENT_CAP - $me->school->activeStudentCount()
-        );
-
-        // Pre-fetch every existing (name, parent_phone) for this school once
-        // so the per-row duplicate check is an in-memory map lookup, not a
-        // SELECT per row. STUDENT_CAP is bounded (~800/school), so this
-        // collection comfortably fits in memory; for a 1000-row CSV the old
-        // path ran 1000 SELECTs + 1000 INSERTs.
-        $classId = $request->input('class_id');
-        $classIdStr = (string) $classId;
-        $existingByKey = Student::where('school_id', $me->school_id)
-            ->get(['id', 'name', 'parent_phone', 'is_active'])
-            ->keyBy(fn ($s) => mb_strtolower($s->name).'|'.$s->parent_phone);
-
-        $toInsert = [];     // brand-new students — batch-inserted at the end
-        $toInsertMeta = []; // [uuid => ['line', 'name']] — for post-write skip reporting
-        $toReactivate = []; // soft-deleted matches — bulk-updated at the end
-        $seenKeys = [];     // de-dupe within a single CSV (line 7 == line 12)
-
-        while (($r = fgetcsv($fh)) !== false) {
-            $line++;
-            // Strip leading apostrophe that Excel adds to text-formatted cells
-            // ('0911000111 in a cell becomes "'0911000111" in the CSV).
-            $r = array_map(fn ($v) => self::sanitizeCell((string) $v), $r);
-
-            if (count($r) === 1 && $r[0] === '') {
-                continue;
-            } // blank line
-
-            $row = @array_combine($headers, array_pad($r, count($headers), ''));
-            if ($row === false) {
-                $skipped[] = ['line' => $line, 'name' => '?', 'reason' => __('stu.import.error.malformed')];
-
-                continue;
-            }
-
-            $name = (string) ($row['name'] ?? '');
-            $parentName = (string) ($row['parent_name'] ?? '');
-            $rawPhone = (string) ($row['parent_phone'] ?? '');
-            $parentPhone = EthiopianPhone::normalize($rawPhone);
-
-            if (! $name) {
-                $skipped[] = ['line' => $line, 'name' => '?', 'reason' => __('stu.import.error.noName')];
-
-                continue;
-            }
-            if (! $parentName) {
-                $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.noParentName')];
-
-                continue;
-            }
-            if (! $parentPhone) {
-                $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.badPhone', ['phone' => $rawPhone ?: '(empty)'])];
-
-                continue;
-            }
-
-            // Duplicate check: same school, same name + parent_phone = same kid.
-            // Phone alone isn't unique (siblings share a parent), name alone
-            // isn't either ("Abel" repeats). Together they're a stable identity.
-            $key = mb_strtolower($name).'|'.$parentPhone;
-            if (isset($seenKeys[$key])) {
-                $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.duplicate')];
-
-                continue;
-            }
-
-            if (isset($existingByKey[$key])) {
-                $existing = $existingByKey[$key];
-                // If the student was previously soft-deleted, re-activate them
-                // and move them to the chosen class. Otherwise just skip.
-                if (! $existing->is_active) {
-                    if ($remainingSlots <= 0) {
-                        $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.capReached', ['cap' => School::STUDENT_CAP])];
-
-                        continue;
-                    }
-                    $toReactivate[] = [
-                        'id' => $existing->id,
-                        'class_id' => $classIdStr,
-                        'parent_name' => $parentName,
-                    ];
-                    $seenKeys[$key] = true;
-                    $created++;
-                    $remainingSlots--;
-
-                    continue;
-                }
-                $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.duplicate')];
-
-                continue;
-            }
-
-            if ($remainingSlots <= 0) {
-                $skipped[] = ['line' => $line, 'name' => $name, 'reason' => __('stu.import.error.capReached', ['cap' => School::STUDENT_CAP])];
-
-                continue;
-            }
-
-            $lang = strtolower((string) ($row['parent_language'] ?? 'am'));
-            if (! in_array($lang, ['am', 'en'], true)) {
-                $lang = 'am';
-            }
-
-            $uuid = (string) Str::uuid();
-            $toInsert[] = [
-                'id' => $uuid,
-                'school_id' => $me->school_id,
-                'class_id' => $classIdStr,
-                'name' => $name,
-                'parent_name' => $parentName,
-                'parent_phone' => $parentPhone,
-                'parent_language' => $lang,
-                'tuition_overdue' => false,
-                'is_active' => true,
-                'created_at' => now(),
-            ];
-            $toInsertMeta[$uuid] = ['line' => $line, 'name' => $name];
-            $seenKeys[$key] = true;
-            $created++;
-            $remainingSlots--;
-        }
-        fclose($fh);
-
-        // ── Batch writes ────────────────────────────────────────────────
-        // Inserts in chunks of 500 to stay under MySQL's max_allowed_packet
-        // and the practical prepared-statement parameter limit. One INSERT
-        // per chunk replaces what was previously 1 INSERT per row — for a
-        // 1000-student CSV that's 2 round-trips instead of 1000.
-        //
-        // insertOrIgnore (MySQL INSERT IGNORE) closes the TOCTOU window
-        // between the pre-fetch above and the write here: if a second
-        // principal imported the same (name, parent_phone) into the same
-        // school in that gap, the unique constraint refuses the duplicate
-        // and the query continues with the rest of the chunk. We then
-        // query back to find which UUIDs actually landed and surface the
-        // losers as skipped rows in the toast.
-        try {
-            DB::transaction(function () use ($toInsert, $toReactivate) {
-                foreach (array_chunk($toInsert, 500) as $chunk) {
-                    Student::insertOrIgnore($chunk);
-                }
-                // Reactivations have per-row class_id + parent_name, so they
-                // can't collapse into a single bulk update. They're rare
-                // (only re-imports of previously soft-deleted rosters), so
-                // a per-row UPDATE here is fine — and still cheaper than
-                // the old path's per-row SELECT-then-UPDATE.
-                foreach ($toReactivate as $r) {
-                    Student::where('id', $r['id'])->update([
-                        'is_active' => true,
-                        'class_id' => $r['class_id'],
-                        'parent_name' => $r['parent_name'],
-                    ]);
-                }
+        if (! $result['ok']) {
+            return back()->with('toast', match ($result['reason']) {
+                'read_failed' => __('stu.import.toast.readFailed'),
+                'missing_headers' => __('stu.import.toast.missingHeaders', [
+                    'cols' => implode(', ', $result['cols'] ?? []),
+                ]),
+                'db_error' => __('stu.import.toast.dbError', ['error' => $result['error'] ?? '']),
+                default => __('stu.import.toast.readFailed'),
             });
-        } catch (\Throwable $e) {
-            // Whole-batch failure is rare (DB outage, schema drift). Surface
-            // the error so the principal sees it instead of a silent partial.
-            return back()->with('toast', __('stu.import.toast.dbError', ['error' => $e->getMessage()]));
         }
 
-        // Reconcile inserts: any UUID we generated that isn't present in
-        // the table now lost the race against the unique constraint. Mark
-        // those rows as skipped (with the original CSV line + name) and
-        // reduce $created so the toast count is accurate.
-        if (! empty($toInsert)) {
-            $insertedIds = Student::whereIn('id', array_column($toInsert, 'id'))
-                ->pluck('id')
-                ->flip();
-            foreach ($toInsert as $row) {
-                if (! isset($insertedIds[$row['id']])) {
-                    $meta = $toInsertMeta[$row['id']] ?? ['line' => '?', 'name' => $row['name']];
-                    $skipped[] = $meta + ['reason' => __('stu.import.error.duplicate')];
-                    $created--;
-                }
-            }
-        }
-
-        // Result banner pulls class name for context — uploading a CSV is
-        // high-stakes and "Imported 23." in a 4-second top toast wasn't
-        // landing. The page-local banner names the class, the count, and
-        // gives the principal a primary "View students" CTA so they can
-        // confirm the rows are actually there.
+        // Result banner pulls class name for context — uploading a CSV
+        // is high-stakes and "Imported 23." in a 4-second top toast
+        // wasn't landing. The page-local banner names the class, the
+        // count, and gives the principal a primary "View students" CTA
+        // so they can confirm the rows are actually there.
         $className = SchoolClass::where('id', $classId)->value('name');
 
         return back()
             ->with('importResult', [
-                'created' => $created,
-                'skipped' => count($skipped),
+                'created' => $result['created'],
+                'skipped' => count($result['skipped']),
                 'class_id' => $classId,
                 'class_name' => $className,
             ])
-            ->with('importSkipped', $skipped);
-    }
-
-    /**
-     * Clean a CSV cell value of common Excel artifacts:
-     *   - Unicode whitespace (incl. non-breaking U+00A0)
-     *   - Leading apostrophe Excel inserts to force text formatting on cells
-     *     starting with 0 (e.g. `'0911000111`)
-     *   - Smart quotes wrapped around the whole value
-     */
-    private static function sanitizeCell(string $v, bool $lower = false): string
-    {
-        $v = preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $v) ?? $v;
-        $v = ltrim($v, "'");
-        $v = preg_replace('/^["\x{201C}\x{201D}](.*)["\x{201C}\x{201D}]$/u', '$1', $v) ?? $v;
-
-        return $lower ? strtolower($v) : $v;
+            ->with('importSkipped', $result['skipped']);
     }
 
     /** Download a starter CSV with the right headers + one example row. */

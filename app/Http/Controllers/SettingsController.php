@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\InviteTeacherRequest;
+use App\Http\Requests\ResubmitKycRequest;
 use App\Models\Holiday;
 use App\Models\Invite;
 use App\Models\School;
@@ -371,29 +373,19 @@ class SettingsController extends Controller
      * currently 'rejected' — verified schools never need to resubmit, and
      * 'pending' schools just have to wait.
      */
-    public function resubmitKyc(Request $request, SmsService $sms)
+    public function resubmitKyc(ResubmitKycRequest $request, SmsService $sms)
     {
         $me = $request->attributes->get('me');
         $school = $me->school;
 
+        // State gate stays in the controller — Form Requests don't see
+        // the school row at validation time, and "not in rejected state"
+        // wants a friendly back()->with('error') redirect, not a 422.
         if ($school->kyc_status !== 'rejected') {
             return back()->with('error', __('set.school.kyc.error.notRejected'));
         }
 
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'license_number' => 'required|string|max:100',
-            'region' => 'required|in:'.implode(',', AuthController::REGIONS),
-            // Chartered cities (Addis Ababa, Dire Dawa) — must be in the
-            // sub-city enum. Other regions stay free-text.
-            'city' => ['required', 'string', 'max:100', function ($attr, $value, $fail) use ($request) {
-                $allowed = AuthController::subCitiesFor($request->input('region'));
-                if ($allowed !== null && ! in_array($value, $allowed, true)) {
-                    $fail(__('auth.signup.invalidSubCity'));
-                }
-            }],
-            'note' => 'nullable|string|max:500',
-        ]);
+        $data = $request->validated();
 
         $stamp = now()->format('Y-m-d H:i');
         $line = "[{$stamp}] resubmitted by {$me->name}";
@@ -771,18 +763,9 @@ class SettingsController extends Controller
         return back()->with('toast', __('common.saved'));
     }
 
-    public function inviteTeacher(Request $request)
+    public function inviteTeacher(InviteTeacherRequest $request)
     {
-        $data = $request->validate([
-            'name' => 'required|string|min:2|max:255',
-            'email' => 'required|email|max:320',
-            'role' => 'nullable|in:teacher,principal',
-            // New structured shape: assignments[classId][is_primary], assignments[classId][subjects][]
-            'assignments' => 'nullable|array',
-            'assignments.*.is_primary' => 'nullable|boolean',
-            'assignments.*.subjects' => 'nullable|array',
-            'assignments.*.subjects.*' => 'string|max:60',
-        ]);
+        $data = $request->validated();
         $me = $request->attributes->get('me');
 
         if (User::where('school_id', $me->school_id)->where('email', strtolower($data['email']))->exists()) {

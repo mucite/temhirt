@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AdminCreateSchoolRequest;
 use App\Models\AdminAction;
 use App\Models\School;
 use App\Models\SmsMessage;
@@ -12,13 +12,11 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\BillingGate;
 use App\Services\SmsService;
-use App\Support\EthiopianPhone;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password;
 
 /**
  * Platform super-admin: KYC review of schools, plus a thin operational
@@ -353,38 +351,9 @@ class SchoolsController extends Controller
         return view('admin.schools.create');
     }
 
-    public function store(Request $request)
+    public function store(AdminCreateSchoolRequest $request)
     {
-        // Same phone-normalize pre-validate dance as the public signup
-        // so any reasonable Ethiopian shape lands as canonical 0XXXXXXXXX.
-        foreach (['school_phone', 'principal_phone'] as $field) {
-            if ($raw = $request->input($field)) {
-                $n = EthiopianPhone::normalize($raw);
-                if ($n) {
-                    $request->merge([$field => $n]);
-                }
-            }
-        }
-
-        $data = $request->validate([
-            'school_name' => 'required|string|max:255',
-            'school_phone' => 'required|regex:'.EthiopianPhone::PATTERN,
-            'license_number' => 'required|string|max:64',
-            'region' => 'required|in:'.implode(',', AuthController::REGIONS),
-            // Chartered cities (Addis Ababa, Dire Dawa) — must be in the
-            // sub-city enum. Other regions stay free-text.
-            'city' => ['required', 'string', 'max:64', function ($attr, $value, $fail) use ($request) {
-                $allowed = AuthController::subCitiesFor($request->input('region'));
-                if ($allowed !== null && ! in_array($value, $allowed, true)) {
-                    $fail(__('auth.signup.invalidSubCity'));
-                }
-            }],
-            'principal_name' => 'required|string|max:255',
-            'principal_phone' => 'required|regex:'.EthiopianPhone::PATTERN,
-            'email' => 'required|email|max:320|unique:users,email',
-            'password' => ['required', 'string', Password::defaults()],
-        ]);
-
+        $data = $request->validated();
         $me = $request->attributes->get('me');
         $schoolId = (string) Str::uuid();
 

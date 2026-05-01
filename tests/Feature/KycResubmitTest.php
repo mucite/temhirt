@@ -131,11 +131,16 @@ class KycResubmitTest extends TestCase
     {
         $ctx = $this->actingAsPrincipal(['school' => ['kyc_status' => 'pending']]);
 
+        // Valid sub-city ('Bole') so validation passes and we exercise
+        // the state-gate, not the city rule. Pre-Form-Request the
+        // controller used to short-circuit before validation; now
+        // validation runs first via ResubmitKycRequest, so the payload
+        // has to be otherwise valid for the gate to be reached.
         $this->post('/settings/school/resubmit-kyc', [
             'name' => 'A School',
             'license_number' => 'L-1',
             'region' => 'Addis Ababa',
-            'city' => 'Addis',
+            'city' => 'Bole',
         ])->assertRedirect()->assertSessionHas('error');
 
         // Status stays pending — no flip, no spurious "resubmitted" audit line.
