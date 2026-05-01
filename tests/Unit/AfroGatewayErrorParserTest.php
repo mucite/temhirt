@@ -20,8 +20,13 @@ class AfroGatewayErrorParserTest extends TestCase
      * approved text. Principal sees a SHORT category ("Sender name
      * not approved…"), full raw payload still goes to logs.
      */
-    public function test_categorises_sender_not_approved_to_short_reason(): void
+    public function test_categorises_sender_not_approved_to_translation_key(): void
     {
+        // The gateway returns a translation KEY for known categories.
+        // The view renders error_message through __() so the principal
+        // sees the localised string at display time. Storing the key
+        // (not the rendered string) keeps Amharic + English working
+        // from a single audit row without a per-locale write.
         Http::fake([
             'api.afromessage.com/*' => Http::response([
                 'acknowledge' => 'error',
@@ -36,11 +41,10 @@ class AfroGatewayErrorParserTest extends TestCase
         $result = (new AfroGateway)->send('+251911000222', 'hi', 'INVALID');
 
         $this->assertFalse($result['success']);
-        // Short, principal-friendly category — NOT the verbose AfroMessage paragraph.
-        $this->assertSame('SMS provider: Sender name not approved yet — contact support to register it', $result['error']);
+        $this->assertSame('sms.error.senderNotApproved', $result['error']);
     }
 
-    public function test_categorises_balance_keyword_to_credit_reason(): void
+    public function test_categorises_balance_keyword_to_out_of_credit_key(): void
     {
         Http::fake([
             'api.afromessage.com/*' => Http::response([
@@ -52,10 +56,10 @@ class AfroGatewayErrorParserTest extends TestCase
         $result = (new AfroGateway)->send('+251911000222', 'hi', 'TESTSND');
 
         $this->assertFalse($result['success']);
-        $this->assertSame('SMS provider: SMS provider out of credit — contact support', $result['error']);
+        $this->assertSame('sms.error.outOfCredit', $result['error']);
     }
 
-    public function test_categorises_unauthorised_to_auth_reason(): void
+    public function test_categorises_unauthorised_to_auth_key(): void
     {
         Http::fake([
             'api.afromessage.com/*' => Http::response([
@@ -71,10 +75,10 @@ class AfroGatewayErrorParserTest extends TestCase
         $result = (new AfroGateway)->send('+251911000222', 'hi', 'TESTSND');
 
         $this->assertFalse($result['success']);
-        $this->assertSame('SMS provider: SMS provider authentication failed — contact support', $result['error']);
+        $this->assertSame('sms.error.authProblem', $result['error']);
     }
 
-    public function test_unknown_keyword_falls_back_to_generic_short_reason(): void
+    public function test_unknown_keyword_falls_back_to_refused_key(): void
     {
         Http::fake([
             'api.afromessage.com/*' => Http::response([
@@ -86,17 +90,15 @@ class AfroGatewayErrorParserTest extends TestCase
         $result = (new AfroGateway)->send('+251911000222', 'hi', 'TESTSND');
 
         $this->assertFalse($result['success']);
-        $this->assertSame('SMS provider: SMS provider rejected the message — contact support', $result['error']);
+        $this->assertSame('sms.error.refused', $result['error']);
     }
 
-    public function test_unknown_payload_shape_falls_through_to_snippet(): void
+    public function test_unknown_payload_shape_uses_unexpected_response_key(): void
     {
         // Defensive: when AfroMessage rejects with a shape we don't
-        // recognise (no errors[], no message, no error fields), the
-        // raw extraction returns null and the caller dumps a payload
-        // snippet so we can teach the parser the new shape on the
-        // next pass. The principal sees the snippet — ugly, but
-        // visible diagnostics beat silent failures.
+        // recognise, the parser logs the full payload and returns
+        // a translation-key for the principal. Same translation
+        // pipeline; no JSON snippet leaking into the SMS log row.
         Http::fake([
             'api.afromessage.com/*' => Http::response([
                 'acknowledge' => 'error',
@@ -107,8 +109,7 @@ class AfroGatewayErrorParserTest extends TestCase
         $result = (new AfroGateway)->send('+251911000222', 'hi', 'TESTSND');
 
         $this->assertFalse($result['success']);
-        $this->assertStringContainsString('rejected (200)', $result['error']);
-        $this->assertStringContainsString('weird', $result['error']);
+        $this->assertSame('sms.error.unexpectedResponse', $result['error']);
     }
 
     public function test_acknowledge_success_still_returns_ok(): void

@@ -251,7 +251,13 @@
                 <span>{{ __('log.cancelledWasFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}</span>
               </div>
             @elseif ($m->error_message)
-              <div class="text-xs text-[var(--color-danger)] mt-1.5">{{ $m->error_message }}</div>
+              {{-- error_message holds either a translation key (e.g.
+                   sms.error.senderNotApproved) or a literal string
+                   (legacy rows / unrecognised payloads). __() returns
+                   the translated text when the key matches and the
+                   raw string otherwise — covers both cases without
+                   a branch. --}}
+              <div class="text-xs text-[var(--color-danger)] mt-1.5">{{ __($m->error_message) }}</div>
               @php
                 // "Resend" is offered ONLY for the freshness-window subset
                 // of skipped rows (the platform held them past relevance

@@ -36,15 +36,16 @@ final class AfroGateway implements SmsGateway
 
             $raw = $res->body();
             if ($raw === '') {
-                return ['success' => false, 'error' => "SMS provider {$res->status()} (empty body)"];
+                Log::warning('[SMS] provider empty response body', ['status' => $res->status()]);
+
+                return ['success' => false, 'error' => 'sms.error.emptyResponse'];
             }
 
             $data = json_decode($raw, true);
             if (! is_array($data)) {
-                $snippet = mb_substr(preg_replace('/\s+/', ' ', $raw), 0, 200);
                 Log::warning('[SMS] provider returned non-JSON', ['status' => $res->status(), 'body' => $raw]);
 
-                return ['success' => false, 'error' => "SMS provider non-JSON ({$res->status()}): {$snippet}"];
+                return ['success' => false, 'error' => 'sms.error.malformedResponse'];
             }
 
             if (($data['acknowledge'] ?? null) === 'success') {
@@ -68,11 +69,10 @@ final class AfroGateway implements SmsGateway
                     'status' => $res->status(),
                     'payload' => $data,
                 ]);
-                $snippet = mb_substr(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 300);
-                $reason = "rejected ({$res->status()}) — {$snippet}";
+                $reason = 'sms.error.unexpectedResponse';
             }
 
-            return ['success' => false, 'error' => "SMS provider: {$reason}"];
+            return ['success' => false, 'error' => $reason];
         } catch (\Throwable $e) {
             return ['success' => false, 'error' => $e->getMessage()];
         }
@@ -119,10 +119,9 @@ final class AfroGateway implements SmsGateway
 
             $data = $res->json();
             if (! is_array($data)) {
-                $snippet = mb_substr(preg_replace('/\s+/', ' ', $res->body() ?: ''), 0, 200);
                 Log::warning('[SMS] provider returned non-JSON (bulk)', ['status' => $res->status(), 'body' => $res->body() ?: '']);
 
-                return ['success' => false, 'error' => "SMS provider bulk non-JSON ({$res->status()}): {$snippet}"];
+                return ['success' => false, 'error' => 'sms.error.malformedResponse'];
             }
 
             if (($data['acknowledge'] ?? null) === 'success') {
@@ -141,11 +140,10 @@ final class AfroGateway implements SmsGateway
                     'status' => $res->status(),
                     'payload' => $data,
                 ]);
-                $snippet = mb_substr(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 300);
-                $reason = "rejected ({$res->status()}) — {$snippet}";
+                $reason = 'sms.error.unexpectedResponse';
             }
 
-            return ['success' => false, 'error' => "SMS provider bulk: {$reason}"];
+            return ['success' => false, 'error' => $reason];
         } catch (\Throwable $e) {
             return ['success' => false, 'error' => $e->getMessage()];
         }
@@ -189,22 +187,29 @@ final class AfroGateway implements SmsGateway
 
         $hay = mb_strtolower($raw);
 
+        // Returns a translation KEY (sms.error.*) — not the rendered
+        // string. The view (/sms-log) renders error_message through
+        // __() so it picks up the principal's UI locale at display
+        // time rather than locking in whatever locale the queue
+        // worker happened to run under. Unknown / legacy literal
+        // error strings pass through __() unchanged, so this is
+        // backward-safe.
         // Order matters — sender-id rejection text often contains
-        // the word "approved" too, so we check it first.
+        // "approved" too, so we check it first.
         if (str_contains($hay, 'sender') || str_contains($hay, 'short code') || str_contains($hay, 'identifier')) {
-            return 'Sender name not approved yet — contact support to register it';
+            return 'sms.error.senderNotApproved';
         }
         if (str_contains($hay, 'credit') || str_contains($hay, 'balance') || str_contains($hay, 'insufficient')) {
-            return 'SMS provider out of credit — contact support';
+            return 'sms.error.outOfCredit';
         }
         if (str_contains($hay, 'unauthor') || str_contains($hay, 'token') || str_contains($hay, '401')) {
-            return 'SMS provider authentication failed — contact support';
+            return 'sms.error.authProblem';
         }
         if (str_contains($hay, 'phone') || str_contains($hay, 'number')) {
-            return 'Invalid phone number';
+            return 'sms.error.invalidPhone';
         }
 
-        return 'SMS provider rejected the message — contact support';
+        return 'sms.error.refused';
     }
 
     /**
