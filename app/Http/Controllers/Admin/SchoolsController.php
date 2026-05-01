@@ -619,6 +619,80 @@ class SchoolsController extends Controller
     }
 
     /**
+     * Wipe a school and all its tenant data. Cascades through the FK
+     * graph (users, students, classes, sms_messages, announcements,
+     * attendance, grades, holidays, subscriptions, tuition_periods,
+     * sessions, …) — every school_id column has cascadeOnDelete in the
+     * schema, so a single $school->delete() removes everything.
+     *
+     * Hard guards:
+     *   - The platform-admin row is the special tenant for super-admin
+     *     users and the audit-log home; never deletable.
+     *   - Confirmation: the operator must type the school's exact name
+     *     in `confirm_name`. Wrong name aborts before any DB write.
+     *   - Reason ≥ 5 chars (audit trail).
+     *
+     * Audit:
+     *   The admin_actions row is written under school_id='platform-admin'
+     *   (with the deleted school's id + name in payload) so the trail
+     *   survives the cascade — admin_actions.school_id is also
+     *   cascadeOnDelete on the deleted row.
+     */
+    public function destroy(Request $request, string $school)
+    {
+        $row = School::findOrFail($school);
+        $me = $request->attributes->get('me');
+
+        if ($row->id === 'platform-admin') {
+            return back()->with('error', __('admin.schools.delete.error.platformRow'));
+        }
+
+        $data = $request->validate([
+            'reason' => 'required|string|min:5|max:500',
+            'confirm_name' => 'required|string',
+        ]);
+
+        if (trim($data['confirm_name']) !== $row->name) {
+            return back()->with('error', __('admin.schools.delete.error.nameMismatch'));
+        }
+
+        // Stash a snapshot before the row is gone — the audit row needs
+        // these for downstream forensics and the toast message.
+        $snapshot = [
+            'deletedSchoolId' => $row->id,
+            'deletedSchoolName' => $row->name,
+            'deletedSchoolPhone' => $row->phone,
+            'plan' => $row->plan,
+            'kycStatus' => $row->kyc_status,
+            'studentCount' => Student::where('school_id', $row->id)->count(),
+            'userCount' => User::where('school_id', $row->id)->count(),
+            'smsCount' => SmsMessage::where('school_id', $row->id)->count(),
+        ];
+
+        DB::transaction(function () use ($row, $me, $data, $snapshot) {
+            // Audit FIRST — and scope it to platform-admin so the FK
+            // cascade on admin_actions doesn't take this row out with
+            // the school. The action name is intentionally distinct
+            // ('delete_school') from the school-scoped admin_actions
+            // pattern so it never gets bucketed into a school's tile.
+            AdminAction::create([
+                'id' => (string) Str::uuid(),
+                'admin_id' => $me->id,
+                'school_id' => 'platform-admin',
+                'action' => 'delete_school',
+                'payload' => $snapshot,
+                'reason' => $data['reason'],
+                'created_at' => now(),
+            ]);
+
+            $row->delete();
+        });
+
+        return redirect()->route('admin.schools')
+            ->with('toast', __('admin.schools.delete.toast.deleted', ['name' => $snapshot['deletedSchoolName']]));
+    }
+
+    /**
      * Set the SMS sender ID for one school. The provider (AfroMessage)
      * requires a registered + approved sender; the admin only flips
      * this column once that approval is in hand. Empty string clears

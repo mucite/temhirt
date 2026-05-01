@@ -360,6 +360,51 @@
         </div>
       </details>
     @endif
+
+    {{-- Delete (super-destructive) — wipes the school and every tenant
+         row tied to it through the cascade graph. Hidden for the
+         platform-admin row, since deleting that would tear out the
+         super-admin's own home tenant. Confirmation requires typing
+         the school name to match exactly. --}}
+    @if ($school->id !== 'platform-admin')
+      <details class="group bg-[var(--color-surface)] border border-[var(--color-danger)]/30 rounded-[var(--radius-md)]">
+        <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
+          <span class="text-sm font-medium text-[var(--color-danger)]">{{ __('admin.schools.tools.delete.title') }}</span>
+          <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
+        </summary>
+        <div class="px-4 pb-4 pt-1">
+          <p class="text-xs text-[var(--color-ink-muted)] mb-3">{{ __('admin.schools.tools.delete.desc') }}</p>
+          <form method="POST" action="{{ route('admin.schools.destroy', $school->id) }}" class="space-y-2">
+            @csrf
+            @method('DELETE')
+            <label class="block text-xs font-medium text-[var(--color-ink-muted)]">
+              {{ __('admin.schools.tools.delete.reason.label') }}
+            </label>
+            <textarea name="reason" rows="2" maxlength="500" required minlength="5"
+                      placeholder="{{ __('admin.schools.tools.reasonPh') }}"
+                      class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                             px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30"></textarea>
+            <label class="block text-xs font-medium text-[var(--color-ink-muted)] mt-2">
+              {{ __('admin.schools.tools.delete.confirm.label', ['name' => $school->name]) }}
+            </label>
+            <input type="text" name="confirm_name" required autocomplete="off"
+                   class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                          px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30">
+            <div class="flex justify-end">
+              <x-confirm
+                :title="__('admin.schools.tools.delete.title')"
+                :message="__('admin.schools.tools.delete.confirmMessage', ['name' => $school->name])"
+                :confirmText="__('admin.schools.tools.delete.cta')"
+                :cancelText="__('btn.cancel')"
+                size="sm"
+                variant="danger"
+                icon="alert"
+              >{{ __('admin.schools.tools.delete.cta') }}</x-confirm>
+            </div>
+          </form>
+        </div>
+      </details>
+    @endif
   </div>
 </x-card>
 
