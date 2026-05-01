@@ -990,6 +990,7 @@
   "set.school.kyc.noReason": "(ምክንያት አልተመዘገበም — ለድጋፍ ይደውሉ)",
   "set.school.kyc.note.label": "ለገምጋሚው የሚፈልጉት መልዕክት (አማራጭ)",
   "set.school.kyc.note.hint": "ለገምጋሚው አጭር ማብራሪያ — ለምሳሌ \"የፈቃድ ቁጥር ስህተት ነበር\" ወይም \"ቢሮ ስለተዛወረ ክልል ተቀይሯል\"።",
+  "set.school.kyc.address.hint": "ቀበሌ፣ ህንፃ ወይም በአካባቢ ያለ ምልክት — ገምጋሚው ወደ ከተማው ሲደርስ ትምህርት ቤቱን ለማግኘት የሚረዳ።",
   "set.school.kyc.cta": "ለድጋሚ ግምገማ አስገባ",
   "set.school.kyc.toast.resubmitted": "ለገምጋሚ ተልኳል — በቅርቡ እንገናኛለን።",
   "set.school.kyc.error.notRejected": "ይህ ትምህርት ቤት አሁን ድጋሚ ማስገባት አያስፈልገውም።",

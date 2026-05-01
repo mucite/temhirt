@@ -1187,6 +1187,7 @@
   "set.school.kyc.noReason": "(no reason recorded — contact support)",
   "set.school.kyc.note.label": "Anything you'd like to mention (optional)",
   "set.school.kyc.note.hint": "A line of context for the reviewer — e.g. \"licence number was a typo\" or \"region updated after our office moved\".",
+  "set.school.kyc.address.hint": "Kebele, building, or a nearby landmark — anything that helps the verifier find the school once they're in town.",
   "set.school.kyc.cta": "Resubmit for review",
   "set.school.kyc.toast.resubmitted": "Sent to the reviewer — we'll be in touch shortly.",
   "set.school.kyc.error.notRejected": "This school doesn't need to resubmit right now.",

@@ -136,6 +136,13 @@
         <x-city-field :value="old('city', $me->school->city ?? '')" />
       </div>
 
+      {{-- Street-level: kebele / building / landmark. Region + city
+           narrow the verifier to a town; this is what tells them which
+           specific compound to show up at. --}}
+      <x-input name="address" :label="__('set.school.address')"
+               :hint="__('set.school.kyc.address.hint')"
+               :value="old('address', $me->school->address ?? '')" />
+
       <x-input name="note" :label="__('set.school.kyc.note.label')"
                :hint="__('set.school.kyc.note.hint')" :value="old('note')" />
 

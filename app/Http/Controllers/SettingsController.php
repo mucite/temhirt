@@ -401,6 +401,7 @@ class SettingsController extends Controller
             'license_number' => $data['license_number'],
             'region' => $data['region'],
             'city' => $data['city'],
+            'address' => $data['address'] ?? null,
             'kyc_status' => 'pending',
             'kyc_verified_at' => null,
             'kyc_verified_by' => null,

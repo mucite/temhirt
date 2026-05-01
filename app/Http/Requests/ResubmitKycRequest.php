@@ -27,6 +27,10 @@ class ResubmitKycRequest extends FormRequest
             'license_number' => 'required|string|max:100',
             'region' => 'required|in:'.implode(',', AuthController::REGIONS),
             'city' => ['required', 'string', 'max:100', new CityForRegion($this->input('region'))],
+            // Street-level address: kebele, building, landmark. Optional
+            // because some rural schools don't have one beyond the
+            // region+city pair, and the verifier can phone the principal.
+            'address' => 'nullable|string|max:255',
             'note' => 'nullable|string|max:500',
         ];
     }
