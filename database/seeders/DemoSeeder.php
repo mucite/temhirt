@@ -26,8 +26,9 @@ class DemoSeeder extends Seeder
     {
         $schoolId = 'demo-school';
         $classId = 'demo-class';
-        $userId = 'demo-user';
-        $teacherId = 'demo-teacher';
+        $userId = 'demo-user';                  // principal
+        $headTeacherId = 'demo-head-teacher';   // homeroom teacher (is_primary=1)
+        $teacherId = 'demo-teacher';            // subject teacher  (is_primary=0)
 
         School::updateOrCreate(['id' => $schoolId], [
             'name' => 'Bole Primary School',
@@ -66,22 +67,37 @@ class DemoSeeder extends Seeder
             'grade_level' => '4',
         ]);
 
+        // Head (homeroom) teacher — owns the class. is_primary=1 means
+        // she sees the daily attendance flow + class-wide announcements
+        // for Grade 4A. Per the engaging-UX-as-teacher demo, sales calls
+        // sign in as her to show the homeroom-teacher dashboard.
+        User::updateOrCreate(['id' => $headTeacherId], [
+            'school_id' => $schoolId,
+            'name' => 'Selamawit Asefa',
+            'email' => 'head@boleprimary.et',
+            'phone' => '0911000222',
+            'password_hash' => Hash::make('changeme123'),
+            'role' => 'teacher',
+            'phone_verified_at' => now(),
+            'email_verified_at' => now(),
+        ]);
+
         DB::table('teacher_classes')->updateOrInsert(
-            ['teacher_id' => $userId, 'class_id' => $classId],
+            ['teacher_id' => $headTeacherId, 'class_id' => $classId],
             ['is_primary' => 1, 'created_at' => now()],
         );
 
-        // Subject teacher — same class as Hiwot but `is_primary = false`,
-        // so demos and QA can see the teacher-flavoured dashboard checklist
+        // Subject teacher — same class but is_primary=0 + a constrained
+        // subjects list. Demos the teacher-flavoured dashboard checklist
         // (Grades + Parent note only — homeroom-only items are correctly
-        // hidden) without manually editing the pivot. Also lets a sales
-        // demo show the teacher dashboard from a real teacher account
-        // rather than the principal pretending.
+        // hidden) and lets a sales call show the difference between
+        // homeroom and subject-teacher views from real accounts rather
+        // than the principal pretending to be either.
         User::updateOrCreate(['id' => $teacherId], [
             'school_id' => $schoolId,
             'name' => 'Abebe Bekele',
             'email' => 'teacher@boleprimary.et',
-            'phone' => '0911000222',
+            'phone' => '0911000333',
             'password_hash' => Hash::make('changeme123'),
             'role' => 'teacher',
             'email_verified_at' => now(),
@@ -128,7 +144,8 @@ class DemoSeeder extends Seeder
             ]);
         }
 
-        $this->command?->info('Demo principal: hiwot@boleprimary.et / changeme123');
-        $this->command?->info('Demo teacher:   teacher@boleprimary.et / changeme123');
+        $this->command?->info('Demo principal:    hiwot@boleprimary.et / changeme123');
+        $this->command?->info('Demo head teacher: head@boleprimary.et / changeme123 (homeroom of Grade 4A)');
+        $this->command?->info('Demo teacher:      teacher@boleprimary.et / changeme123 (Math + Science only)');
     }
 }
