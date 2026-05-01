@@ -107,7 +107,8 @@
       <div>{{ $rejectReason ?? __('set.school.kyc.noReason') }}</div>
     </div>
 
-    <form method="POST" action="{{ route('settings.school.resubmitKyc') }}" class="space-y-4">
+    <form method="POST" action="{{ route('settings.school.resubmitKyc') }}" class="space-y-4"
+          x-data="{ region: @js(old('region', $me->school->region ?? '')) }">
       @csrf
       <x-input name="name" :label="__('auth.signup.schoolName')"
                :value="old('name', $me->school->name)" required />
@@ -119,18 +120,20 @@
         <div>
           <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5"
                  for="kyc_region">{{ __('auth.signup.region') }}</label>
-          <select id="kyc_region" name="region" required
+          {{-- Native <select> bound to Alpine `region` so x-city-field can
+               react when the principal switches region (e.g. Addis Ababa
+               → Oromia clears the sub-city dropdown into a free-text town). --}}
+          <select id="kyc_region" name="region" required x-model="region"
                   class="w-full bg-[var(--color-surface)] border border-[var(--color-border)]
                          rounded-[var(--radius-md)] px-3 h-9 text-sm
                          hover:border-[var(--color-ink-faint)]
                          focus:border-[var(--color-accent)] focus:outline-none transition-colors">
             @foreach (AuthController::REGIONS as $r)
-              <option value="{{ $r }}" @selected(old('region', $me->school->region) === $r)>{{ __($r) }}</option>
+              <option value="{{ $r }}">{{ __($r) }}</option>
             @endforeach
           </select>
         </div>
-        <x-input name="city" :label="__('auth.signup.city')"
-                 :value="old('city', $me->school->city)" required />
+        <x-city-field :value="old('city', $me->school->city ?? '')" />
       </div>
 
       <x-input name="note" :label="__('set.school.kyc.note.label')"

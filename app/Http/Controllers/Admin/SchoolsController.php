@@ -371,7 +371,14 @@ class SchoolsController extends Controller
             'school_phone' => 'required|regex:'.EthiopianPhone::PATTERN,
             'license_number' => 'required|string|max:64',
             'region' => 'required|in:'.implode(',', AuthController::REGIONS),
-            'city' => 'required|string|max:64',
+            // Chartered cities (Addis Ababa, Dire Dawa) — must be in the
+            // sub-city enum. Other regions stay free-text.
+            'city' => ['required', 'string', 'max:64', function ($attr, $value, $fail) use ($request) {
+                $allowed = AuthController::subCitiesFor($request->input('region'));
+                if ($allowed !== null && ! in_array($value, $allowed, true)) {
+                    $fail(__('auth.signup.invalidSubCity'));
+                }
+            }],
             'principal_name' => 'required|string|max:255',
             'principal_phone' => 'required|regex:'.EthiopianPhone::PATTERN,
             'email' => 'required|email|max:320|unique:users,email',

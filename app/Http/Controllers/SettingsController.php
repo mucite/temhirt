@@ -384,7 +384,14 @@ class SettingsController extends Controller
             'name' => 'required|string|max:255',
             'license_number' => 'required|string|max:100',
             'region' => 'required|in:'.implode(',', AuthController::REGIONS),
-            'city' => 'required|string|max:100',
+            // Chartered cities (Addis Ababa, Dire Dawa) — must be in the
+            // sub-city enum. Other regions stay free-text.
+            'city' => ['required', 'string', 'max:100', function ($attr, $value, $fail) use ($request) {
+                $allowed = AuthController::subCitiesFor($request->input('region'));
+                if ($allowed !== null && ! in_array($value, $allowed, true)) {
+                    $fail(__('auth.signup.invalidSubCity'));
+                }
+            }],
             'note' => 'nullable|string|max:500',
         ]);
 

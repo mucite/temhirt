@@ -100,7 +100,20 @@ class AuthController extends Controller
             'school_phone' => 'required|regex:'.EthiopianPhone::PATTERN,
             'license_number' => 'required|string|max:64',
             'region' => 'required|in:'.implode(',', self::REGIONS),
-            'city' => 'required|string|max:64',
+            // For chartered-city regions the city must match the sub-city
+            // enum; elsewhere it's free text. The closure resolves the
+            // region value from the same request so a stale value can't
+            // sneak through (e.g. user opens form, picks Bole, switches
+            // region to Oromia, submits — without this, "Bole" would
+            // pass as a free-text Oromia city which is fine, but going
+            // the other way Addis-region with "Bole" stays valid against
+            // the enum).
+            'city' => ['required', 'string', 'max:64', function ($attr, $value, $fail) use ($request) {
+                $allowed = self::subCitiesFor($request->input('region'));
+                if ($allowed !== null && ! in_array($value, $allowed, true)) {
+                    $fail(__('auth.signup.invalidSubCity'));
+                }
+            }],
             'principal_name' => 'required|string|max:255',
             'principal_phone' => 'required|regex:'.EthiopianPhone::PATTERN,
             'email' => 'required|email|max:320',
@@ -212,6 +225,54 @@ class AuthController extends Controller
         'Gambela',
         'Somali',
     ];
+
+    /**
+     * Addis Ababa is a chartered city, not a region with cities inside it —
+     * the second-level unit is the sub-city (kifle ketema). 11 official
+     * sub-cities since the 2020 reform that split Yeka and added Lemi
+     * Kura. Stored as English values so the DB stays consistent across
+     * UI locales; the localised label comes from `common.subcity.{slug}`.
+     */
+    public const ADDIS_SUBCITIES = [
+        'Addis Ketema',
+        'Akaky Kaliti',
+        'Arada',
+        'Bole',
+        'Gullele',
+        'Kirkos',
+        'Kolfe Keranio',
+        'Lemi Kura',
+        'Lideta',
+        'Nifas Silk-Lafto',
+        'Yeka',
+    ];
+
+    /**
+     * Dire Dawa is also a chartered city (city-administration). It runs
+     * 9 urban kebeles + rural countryside; for school onboarding we only
+     * need the urban / rural distinction since K-8 schools are almost
+     * always sited in named urban kebeles.
+     */
+    public const DIRE_DAWA_SUBCITIES = [
+        'Dire Dawa Urban',
+        'Dire Dawa Rural',
+    ];
+
+    /**
+     * Returns the sub-city dropdown for chartered-city regions (Addis
+     * Ababa, Dire Dawa). Other regions use a free-text city/town field
+     * since enumerating thousands of Ethiopian towns is impractical.
+     *
+     * @return array<int, string>|null
+     */
+    public static function subCitiesFor(?string $region): ?array
+    {
+        return match ($region) {
+            'Addis Ababa' => self::ADDIS_SUBCITIES,
+            'Dire Dawa' => self::DIRE_DAWA_SUBCITIES,
+            default => null,
+        };
+    }
 
     /** ── Logout ────────────────────────────────────────── */
     public function logout(Request $request)

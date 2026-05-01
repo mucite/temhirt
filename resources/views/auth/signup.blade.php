@@ -95,7 +95,7 @@
                 @endforeach
               </div>
             </div>
-            <x-input name="city" :label="__('auth.signup.city')" placeholder="Bole" :value="old('city')" required />
+            <x-city-field :value="old('city', '')" />
           </div>
 
           <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] pt-2">{{ __('auth.signup.section.principal') }}</div>
