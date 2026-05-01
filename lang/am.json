@@ -907,7 +907,7 @@
   "bill.kycRejected.title": "ማረጋገጫ አልተሳካም",
   "bill.kycRejected.body": "ምክንያት: :reason። የተገለጸውን መረጃ (ቅንብሮች → ትምህርት ቤት) ያስተካክሉ እና ለድጋፍ ይደውሉ። የሙከራ አገልግሎት እንደቀጠለ ይሰራል።",
   "bill.kycRejected.noReason": "(ምክንያት አልተመዘገበም — ለድጋፍ ይደውሉ)",
-  "tch.primaryClass": "ዋና መምህር",
+  "tch.primaryClass": "የመገኘት መዝጋቢ",
   "tch.noAssignments": "እስካሁን የተመደበ ክፍል የለም",
   "tch.subjects.short": "ትምህርቶች",
   "tch.subjects.allByDefault": "ሁሉንም ሳይመርጡ መተው = መምህሩ በዚህ ክፍል ማንኛውንም ትምህርት መመዝገብ ይችላል።",

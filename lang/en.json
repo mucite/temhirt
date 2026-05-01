@@ -1094,7 +1094,7 @@
   "bill.kycRejected.title": "Verification didn't pass",
   "bill.kycRejected.body": "Reason: :reason. Update the affected detail (Settings → School) and contact support to re-apply. Trial features keep working in the meantime.",
   "bill.kycRejected.noReason": "(no reason recorded — contact support)",
-  "tch.primaryClass": "Primary teacher",
+  "tch.primaryClass": "Attendance taker",
   "tch.noAssignments": "No classes assigned yet",
   "tch.subjects.short": "subjects",
   "tch.subjects.allByDefault": "Leave all unchecked = the teacher can grade any subject in this class.",
