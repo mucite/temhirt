@@ -53,16 +53,6 @@ return [
         'array' => [
             'transport' => 'array',
         ],
-
-        // Mailtrap Sending API (transactional). The package's service
-        // provider (MailtrapSdkProvider) auto-registers the transport
-        // and merges host + apiKey into `services.mailtrap-sdk` from
-        // MAILTRAP_HOST + MAILTRAP_API_KEY. This is the production
-        // target for non-SMS notifications — teacher invites today,
-        // password-recovery / billing receipts later.
-        'mailtrap-sdk' => [
-            'transport' => 'mailtrap-sdk',
-        ],
     ],
 
     'from' => [

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\TeacherInviteMail;
 use App\Models\Holiday;
 use App\Models\Invite;
 use App\Models\School;
@@ -19,7 +18,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
@@ -807,7 +805,7 @@ class SettingsController extends Controller
         }
 
         $token = Str::random(48);
-        $invite = Invite::create([
+        Invite::create([
             'id' => $token,
             'school_id' => $me->school_id,
             'email' => strtolower($data['email']),
@@ -820,32 +818,9 @@ class SettingsController extends Controller
 
         $url = url('/join/'.$token);
 
-        // Email the join link so the principal doesn't have to copy-paste
-        // it into WhatsApp / SMS / a sticky note. Failure here is NOT
-        // fatal — the invite row exists, the URL still renders on the
-        // success card, and the principal can share it manually. We log
-        // the gateway error so we can chase deliverability issues without
-        // blocking the principal mid-flow.
-        $emailDelivery = 'sent';
-        try {
-            Mail::to($invite->email)->send(
-                new TeacherInviteMail($invite, $me->school, $me, $url)
-            );
-        } catch (\Throwable $e) {
-            $emailDelivery = 'failed';
-            Log::warning('teacher-invite email failed', [
-                'invite_id' => $invite->id,
-                'school_id' => $me->school_id,
-                'email' => $invite->email,
-                'error' => $e->getMessage(),
-            ]);
-        }
-
         return back()
             ->with('toast', __('tch.inviteCreated'))
-            ->with('inviteUrl', $url)
-            ->with('inviteEmail', $invite->email)
-            ->with('inviteEmailDelivery', $emailDelivery);
+            ->with('inviteUrl', $url);
     }
 
     /**

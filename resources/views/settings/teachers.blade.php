@@ -16,50 +16,8 @@
 </header>
 
 @if (session('inviteUrl'))
-  @php
-    $emailDelivery = session('inviteEmailDelivery');  // 'sent' | 'failed' | null
-    $inviteEmail   = session('inviteEmail');
-    $emailSent     = $emailDelivery === 'sent';
-  @endphp
-  <x-card padding="lg" class="mb-4 border
-                              {{ $emailSent
-                                 ? 'border-[var(--color-success)]/30 bg-[var(--color-success-bg)]/40'
-                                 : 'border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)]/30' }}">
-    <div class="flex items-start gap-3 mb-3">
-      <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0
-                  {{ $emailSent
-                     ? 'bg-[var(--color-success)] text-white'
-                     : 'bg-[var(--color-warning-bg)] text-[var(--color-warning)]' }}">
-        @if ($emailSent)
-          <x-icon name="check" class="w-5 h-5" />
-        @else
-          <x-icon name="alert" class="w-5 h-5" />
-        @endif
-      </div>
-      <div class="min-w-0 flex-1">
-        <div class="font-serif text-base text-[var(--color-ink)]">
-          @if ($emailSent && $inviteEmail)
-            {{ __('tch.invite.emailSent.title', ['email' => $inviteEmail]) }}
-          @elseif ($emailDelivery === 'failed')
-            {{ __('tch.invite.emailFailed.title') }}
-          @else
-            {{ __('tch.invite.shareTitle') }}
-          @endif
-        </div>
-        <div class="text-xs text-[var(--color-ink-muted)] mt-0.5 leading-relaxed">
-          @if ($emailSent)
-            {{ __('tch.invite.emailSent.body') }}
-          @elseif ($emailDelivery === 'failed')
-            {{ __('tch.invite.emailFailed.body') }}
-          @else
-            {{ __('tch.invite.shareBody') }}
-          @endif
-        </div>
-      </div>
-    </div>
-    <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1.5">
-      {{ __('tch.invite.linkLabel') }}
-    </div>
+  <x-card class="mb-4 border-[var(--color-success)]/30 bg-[var(--color-success-bg)]">
+    <div class="text-sm text-[var(--color-success)] mb-2">{{ __('tch.invite.shareTitle') }}</div>
     <code class="font-mono text-xs break-all bg-[var(--color-surface)] border border-[var(--color-border)] rounded p-2 block">{{ session('inviteUrl') }}</code>
   </x-card>
 @endif
