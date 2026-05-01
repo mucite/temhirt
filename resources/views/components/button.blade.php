@@ -43,11 +43,16 @@
     {{ $slot }}
   </a>
 @elseif ($loading)
+  {{-- Both state spans get `inline-flex items-center gap-2` so an
+       icon-plus-text slot stays centered the same way it did pre-
+       wrapping. Without this, the outer button's flex sees a single
+       <span> child and the inner svg drops to baseline alignment —
+       the button looks taller / lopsided even though h-9 is fixed. --}}
   <button type="{{ $type }}"
           x-bind:disabled="submitting"
           x-bind:aria-busy="submitting"
           {{ $attributes->class($cls) }}>
-    <span x-show="!submitting">{{ $slot }}</span>
+    <span x-show="!submitting" class="inline-flex items-center gap-2">{{ $slot }}</span>
     <span x-show="submitting" class="inline-flex items-center gap-2" style="display:none">
       <x-icon name="spinner" class="w-4 h-4 animate-spin" />
       {{ $loadingLabel ?? __('common.submitting') }}
