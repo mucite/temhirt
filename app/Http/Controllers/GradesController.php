@@ -11,6 +11,7 @@ use App\Sms\Subjects;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class GradesController extends Controller
 {
@@ -103,7 +104,31 @@ class GradesController extends Controller
             'grades.*.subject' => 'required|string|max:100',
             'grades.*.score' => 'required|numeric|min:0|max:1000',
             'grades.*.max_score' => 'required|numeric|min:1|max:1000',
+            // Score must not exceed Out-of. Pre-fix, "150/100" was
+            // accepted, sent to the parent as "150%" rendered green,
+            // and undermined the school's credibility. lte:max_score
+            // is the cross-field rule Laravel exposes for "this field
+            // ≤ another field in the same row" inside an array.
+        ], [
+            'grades.*.score.lte' => __('grades.error.scoreOverMax'),
         ]);
+
+        // Inline cross-field check — Laravel's `lte` rule doesn't
+        // dereference array siblings cleanly across rows, so we fall
+        // back to a manual loop with a clear message that names the
+        // offending row. Cheaper than adding a custom request class
+        // for one rule.
+        foreach ($data['grades'] as $idx => $g) {
+            if ((float) $g['score'] > (float) $g['max_score']) {
+                throw ValidationException::withMessages([
+                    "grades.{$idx}.score" => __('grades.error.scoreOverMax', [
+                        'subject' => $g['subject'] ?? '?',
+                        'score' => $g['score'],
+                        'max' => $g['max_score'],
+                    ]),
+                ]);
+            }
+        }
 
         $me = $request->attributes->get('me');
 

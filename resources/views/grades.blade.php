@@ -161,12 +161,24 @@
                 </div>
                 <div class="w-20">
                   <label x-show="i === 0" class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('grades.field.score') }}</label>
+                  {{-- Score must not exceed Out-of. Bound `:max` to the
+                       row's `max` field so HTML5 validation kicks in
+                       when the principal types e.g. 150 with Out-of=100;
+                       the server-side check in GradesController::save
+                       is the actual gate, this is just visible feedback
+                       at type time. The :class flag highlights the
+                       offending row in red so the principal sees it
+                       before submitting. --}}
                   <input type="number" x-model="r.score" placeholder="82"
-                         class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] px-3 py-2 text-sm focus:border-[var(--color-accent)] focus:outline-none">
+                         min="0" :max="r.max" step="0.01"
+                         :class="(r.score !== '' && Number(r.score) > Number(r.max))
+                           ? 'border-[var(--color-danger)] bg-[var(--color-danger-bg)]'
+                           : 'border-[var(--color-border)] bg-[var(--color-surface)]'"
+                         class="w-full rounded-[var(--radius-md)] px-3 py-2 text-sm border focus:border-[var(--color-accent)] focus:outline-none">
                 </div>
                 <div class="w-20">
                   <label x-show="i === 0" class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('grades.field.outOf') }}</label>
-                  <input type="number" x-model="r.max"
+                  <input type="number" x-model="r.max" min="1" step="1"
                          class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] px-3 py-2 text-sm focus:border-[var(--color-accent)] focus:outline-none">
                 </div>
                 <button type="button" @click="rows.length > 1 && rows.splice(i, 1)" :disabled="rows.length === 1"
@@ -190,9 +202,20 @@
           </div>
         </x-card>
 
-        <div class="flex justify-end">
-          <x-button type="submit" size="lg">
-            <span x-text="rows.filter(r => r.subject && r.score !== '').length === 1 ? '{{ __('grades.cta.single') }}' : `{{ __('grades.cta.bundled', ['count' => '__N__']) }}`.replace('__N__', rows.filter(r => r.subject && r.score !== '').length)"></span>
+        {{-- Disable submit when there's nothing valid to send. "valid"
+             means: subject + score filled AND score is within the
+             out-of range. Pre-fix, clicking the button with 0 valid
+             rows or a 150/100 row submitted silently and either
+             reset the form (0 rows) or sent inflated grades (over-max).
+             Server still re-validates as the source of truth. --}}
+        @php $validJs = "rows.filter(r => r.subject && r.score !== '' && Number(r.score) >= 0 && Number(r.score) <= Number(r.max) && Number(r.max) > 0).length"; @endphp
+        <div class="flex items-center justify-end gap-3 flex-wrap">
+          <span x-show="rows.some(r => r.score !== '' && Number(r.score) > Number(r.max))"
+                class="text-xs text-[var(--color-danger)]">
+            {{ __('grades.error.scoreOverMaxInline') }}
+          </span>
+          <x-button type="submit" size="lg" x-bind:disabled="{{ $validJs }} === 0">
+            <span x-text="{{ $validJs }} === 1 ? '{{ __('grades.cta.single') }}' : `{{ __('grades.cta.bundled', ['count' => '__N__']) }}`.replace('__N__', {{ $validJs }})"></span>
           </x-button>
         </div>
       </form>
@@ -217,7 +240,12 @@
             <div class="font-serif text-base text-[var(--color-ink)] tabular-nums">
               {{ $g->score }}<span class="text-[var(--color-ink-subtle)]">/{{ $g->max_score }}</span>
             </div>
-            <x-badge :variant="$pct >= 90 ? 'success' : ($pct >= 50 ? 'neutral' : 'danger')">{{ $pct }}%</x-badge>
+            {{-- Over 100% means a legacy / pre-validation row: the
+                 server-side validator now rejects score > max, but
+                 historical rows can still exist. Render those in
+                 warning so the principal sees them as suspect rather
+                 than as the green "above 90% = excellent" colour. --}}
+            <x-badge :variant="$pct > 100 ? 'warning' : ($pct >= 90 ? 'success' : ($pct >= 50 ? 'neutral' : 'danger'))">{{ $pct }}%</x-badge>
           </div>
         </x-card>
       @endforeach

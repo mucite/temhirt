@@ -442,6 +442,8 @@
   "grades.tone.passing": "ያለፈ",
   "grades.cta.single": "ይመዝግቡ እና SMS ይላኩ",
   "grades.cta.bundled": ":count ውጤቶችን ይመዝግቡ · 1 SMS ይላኩ",
+  "grades.error.scoreOverMax": "የ:subject ውጤት (:score) ከጠቅላላ ነጥብ (:max) በላይ ሊሆን አይችልም።",
+  "grades.error.scoreOverMaxInline": "ውጤት ከጠቅላላ ነጥቡ በላይ ሆኗል — ከመላክዎ በፊት ያስተካክሉ።",
   "grades.cta.sending": "በመላክ ላይ…",
   "grades.recent": "የቅርብ ጊዜ ውጤቶች",
   "grades.toast.singleSaved": ":name: :score/:max ተመዝግቧል · 1 SMS",

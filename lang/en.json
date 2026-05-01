@@ -511,6 +511,8 @@
   "grades.tone.passing": "Passing",
   "grades.cta.single": "Record & send SMS",
   "grades.cta.bundled": "Record :count grades · send 1 SMS",
+  "grades.error.scoreOverMax": "Score for :subject (:score) can't be higher than the Out of (:max).",
+  "grades.error.scoreOverMaxInline": "A score is higher than its Out of — fix it before sending.",
   "grades.cta.sending": "Sending…",
   "grades.recent": "Recent grades",
   "grades.toast.singleSaved": ":name: :score/:max recorded · 1 SMS",
