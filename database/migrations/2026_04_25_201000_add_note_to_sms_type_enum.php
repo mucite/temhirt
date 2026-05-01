@@ -24,6 +24,7 @@ return new class extends Migration
         if (DB::connection()->getDriverName() !== 'mysql') {
             return;
         }
+        DB::table('sms_messages')->where('type', 'note')->update(['type' => 'custom']);
         DB::statement("ALTER TABLE sms_messages
             MODIFY type ENUM('absent','grade','announce','fee','welcome','custom') NOT NULL");
     }
