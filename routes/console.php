@@ -10,14 +10,17 @@ use App\Models\SmsMessage;
 use App\Models\User;
 use App\Services\ChapaService;
 use App\Services\SmsService;
+use App\Support\EthiopianPhone;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Str;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -421,6 +424,92 @@ Artisan::command('school:reject {id} {--note=}', function (string $id) {
     ]);
     $this->warn("Rejected: {$s->name} — {$note}");
 })->purpose('Mark a school as KYC-rejected (do not allow paid checkout)');
+
+/*
+|--------------------------------------------------------------------------
+| admin:create — provision a new platform super-admin
+|--------------------------------------------------------------------------
+| Replaces the tinker recipe for adding a support / BD hire to the
+| platform-admin school. Idempotent at the email level (refuses if the
+| email already exists; never silently overwrites a password). Phone is
+| normalized through the same helper the signup form uses, so a value
+| like "0911 555 444" is fine.
+|
+| Usage:
+|   php artisan admin:create helen@easymaz.et "Helen / BD" 0911555444
+|   php artisan admin:create ops@easymaz.et "Ops Team" 0911555444 --password=initial-temp
+|
+| If --password is omitted a 16-char random temp password is generated
+| and printed once at the end. The new admin is required to set up TOTP
+| at /admin/security on first login (the SuperAdmin middleware refuses
+| every other route until 2FA is enrolled).
+*/
+Artisan::command('admin:create {email} {name} {phone} {--password=}', function (string $email, string $name, string $phone) {
+    $email = strtolower(trim($email));
+    $name = trim($name);
+
+    if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $this->error("Invalid email format: {$email}");
+
+        return 1;
+    }
+    if (mb_strlen($name) < 2) {
+        $this->error('Name must be at least 2 characters.');
+
+        return 1;
+    }
+
+    $normalizedPhone = EthiopianPhone::normalize($phone);
+    if ($normalizedPhone === null) {
+        $this->error("Phone doesn't look like a valid Ethiopian number: {$phone}");
+
+        return 1;
+    }
+
+    if (User::where('email', $email)->exists()) {
+        // Refuse rather than promote-in-place. Promoting a regular user
+        // to super_admin would also need to move their school_id, which
+        // strands their existing tenant data — see the docs on Q1 vs Q2.
+        $this->error("A user with email {$email} already exists. Refusing — create a NEW admin under a different email instead.");
+
+        return 1;
+    }
+
+    if (! School::where('id', 'platform-admin')->exists()) {
+        // Should never happen on a properly-seeded host (PlatformAdminSeeder
+        // creates the row) but worth a clear error rather than a silent
+        // FK violation.
+        $this->error("The 'platform-admin' school row is missing. Run `php artisan db:seed --class=PlatformAdminSeeder` first.");
+
+        return 1;
+    }
+
+    $password = $this->option('password') ?: Str::password(16, symbols: false);
+    $generated = ! $this->option('password');
+
+    $user = User::create([
+        'id' => (string) Str::uuid(),
+        'school_id' => 'platform-admin',
+        'name' => $name,
+        'email' => $email,
+        'phone' => $normalizedPhone,
+        'password_hash' => Hash::make($password),
+        'role' => 'super_admin',
+        'phone_verified_at' => now(),
+        'email_verified_at' => now(),
+    ]);
+
+    $this->info("✓ Super admin created: {$user->email}  (id={$user->id})");
+    if ($generated) {
+        $this->newLine();
+        $this->warn("Temporary password (share securely, not over SMS): {$password}");
+        $this->newLine();
+    }
+    $this->line('Next steps for the new admin:');
+    $this->line('  1. Sign in at /login');
+    $this->line('  2. Set up TOTP at /admin/security  (super_admin middleware refuses everything else without 2FA)');
+    $this->line('  3. Rotate the password at /settings/account');
+})->purpose('Provision a new platform super-admin under platform-admin school');
 
 /*
 |--------------------------------------------------------------------------
