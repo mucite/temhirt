@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -272,6 +273,24 @@ class AuthController extends Controller
             'Dire Dawa' => self::DIRE_DAWA_SUBCITIES,
             default => null,
         };
+    }
+
+    /**
+     * Localise a stored city value for display. Sub-city values are
+     * translated via `common.subcity.{english}` so an Amharic-locale UI
+     * shows "ቦሌ" instead of "Bole". Free-text town names ("Bahir Dar",
+     * "Hawassa") have no key and pass through unchanged. Empty/null
+     * values are returned as-is so callers can decide on their own
+     * fallback (e.g. an em-dash placeholder).
+     */
+    public static function labelForCity(?string $city): ?string
+    {
+        if ($city === null || $city === '') {
+            return $city;
+        }
+        $key = 'common.subcity.'.$city;
+
+        return Lang::has($key) ? __($key) : $city;
     }
 
     /** ── Logout ────────────────────────────────────────── */

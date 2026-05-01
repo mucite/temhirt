@@ -1,3 +1,4 @@
+@use('App\Http\Controllers\AuthController')
 <x-layouts.app>
 <x-slot:title>{{ $school->name }}</x-slot:title>
 
@@ -47,7 +48,7 @@
     </div>
     <div>
       <div class="text-[11px] text-[var(--color-ink-subtle)] mb-0.5">{{ __('auth.signup.region') }} · {{ __('auth.signup.city') }}</div>
-      <div class="text-sm text-[var(--color-ink)]">{{ __($school->region ?? '—') }} · {{ $school->city ?? '—' }}</div>
+      <div class="text-sm text-[var(--color-ink)]">{{ __($school->region ?? '—') }} · {{ AuthController::labelForCity($school->city) ?? '—' }}</div>
     </div>
     <div>
       <div class="text-[11px] text-[var(--color-ink-subtle)] mb-0.5">{{ __('auth.signup.schoolPhone') }}</div>
