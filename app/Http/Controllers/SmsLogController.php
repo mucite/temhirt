@@ -25,6 +25,15 @@ class SmsLogController extends Controller
         $typeFilter = in_array($request->query('type'), self::ALLOWED_TYPES, true)
             ? $request->query('type') : null;
 
+        // ?reason=expired narrows skipped rows to the freshness-window
+        // drop path. Subset of status='skipped' but a distinct UX answer
+        // ("we held this past its relevance and gave up"), worth its own
+        // chip on the log so the principal can audit how often the queue
+        // is dropping past-the-window rows. Other skip reasons (cooldown,
+        // per-recipient daily cap, anti-spam) stay under the broader
+        // 'skipped' filter.
+        $reasonFilter = $request->query('reason') === 'expired' ? 'expired' : null;
+
         // "All SMS for this announcement" filter — ?related=<uuid>. Used
         // by the announcements list's "View in SMS log" deep-link to drill
         // from "5 not delivered" into the actual per-recipient gateway
@@ -153,6 +162,15 @@ class SmsLogController extends Controller
         if ($relatedFilter) {
             $base->where('related_id', $relatedFilter);
         }
+        if ($reasonFilter === 'expired') {
+            // Match the marker SmsService writes when freshness expires
+            // ("Message expired before delivery — past its freshness
+            // window"). Substring match keeps us decoupled from minor
+            // copy edits to the reason text — the word stays even if
+            // the surrounding sentence is reworded.
+            $base->where('status', 'skipped')
+                ->where('error_message', 'like', '%expired before delivery%');
+        }
 
         // Status totals reflect visibility/active-class scope only — they
         // don't change as the user toggles status/type chips, which keeps
@@ -224,6 +242,7 @@ class SmsLogController extends Controller
             'totalMessages' => $totalMessages,
             'statusFilter' => $statusFilter,
             'typeFilter' => $typeFilter,
+            'reasonFilter' => $reasonFilter,
             'senderFilter' => $senderFilter,
             'recipientFilter' => $recipientFilter,
             'studentFilter' => $studentFilter,

@@ -88,9 +88,14 @@
 
 <div class="flex gap-1.5 mb-4 flex-wrap">
   @php
-    $chip = function (?string $status, ?string $type, string $label) use ($statusFilter, $typeFilter) {
-      $href = '/sms-log' . ($status ? '?status='.$status : ($type ? '?type='.$type : ''));
-      $active = ($status === $statusFilter && $type === $typeFilter);
+    $chip = function (?string $status, ?string $type, string $label, ?string $reason = null) use ($statusFilter, $typeFilter, $reasonFilter) {
+      $params = array_filter([
+        'status' => $status,
+        'type' => $type,
+        'reason' => $reason,
+      ]);
+      $href = '/sms-log' . ($params ? '?'.http_build_query($params) : '');
+      $active = ($status === $statusFilter && $type === $typeFilter && ($reason ?? null) === $reasonFilter);
       return ['href' => $href, 'label' => $label, 'active' => $active];
     };
     $chips = [
@@ -99,6 +104,9 @@
       $chip('scheduled', null, __('log.filter.scheduled')),
       $chip('failed', null, __('log.filter.failed')),
       $chip('skipped', null, __('log.filter.skipped')),
+      // Freshness-window subset of skipped — distinct UX answer (we
+      // held this past its relevance) so it deserves its own chip.
+      $chip(null, null, __('log.filter.expired'), 'expired'),
       $chip('cancelled', null, __('log.filter.cancelled')),
       $chip('pending', null, __('log.filter.pending')),
       ['sep' => true],
