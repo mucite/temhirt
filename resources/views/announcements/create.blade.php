@@ -42,6 +42,32 @@
   <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('ann.compose.subtitle') }}</p>
 </header>
 
+@if (isset($followUpSource) && $followUpSource)
+  {{-- Compose-mode notice when this form was opened via the
+       "Send follow-up" link on a stale broadcast. The form is
+       pre-filled with the source's body / title / audience; the
+       principal can edit before shipping a fresh announcement.
+       The original's expired audit rows are intentionally NOT
+       touched — that's the whole point. --}}
+  <div class="rounded-[var(--radius-md)] p-4 mb-6 flex items-start justify-between gap-3 flex-wrap"
+       style="background: var(--color-elevated); border: 1px solid var(--color-border);">
+    <div class="text-sm text-[var(--color-ink-muted)]">
+      <div class="font-medium text-[var(--color-ink)] mb-1">
+        {{ __('ann.compose.followUp.title', ['title' => $followUpSource->title]) }}
+      </div>
+      <div class="text-xs">
+        {{ __('ann.compose.followUp.desc', [
+          'date' => ec_date($followUpSource->sent_at ?? $followUpSource->created_at, 'date_time'),
+        ]) }}
+      </div>
+    </div>
+    <a href="{{ route('sms-log') }}?related={{ $followUpSource->id }}&reason=expired"
+       class="text-xs text-[var(--color-accent)] hover:underline shrink-0">
+      {{ __('ann.compose.followUp.viewExpired') }} →
+    </a>
+  </div>
+@endif
+
   <x-delivery-window-hint />
 
 @if (! $canBroadcastSchoolWide && $classes->isEmpty())

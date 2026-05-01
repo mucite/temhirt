@@ -57,10 +57,27 @@ class AnnouncementsController extends Controller
             ->get()
             ->groupBy('related_id');
 
+        // Sub-status: rows that got dropped specifically because their
+        // freshness window expired before delivery. These are a subset
+        // of status='skipped' but a distinct UX answer (the platform
+        // held the message past relevance and gave up). Separating
+        // them out lets the view render an "Expired" badge + a
+        // "Send follow-up" CTA — the principal's path to ack the
+        // miss with a fresh, current message rather than re-shipping
+        // stale content.
+        $expiredCounts = $items->isEmpty() ? collect() : SmsMessage::query()
+            ->whereIn('related_id', $items->pluck('id'))
+            ->where('status', 'skipped')
+            ->where('error_message', 'like', '%expired before delivery%')
+            ->selectRaw('related_id, count(*) as c')
+            ->groupBy('related_id')
+            ->pluck('c', 'related_id');
+
         return view('announcements.index', [
             'items' => $items,
             'totalItems' => $totalItems,
             'deliveryStats' => $deliveryStats,
+            'expiredCounts' => $expiredCounts,
         ]);
     }
 
@@ -103,7 +120,27 @@ class AnnouncementsController extends Controller
 
     public function create(Request $request)
     {
-        return $this->renderComposeForm($request, null);
+        // Optional ?follow_up=<announcement_id> opens the composer
+        // pre-filled with the source announcement's body, type, and
+        // audience. Used by the "Send follow-up" CTA on the index when
+        // an announcement had rows expire past their freshness window.
+        // The form itself opens fresh — we deliberately DON'T mutate
+        // the original (its expired audit rows stay intact); the
+        // principal ships a brand-new announcement that acknowledges
+        // the gap in their own words.
+        $followUpSource = null;
+        if ($id = $request->query('follow_up')) {
+            $me = $request->attributes->get('me');
+            $followUpSource = Announcement::where('id', $id)
+                ->where('school_id', $me->school_id)
+                ->first();
+            if ($followUpSource && ! $me->isPrincipal() && $followUpSource->created_by !== $me->id) {
+                // Teachers can only follow up on their own broadcasts.
+                $followUpSource = null;
+            }
+        }
+
+        return $this->renderComposeForm($request, null, $followUpSource);
     }
 
     /**
@@ -123,9 +160,13 @@ class AnnouncementsController extends Controller
     /**
      * Shared rendering for create + edit. Pulls the class list, EC date
      * picker data, and (when editing) the draft's saved values + the
-     * date/time from the session stash.
+     * date/time from the session stash. The optional $followUpSource
+     * is set when the principal opens the composer via the "Send
+     * follow-up" link on a past announcement that had rows expire —
+     * its body / type / audience are surfaced as old() defaults so
+     * the form pre-fills.
      */
-    private function renderComposeForm(Request $request, ?Announcement $draft)
+    private function renderComposeForm(Request $request, ?Announcement $draft, ?Announcement $followUpSource = null)
     {
         $me = $request->attributes->get('me');
         $isPrincipal = $me->isPrincipal();
@@ -176,6 +217,22 @@ class AnnouncementsController extends Controller
             }
         }
 
+        // When following up on a stale broadcast, pre-fill old() values
+        // so the standard Blade `old('body', $editing?->body)` chain
+        // resolves to the source announcement's content. We don't write
+        // a draft row — the principal still ships a brand-new
+        // announcement; the source stays an audit-only reference.
+        if ($followUpSource) {
+            $request->session()->flashInput([
+                'type' => $followUpSource->type,
+                'title' => $followUpSource->title,
+                'body' => $followUpSource->body,
+                // class_id is null for school-wide; pass through so the
+                // audience picker resolves to the same target.
+                'class_id' => $followUpSource->class_id,
+            ]);
+        }
+
         return view('announcements.create', [
             'classes' => $classList,
             'totalStudents' => $totalStudents,
@@ -187,6 +244,7 @@ class AnnouncementsController extends Controller
             'editing' => $draft,
             'editingExtra' => $editingExtra,
             'editingEc' => $editingEc,
+            'followUpSource' => $followUpSource,
         ]);
     }
 
