@@ -17,7 +17,6 @@
   <a href="{{ route('settings.subjects') }}"
      class="inline-flex items-center gap-1.5 text-sm text-[var(--color-ink-muted)]
             hover:text-[var(--color-accent)] hover:underline underline-offset-4">
-    <x-icon name="arrow-right" class="w-3.5 h-3.5" />
     {{ __('set.section.subjects') }} →
   </a>
 </header>
@@ -218,7 +217,10 @@
   @endif
 </x-card>
 
-{{-- SMS sender: read-only. Set by platform staff after operator approval. --}}
+{{-- SMS sender: read-only. Sender ID is set by platform staff once
+     the operator approves it. The CTA below opens an email pre-filled
+     with the school name + phone + current sender so the principal
+     just hits send — no form to fill out, no thinking required. --}}
 @php
   $customSender   = $me->school->effectiveSmsSender();
   // Resolves the active platform default — admin-set value first
@@ -231,6 +233,20 @@
   $supportPhone   = config('services.support.phone');
   // Strip everything but digits and the leading + for the tel: link.
   $supportPhoneTel = preg_replace('/[^\d+]/', '', $supportPhone ?? '');
+
+  $smsReqHref = null;
+  if ($supportEmail) {
+    $smsReqSubject = __('set.school.sms.requestSubject', ['name' => $me->school->name]);
+    $smsReqBody    = __('set.school.sms.requestBody', [
+      'name'           => $me->school->name,
+      'phone'          => $me->school->phone,
+      'currentSender'  => $customSender ?? $platformSender,
+      'desiredSender'  => $me->school->name,
+    ]);
+    $smsReqHref = 'mailto:'.$supportEmail
+      .'?subject='.rawurlencode($smsReqSubject)
+      .'&body='.rawurlencode($smsReqBody);
+  }
 @endphp
 <x-card padding="lg" class="mt-4">
   <div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
@@ -257,52 +273,42 @@
     <x-icon name="message" class="w-5 h-5 text-[var(--color-ink-subtle)] shrink-0" />
   </div>
 
-  <p class="text-xs text-[var(--color-ink-muted)] mt-3 leading-relaxed">
-    @if ($customSender)
+  @if ($customSender)
+    <p class="text-xs text-[var(--color-ink-muted)] mt-3 leading-relaxed">
       {{ __('set.school.sms.help.custom', ['sender' => $customSender]) }}
-    @else
-      {{ __('set.school.sms.help.platform', ['sender' => $platformSender]) }}
+    </p>
+    @if ($smsReqHref)
+      <a href="{{ $smsReqHref }}"
+         class="inline-flex items-center gap-1.5 text-xs text-[var(--color-accent)]
+                hover:underline underline-offset-4 mt-3">
+        <x-icon name="message" class="w-3.5 h-3.5" />
+        {{ __('set.school.sms.changeRequest') }}
+      </a>
     @endif
-  </p>
+  @else
+    <p class="text-sm text-[var(--color-ink-muted)] mt-3 leading-relaxed">
+      {{ __('set.school.sms.help.platform', ['current' => $platformSender, 'name' => $me->school->name]) }}
+    </p>
 
-  {{-- Contact support — visible call-to-action, two channels --}}
-  <div class="mt-4 bg-[var(--color-accent-soft)]/40 border border-[var(--color-accent)]/20
-              rounded-[var(--radius-md)] p-4">
-    <div class="flex items-start gap-3">
-      <div class="w-8 h-8 rounded-[var(--radius-sm)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]
-                  flex items-center justify-center shrink-0">
-        <x-icon name="message" class="w-4 h-4" />
+    @if ($smsReqHref)
+      <div class="mt-4">
+        <x-button :href="$smsReqHref" variant="primary" full>
+          <x-icon name="message" class="w-4 h-4" />
+          {{ __('set.school.sms.requestCta', ['name' => $me->school->name]) }}
+        </x-button>
+        <p class="text-xs text-[var(--color-ink-subtle)] mt-2 leading-relaxed">
+          {{ __('set.school.sms.requestHint') }}
+        </p>
       </div>
-      <div class="min-w-0 flex-1">
-        <div class="text-sm font-medium text-[var(--color-ink)]">{{ __('support.contactTitle') }}</div>
-        <div class="text-xs text-[var(--color-ink-muted)] mt-0.5">{{ __('support.contactDesc') }}</div>
+    @endif
 
-        <div class="flex flex-col sm:flex-row gap-2 mt-3">
-          @if ($supportEmail)
-            <a href="mailto:{{ $supportEmail }}?subject={{ rawurlencode(__('support.smsSubject')) }}"
-               class="inline-flex items-center gap-2 px-3 py-2 rounded-[var(--radius-sm)]
-                      bg-[var(--color-surface)] border border-[var(--color-border)]
-                      hover:border-[var(--color-accent)] hover:bg-[var(--color-elevated)]
-                      text-sm text-[var(--color-ink)] transition-colors">
-              <x-icon name="message" class="w-4 h-4 text-[var(--color-accent)]" />
-              <span class="font-medium">{{ __('support.email') }}</span>
-              <span class="text-[var(--color-ink-muted)] truncate">{{ $supportEmail }}</span>
-            </a>
-          @endif
-          @if ($supportPhone)
-            <a href="tel:{{ $supportPhoneTel }}"
-               class="inline-flex items-center gap-2 px-3 py-2 rounded-[var(--radius-sm)]
-                      bg-[var(--color-surface)] border border-[var(--color-border)]
-                      hover:border-[var(--color-accent)] hover:bg-[var(--color-elevated)]
-                      text-sm text-[var(--color-ink)] transition-colors">
-              <x-icon name="user" class="w-4 h-4 text-[var(--color-accent)]" />
-              <span class="font-medium">{{ __('support.phone') }}</span>
-              <span class="text-[var(--color-ink-muted)] tabular-nums">{{ $supportPhone }}</span>
-            </a>
-          @endif
-        </div>
+    @if ($supportPhone)
+      <div class="text-xs text-[var(--color-ink-muted)] mt-3">
+        {{ __('set.school.sms.callHint') }}
+        <a href="tel:{{ $supportPhoneTel }}"
+           class="text-[var(--color-accent)] hover:underline tabular-nums">{{ $supportPhone }}</a>
       </div>
-    </div>
-  </div>
+    @endif
+  @endif
 </x-card>
 </x-layouts.app>
