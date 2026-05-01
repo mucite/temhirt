@@ -12,6 +12,73 @@
   <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('stu.import.desc') }}</p>
 </header>
 
+{{-- Post-import result banner. Shown only after a real import attempt
+     went through (controller flashes importResult). Pre-validation
+     errors (read fail, missing headers, db error) still go through the
+     normal toast — those have no created/skipped numbers to show. The
+     banner has three flavours: pure-success (green), partial (green
+     with a sub-line pointing at the skipped table), all-skipped (warn). --}}
+@if (session('importResult'))
+  @php
+    $r = session('importResult');
+    $created = (int) $r['created'];
+    $skippedCount = (int) $r['skipped'];
+    $clsName = $r['class_name'] ?? '—';
+    $clsId = $r['class_id'] ?? null;
+    $allSkipped = $created === 0 && $skippedCount > 0;
+  @endphp
+  <x-card padding="lg" class="mb-4 border
+                              {{ $allSkipped
+                                 ? 'border-[var(--color-warning)]/40 bg-[var(--color-warning-bg)]/40'
+                                 : 'border-[var(--color-success)]/30 bg-[var(--color-success-bg)]/40' }}">
+    <div class="flex items-start gap-4">
+      <div class="w-12 h-12 rounded-full flex items-center justify-center shrink-0
+                  {{ $allSkipped
+                     ? 'bg-[var(--color-warning-bg)] text-[var(--color-warning)]'
+                     : 'bg-[var(--color-success)] text-white' }}">
+        @if ($allSkipped)
+          <x-icon name="alert" class="w-6 h-6" />
+        @else
+          <x-icon name="check" class="w-6 h-6" />
+        @endif
+      </div>
+
+      <div class="flex-1 min-w-0">
+        <div class="font-serif text-xl text-[var(--color-ink)]">
+          @if ($allSkipped)
+            {{ __('stu.import.result.allSkipped.title') }}
+          @else
+            {{ __('stu.import.result.title', ['count' => $created]) }}
+          @endif
+        </div>
+        <div class="text-sm text-[var(--color-ink-muted)] mt-1">
+          @if ($allSkipped)
+            {{ __('stu.import.result.allSkipped.body', ['count' => $skippedCount]) }}
+          @else
+            {{ __('stu.import.result.into', ['class' => $clsName]) }}
+            @if ($skippedCount > 0)
+              · <a href="#skipped" class="text-[var(--color-warning)] font-medium hover:underline">{{ __('stu.import.result.partial', ['count' => $skippedCount]) }}</a>
+            @endif
+          @endif
+        </div>
+
+        @if (! $allSkipped)
+          <div class="flex flex-wrap gap-2 mt-4">
+            <x-button :href="route('students')">
+              <x-icon name="users" class="w-4 h-4" />
+              {{ __('stu.import.result.viewStudents') }}
+            </x-button>
+            <x-button variant="secondary" href="#import-form">
+              <x-icon name="plus" class="w-4 h-4" />
+              {{ __('stu.import.result.importAnother') }}
+            </x-button>
+          </div>
+        @endif
+      </div>
+    </div>
+  </x-card>
+@endif
+
 {{-- Format guide --}}
 <x-card padding="lg" class="mb-4 bg-[var(--color-elevated)]">
   <div class="flex items-start gap-3">
@@ -40,7 +107,7 @@
   $defaultClassName = $activeClass?->name ?? optional($classes->first())->name ?? '—';
 @endphp
 
-<form method="POST" action="{{ route('students.import') }}" enctype="multipart/form-data" class="space-y-4"
+<form id="import-form" method="POST" action="{{ route('students.import') }}" enctype="multipart/form-data" class="space-y-4"
       x-data="{ classId: '{{ $defaultClassId }}', className: @js($defaultClassName), open: false }">
   @csrf
   <x-card padding="lg">
@@ -104,7 +171,7 @@
 
 {{-- Skipped-row diagnostics from the previous import attempt --}}
 @if (session('importSkipped') && count(session('importSkipped')))
-  <x-card padding="lg" class="mt-4 border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)]/30">
+  <x-card id="skipped" padding="lg" class="mt-4 border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)]/30">
     <div class="flex items-start gap-3 mb-3">
       <div class="w-8 h-8 rounded-[var(--radius-sm)] bg-[var(--color-warning-bg)] text-[var(--color-warning)] flex items-center justify-center shrink-0">
         <x-icon name="alert" class="w-4 h-4" />

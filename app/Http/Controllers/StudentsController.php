@@ -702,11 +702,20 @@ class StudentsController extends Controller
             }
         }
 
+        // Result banner pulls class name for context — uploading a CSV is
+        // high-stakes and "Imported 23." in a 4-second top toast wasn't
+        // landing. The page-local banner names the class, the count, and
+        // gives the principal a primary "View students" CTA so they can
+        // confirm the rows are actually there.
+        $className = SchoolClass::where('id', $classId)->value('name');
+
         return back()
-            ->with('toast', __('stu.import.toast.done', [
+            ->with('importResult', [
                 'created' => $created,
                 'skipped' => count($skipped),
-            ]))
+                'class_id' => $classId,
+                'class_name' => $className,
+            ])
             ->with('importSkipped', $skipped);
     }
 
