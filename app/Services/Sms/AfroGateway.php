@@ -104,11 +104,19 @@ final class AfroGateway implements SmsGateway
         $sender = $senderOverride ?: School::platformDefaultSender();
 
         // The Bearer JWT already encodes the identifier — passing a `from`
-        // makes AfroMessage return 401-12.
+        // makes /api/send return 401-12. The bulk endpoint, however, can
+        // require an explicit `from` when the account has more than one
+        // short code registered. Pass it ONLY when SMS_IDENTIFIER_ID is
+        // set; leave the field absent (not empty) otherwise so the
+        // default identifier resolution still works.
         $body = array_merge($payload, [
             'sender' => $sender,
             'campaign' => $campaignName ?: 'temhirt_'.now()->format('Ymd_His'),
         ]);
+        $identifierId = (string) config('services.sms.identifier_id', '');
+        if ($identifierId !== '') {
+            $body['from'] = $identifierId;
+        }
 
         try {
             $res = Http::withToken($apiKey)
@@ -194,18 +202,48 @@ final class AfroGateway implements SmsGateway
         // worker happened to run under. Unknown / legacy literal
         // error strings pass through __() unchanged, so this is
         // backward-safe.
-        // Order matters — sender-id rejection text often contains
-        // "approved" too, so we check it first.
-        if (str_contains($hay, 'sender') || str_contains($hay, 'short code') || str_contains($hay, 'identifier')) {
+        //
+        // Order matters: AfroMessage's bulk endpoint commonly returns
+        // a sender-permission rejection that mentions "phone numbers"
+        // (e.g. "Phone numbers in this request are not authorized for
+        // this sender"). Earlier we matched on bare "phone" and tagged
+        // the whole batch as invalidPhone — schools then chased
+        // ghosts in their parent contact list while the real problem
+        // was sender-id approval. So sender-permission keywords
+        // ("approved", "authorized", "permission", "registered")
+        // pre-empt the phone bucket, and the phone bucket itself now
+        // requires a malformedness keyword nearby (format / invalid)
+        // before claiming "invalid phone number".
+        // Auth runs first so "Unauthorised — token expired" doesn't get
+        // pulled into the sender bucket via its trailing "authorised"
+        // substring. The sender bucket is the broadest expansion below.
+        if (str_contains($hay, 'unauthor') || str_contains($hay, 'token') || str_contains($hay, '401')) {
+            return 'sms.error.authProblem';
+        }
+        $isSenderPermission = str_contains($hay, 'sender')
+            || str_contains($hay, 'short code')
+            || str_contains($hay, 'identifier')
+            || str_contains($hay, 'approved')
+            || str_contains($hay, 'authorized')
+            || str_contains($hay, 'authorised')
+            || str_contains($hay, 'permission')
+            || str_contains($hay, 'registered');
+        if ($isSenderPermission) {
             return 'sms.error.senderNotApproved';
         }
         if (str_contains($hay, 'credit') || str_contains($hay, 'balance') || str_contains($hay, 'insufficient')) {
             return 'sms.error.outOfCredit';
         }
-        if (str_contains($hay, 'unauthor') || str_contains($hay, 'token') || str_contains($hay, '401')) {
-            return 'sms.error.authProblem';
-        }
-        if (str_contains($hay, 'phone') || str_contains($hay, 'number')) {
+        // Phone-bucket: only when the text reads as an actual phone-
+        // shape complaint. "phone format invalid" / "invalid number"
+        // / "incorrect phone" qualify; bare "phone numbers" alongside
+        // a permission keyword does not.
+        $phoneMentioned = str_contains($hay, 'phone') || str_contains($hay, 'number');
+        $shapeComplaint = str_contains($hay, 'format')
+            || str_contains($hay, 'invalid')
+            || str_contains($hay, 'incorrect')
+            || str_contains($hay, 'malformed');
+        if ($phoneMentioned && $shapeComplaint) {
             return 'sms.error.invalidPhone';
         }
 

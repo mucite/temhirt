@@ -152,12 +152,19 @@ class SmsLogController extends Controller
         }
         if ($studentFilter) {
             // OR-match the way the student profile loads SMS: by the
-            // student's id OR by the parent's current phone. Picks up
-            // rows sent before/after a phone edit and any formatting
-            // drift (0911… vs +251911…) the profile already tolerates.
+            // student's id OR by the parent's current phone — but only
+            // when the row has no related_id. Sibling-leak fix: a note
+            // for sibling A carries related_id=A; without the whereNull
+            // guard it would also appear under sibling B's filter
+            // because they share parent_phone. Targeted templates all
+            // set related_id, so the phone branch only catches truly
+            // orphaned legacy rows.
             $base->where(function ($q) use ($studentFilter) {
                 $q->where('related_id', $studentFilter->id)
-                    ->orWhere('recipient_phone', $studentFilter->parent_phone);
+                    ->orWhere(function ($q2) use ($studentFilter) {
+                        $q2->where('recipient_phone', $studentFilter->parent_phone)
+                            ->whereNull('related_id');
+                    });
             });
         }
         if ($relatedFilter) {

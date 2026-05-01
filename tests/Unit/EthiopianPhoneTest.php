@@ -55,4 +55,25 @@ class EthiopianPhoneTest extends TestCase
         $this->assertSame('+251911234567', EthiopianPhone::toE164('911234567'));
         $this->assertNull(EthiopianPhone::toE164('garbage'));
     }
+
+    public function test_input_pattern_accepts_every_shape_normalize_understands(): void
+    {
+        // INPUT_PATTERN backs the HTML5 `pattern` attribute on phone
+        // fields — browsers reject submissions that don't match before
+        // ever hitting the server. It must accept every shape the
+        // server-side normalize() understands or the UX silently
+        // rejects valid input. This regex is the lockstep guarantee.
+        foreach (['0911234567', '911234567', '+251911234567', '251911234567'] as $valid) {
+            $this->assertMatchesRegularExpression(
+                EthiopianPhone::INPUT_PATTERN, $valid,
+                "INPUT_PATTERN should accept '{$valid}'"
+            );
+        }
+        foreach (['1234567890', '+1 555 1234567', 'hello', '', '+25190'] as $invalid) {
+            $this->assertDoesNotMatchRegularExpression(
+                EthiopianPhone::INPUT_PATTERN, $invalid,
+                "INPUT_PATTERN should reject '{$invalid}'"
+            );
+        }
+    }
 }

@@ -112,6 +112,56 @@ class AfroGatewayErrorParserTest extends TestCase
         $this->assertSame('sms.error.unexpectedResponse', $result['error']);
     }
 
+    public function test_bulk_sender_permission_rejection_is_not_miscategorised_as_invalid_phone(): void
+    {
+        // The UAT-discovered bug: AfroMessage's bulk endpoint rejected
+        // an entire 7-recipient announcement with text that mentioned
+        // "phone numbers" — but the actual cause was sender-id approval.
+        // Earlier the keyword "phone" alone tagged the whole batch as
+        // invalidPhone, so schools chased ghosts in their parent
+        // contact list while sender-id was the real problem. Permission
+        // keywords ("approved" / "authorized") must pre-empt the phone
+        // bucket so the principal sees a sender-permission category.
+        Http::fake([
+            'api.afromessage.com/*' => Http::response([
+                'acknowledge' => 'error',
+                'response' => [
+                    'errors' => [
+                        'Phone numbers in this request are not authorized for this sender id. Please get the sender approved before sending bulk campaigns.',
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $result = (new AfroGateway)->send('+251911000222', 'hi', 'TESTSND');
+
+        $this->assertFalse($result['success']);
+        $this->assertSame('sms.error.senderNotApproved', $result['error'],
+            'sender-permission keywords must beat the phone keyword in categorisation');
+    }
+
+    public function test_genuine_invalid_phone_format_still_categorises_as_invalid_phone(): void
+    {
+        // Don't over-correct — when the gateway actually means "this
+        // phone is malformed" we still want the invalidPhone bucket.
+        // "phone format" is the malformedness keyword combo.
+        Http::fake([
+            'api.afromessage.com/*' => Http::response([
+                'acknowledge' => 'error',
+                'response' => [
+                    'errors' => [
+                        'Invalid phone number format — must be E.164.',
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $result = (new AfroGateway)->send('+251911000222', 'hi', 'TESTSND');
+
+        $this->assertFalse($result['success']);
+        $this->assertSame('sms.error.invalidPhone', $result['error']);
+    }
+
     public function test_acknowledge_success_still_returns_ok(): void
     {
         // Sanity — the new parser must not regress the success path.

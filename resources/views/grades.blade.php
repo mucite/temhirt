@@ -53,6 +53,27 @@
       </div>
     </x-card>
   @endif
+  {{-- Server-side validation errors. Pre-fix, a submission that didn't
+       satisfy `grades: required|array|min:1` (e.g. user mashed submit
+       between rows being filled, or score>max tripped the cross-row
+       check) returned with the form re-rendered and Alpine's x-data
+       reinitialized — so the principal saw a "silently reset" form
+       and had no idea what they did wrong. Surface the error inline. --}}
+  @if ($errors->any())
+    <x-card class="mb-4 border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)]">
+      <div class="flex items-start gap-2">
+        <x-icon name="alert" class="w-4 h-4 mt-0.5 text-[var(--color-danger)] shrink-0" />
+        <div class="text-sm text-[var(--color-ink)]">
+          @if ($errors->has('grades') && ! $errors->hasAny(['grades.0.score', 'grades.0.subject']))
+            {{ __('grades.error.atLeastOne') }}
+          @else
+            {{ $errors->first() }}
+          @endif
+        </div>
+      </div>
+    </x-card>
+  @endif
+
   <div
     x-data='@json($alpineState)'
   >

@@ -496,15 +496,25 @@ final class SmsService
         ?string $relatedId = null,
         ?string $sentBy = null,
     ): array {
-        $phone = EthiopianPhone::normalize($recipientPhone);
-        if (! $phone) {
-            return ['id' => '', 'ok' => false, 'error' => 'Invalid phone number'];
-        }
-
         $body = Templates::render($templateId, $variables, $language);
         $smsId = (string) Str::uuid();
         $type = Templates::meta($templateId)['type'];
         $sender = $this->school($schoolId)?->effectiveSmsSender();
+
+        // Bad-phone gate writes an audit row before bailing. Compliance
+        // requirement: every send attempt must produce a log entry, even
+        // when we refuse before the gateway ever sees it. Storing the raw
+        // phone (not the normalized null) keeps the row honest about what
+        // was actually attempted.
+        $phone = EthiopianPhone::normalize($recipientPhone);
+        if (! $phone) {
+            $reason = __('sms.error.invalidPhone');
+            SmsMessage::create(self::newSmsRow(
+                $schoolId, $recipientName, $recipientPhone, $body, $type, $relatedId, $sentBy, $smsId,
+            ) + ['status' => 'failed', 'error_message' => $reason, 'scheduled_for' => null]);
+
+            return ['id' => $smsId, 'ok' => false, 'error' => $reason];
+        }
 
         // Closure binds the unchanging identity columns once so each gate
         // branch only spells out the status + error message that differs.

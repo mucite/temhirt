@@ -112,11 +112,22 @@ class StudentsController extends Controller
         // so school_id stays AND-ed across both branches — without the
         // closure the orWhere would leak SMS from any school that shares
         // this parent's phone number.
+        //
+        // Sibling-leak fix: phone-only matching is restricted to rows with
+        // NULL related_id. A note/grade/tuition reminder for sibling A
+        // carries related_id=A; without the whereNull guard it would also
+        // appear on sibling B's audit because they share parent_phone. All
+        // student-targeted templates set related_id, so dropping untargeted
+        // phone matches into the OR group is the correct widening — only
+        // truly orphaned legacy rows fall through it.
         $sms = SmsMessage::with('sender')
             ->where('school_id', $me->school_id)
             ->where(function ($q) use ($student, $profile) {
                 $q->where('related_id', $student)
-                    ->orWhere('recipient_phone', $profile->parent_phone);
+                    ->orWhere(function ($q2) use ($profile) {
+                        $q2->where('recipient_phone', $profile->parent_phone)
+                            ->whereNull('related_id');
+                    });
             })
             ->orderByDesc('created_at')
             // Stable tie-break — see SmsLogController::show.
@@ -275,7 +286,7 @@ class StudentsController extends Controller
         return back()->with('toast', __('stu.toast.added', ['name' => $data['name']]));
     }
 
-    public function update(StudentUpdateRequest $request, string $student)
+    public function update(StudentUpdateRequest $request, string $student, SmsService $sms)
     {
         $data = $request->validated();
         $me = $request->attributes->get('me');
@@ -309,7 +320,31 @@ class StudentsController extends Controller
             }
         }
 
+        // Detect phone rotation BEFORE the update so the new number gets
+        // a welcome SMS. Mirrors the store() flow: the parent moving to
+        // a new line should learn that school messages now come here,
+        // and the school keeps an audit row tying the change to a send.
+        $phoneChanged = isset($data['parent_phone'])
+            && $data['parent_phone'] !== $row->parent_phone;
+
         $row->update($data);
+
+        if ($phoneChanged) {
+            $sms->send(
+                $me->school_id,
+                $row->parent_name,
+                $row->parent_phone,
+                'welcome_new_student',
+                [
+                    'childName' => $row->name,
+                    'schoolName' => $me->school->name,
+                    'schoolPhone' => $me->school->phone,
+                ],
+                $row->parent_language ?? 'am',
+                $row->id,
+                $me->id,
+            );
+        }
 
         return back()->with('toast', __('stu.toast.updated'));
     }

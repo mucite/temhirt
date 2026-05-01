@@ -229,8 +229,13 @@
             :placeholder="__('stu.field.parentName.placeholder')"
             required
           />
+          {{-- Lenient phone pattern matches EthiopianPhone::INPUT_PATTERN
+               (server-side). Accepts local "0911234567", bare "911234567",
+               and the international "+251911234567" / "251911234567"
+               forms — StudentStoreRequest's prepareForValidation()
+               normalizes to canonical 0XXXXXXXXX before persistence. --}}
           <x-input name="parent_phone" :label="__('stu.field.parentPhone')" :hint="__('stu.field.parentPhone.hint')" placeholder="0911234567"
-                   inputmode="tel" pattern="0\d{9}" maxlength="10" autocomplete="tel-national" required />
+                   inputmode="tel" pattern="0\d{9}|9\d{8}|\+?251\d{9}" maxlength="13" autocomplete="tel-national" required />
 
           @php
             $defaultClass = $activeClass ?: $classes->first();

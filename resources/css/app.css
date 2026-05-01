@@ -148,6 +148,23 @@
     font: inherit;
     color: inherit;
   }
+
+  /* Native <summary> click-target hardening. Two real-world issues:
+     1. Safari renders summary as `display: list-item` even with
+        `list-style: none`, leaving a hidden ::-webkit-details-marker
+        that captures clicks in the leading edge of the row.
+     2. Tailwind's `flex` on a summary works, but child spans with
+        their own padding can intercept clicks and never bubble
+        to the summary's toggle handler in some Webkit builds.
+     Forcing `display: block` (then re-applying flex via utilities)
+     and removing the marker fixes the "only opens on certain
+     click targets" report on the platform-admin sender accordion. */
+  summary {
+    display: block;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::marker { content: ''; }
 }
 
 @keyframes fade-in {

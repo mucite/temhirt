@@ -43,7 +43,9 @@
           <div class="font-serif text-lg text-[var(--color-ink)] tabular-nums">
             {{ $g->score }}<span class="text-[var(--color-ink-subtle)]">/{{ $g->max_score }}</span>
           </div>
-          <x-badge :variant="$pct >= 90 ? 'success' : ($pct >= 50 ? 'neutral' : 'danger')">{{ $pct }}%</x-badge>
+          {{-- > 100% → amber (data-entry mismatch flag); same rule as
+               students/show.blade.php and grades.blade.php. --}}
+          <x-badge :variant="$pct > 100 ? 'warning' : ($pct >= 90 ? 'success' : ($pct >= 50 ? 'neutral' : 'danger'))">{{ $pct }}%</x-badge>
         </div>
       </x-card>
     @endforeach

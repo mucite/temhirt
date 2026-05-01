@@ -369,12 +369,14 @@
       </a>
     </x-card>
 
-    <x-card class="hover:border-[var(--color-accent)] transition-colors">
-      <a href="{{ route('announcements.create') }}" class="block">
-        <div class="font-serif text-base text-[var(--color-ink)] mb-1">{{ __('dash.quick.announce.title') }}</div>
-        <div class="font-sans text-sm text-[var(--color-ink-subtle)]">{{ __('dash.quick.announce.desc') }}</div>
-      </a>
-    </x-card>
+    @if ($canCompose)
+      <x-card class="hover:border-[var(--color-accent)] transition-colors">
+        <a href="{{ route('announcements.create') }}" class="block">
+          <div class="font-serif text-base text-[var(--color-ink)] mb-1">{{ __('dash.quick.announce.title') }}</div>
+          <div class="font-sans text-sm text-[var(--color-ink-subtle)]">{{ __('dash.quick.announce.desc') }}</div>
+        </a>
+      </x-card>
+    @endif
 
     <x-card class="hover:border-[var(--color-accent)] transition-colors">
       <a href="{{ route('students') }}?filter=overdue" class="block">
@@ -401,9 +403,11 @@
     <x-card>
       <div class="font-sans text-sm text-[var(--color-ink-subtle)] text-center py-6">
         {{ __('dash.recent.empty') }}
-        <a href="{{ route('announcements.create') }}" class="text-[var(--color-accent)] hover:underline">
-          {{ __('dash.recent.createOne') }}
-        </a>.
+        @if ($canCompose)
+          <a href="{{ route('announcements.create') }}" class="text-[var(--color-accent)] hover:underline">
+            {{ __('dash.recent.createOne') }}
+          </a>.
+        @endif
       </div>
     </x-card>
   @else

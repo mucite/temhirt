@@ -847,4 +847,30 @@ class SmsServiceTest extends TestCase
             ->where('status', 'failed')->count(),
             'a truly-lapsed school must drop its rows out of the queue, not roll them forever');
     }
+
+    public function test_invalid_phone_writes_failed_audit_row_instead_of_silently_skipping(): void
+    {
+        // Compliance: every send attempt must produce an audit row, even
+        // when the gate fails before the gateway is touched. The bug
+        // this guards: a malformed phone in the student record made
+        // SmsService::send return early with no SmsMessage row, so the
+        // school had no record that "Send to parent" was even attempted.
+        Carbon::setTestNow('2026-04-15 14:30:00');
+        $s = $this->school();
+
+        $r = $this->svc()->send($s->id, 'Parent', 'not-a-phone', 'teacher_note_to_parent', [
+            'childName' => 'Liya', 'message' => 'Hi', 'teacherName' => 'Hiwot',
+            'senderRole' => 'principal', 'schoolName' => $s->name,
+        ]);
+
+        $this->assertFalse($r['ok']);
+        $this->assertNotSame('', $r['id'], 'invalid-phone path must still return an audit id');
+        $row = SmsMessage::find($r['id']);
+        $this->assertNotNull($row, 'invalid-phone send must still write an audit row');
+        $this->assertSame('failed', $row->status);
+        $this->assertSame('not-a-phone', $row->recipient_phone,
+            'audit must record what was actually attempted, not the normalized null');
+        $this->assertSame(0, $this->gateway()->countOfKind('send'),
+            'invalid-phone gate must block gateway call');
+    }
 }

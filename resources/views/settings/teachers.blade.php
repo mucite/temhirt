@@ -47,10 +47,25 @@
         <div class="flex items-start gap-4">
           <x-avatar :name="$t->name" :size="44" :idx="$i" />
           <div class="flex-1 min-w-0">
+            @php
+              // Surface the two distinct teacher tiers the platform actually
+              // uses so principals can tell at a glance who runs attendance
+              // for which class. "Homeroom" = is_primary=1 on at least one
+              // class (owns daily attendance); "Subject" = pivot rows but
+              // none primary (can grade + send notes, can't take attendance).
+              // The pre-fix UI conflated both as "Teacher" with only a tiny
+              // star on the class badge as the signal.
+              $tierLabel = null;
+              if ($t->role === 'teacher') {
+                $hasHomeroom = collect($t->classes)->contains(fn ($c) => $c['isPrimary'] ?? false);
+                $tierLabel = $hasHomeroom ? __('tch.tier.homeroom') : __('tch.tier.subject');
+              }
+            @endphp
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-serif text-base text-[var(--color-ink)]">{{ $t->name }}</span>
               @if ($t->id === $me->id)<x-badge variant="accent">You</x-badge>@endif
               @if ($t->role === 'principal')<x-badge variant="accent">{{ __('tch.role.principal') }}</x-badge>@endif
+              @if ($tierLabel)<x-badge variant="neutral">{{ $tierLabel }}</x-badge>@endif
               @if ($isDeactivated)<x-badge variant="danger">{{ __('tch.revoked') }}</x-badge>@endif
             </div>
             <div class="text-sm text-[var(--color-ink-muted)] mt-0.5">{{ $t->email }}</div>

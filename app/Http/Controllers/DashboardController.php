@@ -148,7 +148,15 @@ class DashboardController extends Controller
 
         $checklist = $this->buildChecklist($me);
 
-        return view('dashboard', compact('me', 'activeClass', 'metrics', 'announcements', 'smsUsage', 'billing', 'isClassDay', 'checklist', 'queuedSmsCount'));
+        // Compose authorization mirrors AnnouncementsController: principals
+        // OR a teacher who is the homeroom (is_primary=1) on at least one
+        // class. Subject-only teachers (is_primary=0) are NOT allowed to
+        // compose announcements; the dashboard quick-action card must hide
+        // for them so a click doesn't land on the gated compose page.
+        $canCompose = $me->isPrincipal()
+            || $me->classes()->wherePivot('is_primary', true)->exists();
+
+        return view('dashboard', compact('me', 'activeClass', 'metrics', 'announcements', 'smsUsage', 'billing', 'isClassDay', 'checklist', 'queuedSmsCount', 'canCompose'));
     }
 
     /**

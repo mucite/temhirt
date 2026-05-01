@@ -46,6 +46,16 @@
         $delivered = ($byStatus['delivered'] ?? 0) + ($byStatus['sent'] ?? 0);
         $scheduled = $byStatus['scheduled'] ?? 0;
         $cancelled = $byStatus['cancelled'] ?? 0;
+        // 'pending' = row inserted but the gateway transition hasn't
+        // landed yet. Pre-fix it wasn't bucketed at all, so an
+        // announcement mid-flight (rows inserted, gateway round-trip
+        // in progress) read as "no rows" and rendered the legacy
+        // "Pending delivery" badge — confusing in the rare case
+        // where the worker process crashed mid-send and rows really
+        // were stuck pending. Now it gets its own count so the
+        // principal can tell "queued + worker hasn't started" apart
+        // from "worker started, gateway in flight".
+        $pending = $byStatus['pending'] ?? 0;
         // Expired = the freshness-window subset of skipped. Pull it out
         // of the broader skipped bucket so the principal sees it as a
         // distinct outcome (the platform held the SMS past relevance
@@ -89,7 +99,18 @@
           @if ($failed > 0)
             <x-badge variant="danger">{{ __('ann.list.failed', ['count' => $failed]) }}</x-badge>
           @endif
-          @if ($delivered + $scheduled + $cancelled + $expired + $failed === 0)
+          @if ($pending > 0)
+            {{-- Worker has inserted rows but the gateway round-trip
+                 hasn't completed yet — typical lifetime is seconds.
+                 If this badge sticks for >1 min the worker is wedged
+                 (queue restart needed); the principal can click into
+                 the SMS log to confirm. --}}
+            <a href="{{ route('sms-log') }}?type=announce&related={{ $a->id }}"
+               class="inline-flex items-center">
+              <x-badge variant="warning">{{ __('ann.list.sendingNow', ['count' => $pending]) }}</x-badge>
+            </a>
+          @endif
+          @if ($delivered + $scheduled + $cancelled + $expired + $failed + $pending === 0)
             {{-- No SmsMessage rows at all. Two real cases:
                    - The broadcast job hasn't been processed yet (queue
                      worker / schedule:work not draining). Common in
@@ -101,7 +122,11 @@
                  the compose-time intent, not the delivery outcome.
                  Show "Pending delivery" instead, with the warning
                  variant to nudge the principal to investigate. --}}
-            <x-badge variant="warning">{{ __('ann.list.pendingDelivery', ['count' => $a->sent_count]) }}</x-badge>
+            <a href="{{ route('sms-log') }}?type=announce&related={{ $a->id }}"
+               class="inline-flex items-center"
+               title="{{ __('ann.list.pendingDeliveryHelp') }}">
+              <x-badge variant="warning">{{ __('ann.list.pendingDelivery', ['count' => $a->sent_count]) }}</x-badge>
+            </a>
           @endif
           <span class="text-[var(--color-ink-subtle)]">·</span>
           <span class="text-[var(--color-ink-subtle)]">{{ ec_date($a->sent_at ?? $a->created_at, 'date_time') }}</span>

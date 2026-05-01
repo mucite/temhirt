@@ -11,6 +11,17 @@ return [
         'api_key' => env('SMS_API_KEY', env('AFRO_SMS_API_KEY')),
         'sender' => env('SMS_SENDER', env('AFRO_SMS_SENDER', 'SCHOOL')),
 
+        // AfroMessage `from` (identifier_id / short code). Per the API
+        // docs (Send Bulk SMS), the bulk_send endpoint accepts `from`
+        // alongside `sender`. The Bearer JWT already encodes a default
+        // identifier — passing `from` to /api/send returns 401-12, so
+        // single-send must omit it. Some AfroMessage accounts require
+        // it explicitly for /api/bulk_send (when more than one short
+        // code is registered to the workspace), so we send it ONLY for
+        // bulk and ONLY when this env var is set. Leave empty for the
+        // common one-identifier-per-account setup.
+        'identifier_id' => env('SMS_IDENTIFIER_ID', ''),
+
         // Cost + capacity book-keeping for the platform-side dashboard.
         // These come from the AfroMessage tier you're currently on; update
         // SMS_TIER in .env when you upgrade. Per-SMS rate is in birr,

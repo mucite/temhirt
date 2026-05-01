@@ -112,36 +112,39 @@
               <x-icon name="alert" class="w-3.5 h-3.5" />
               {{ __('att.readonly.past') }}
             </div>
-          @elseif (! $isPrimaryTeacher)
-            {{-- Teacher viewing this class isn't the assigned attendance
-                 taker. Pre-fix, the banner was suppressed and the
-                 disabled toggles were the only signal — but a teacher
-                 who didn't notice the disabled state would click,
-                 see toggles silently revert, and think the app was
-                 broken. The explicit notice tells them WHY. --}}
-            <div class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--color-ink-muted)]
-                        bg-[var(--color-elevated)] border border-[var(--color-border)]
-                        rounded-[var(--radius-sm)] px-2 py-1">
-              <x-icon name="alert" class="w-3.5 h-3.5" />
-              {{ __('att.readonly.notPrimary') }}
-            </div>
-          @elseif ($isPrimaryTeacher && $isAfterNoonToday)
-            {{-- After-noon and before-school banners are for the
-                 attendance taker / principal who *could* be saving
-                 today (the role-mismatch case is handled by the
-                 branch above). --}}
+          @elseif ($isAfterNoonToday)
+            {{-- Window state notices (after-noon lock / before-school
+                 wait) come BEFORE the role-mismatch notice so subject
+                 teachers also see WHY the page is read-only — pre-fix
+                 they only saw "you're not the attendance taker" and
+                 had no way to know whether attendance was already
+                 marked or simply hadn't happened yet. The locked
+                 banner is informational; everyone benefits from it. --}}
             <div class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--color-warning)]
                         bg-[var(--color-warning-bg)] border border-[var(--color-warning)]/20
                         rounded-[var(--radius-sm)] px-2 py-1">
               <x-icon name="alert" class="w-3.5 h-3.5" />
               {{ __('att.readonly.afterNoon') }}
             </div>
-          @elseif ($isPrimaryTeacher && $isBeforeSchoolDay)
+          @elseif ($isBeforeSchoolDay)
             <div class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--color-ink-muted)]
                         bg-[var(--color-elevated)] border border-[var(--color-border)]
                         rounded-[var(--radius-sm)] px-2 py-1">
               <x-icon name="clock" class="w-3.5 h-3.5" />
               {{ __('att.readonly.beforeSchoolDay', ['time' => $smsWindowStart]) }}
+            </div>
+          @elseif (! $isPrimaryTeacher)
+            {{-- Teacher viewing this class isn't the assigned attendance
+                 taker. Falls below the window-state branches so the
+                 locked / before-school notices win when both apply —
+                 a subject teacher who opens the page at 3pm should
+                 read "today's attendance is locked", not "you're not
+                 the taker" (the latter is true but not the headline). --}}
+            <div class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--color-ink-muted)]
+                        bg-[var(--color-elevated)] border border-[var(--color-border)]
+                        rounded-[var(--radius-sm)] px-2 py-1">
+              <x-icon name="alert" class="w-3.5 h-3.5" />
+              {{ __('att.readonly.notPrimary') }}
             </div>
           @endif
         </div>

@@ -124,7 +124,7 @@
 <form method="POST" action="{{ route('admin.schools.setPlatformSender') }}">
   @csrf
   <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] mb-3">
-    <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
+    <summary class="cursor-pointer px-4 py-3 flex items-center justify-between gap-3 select-none">
       <div class="flex items-center gap-3 min-w-0">
         <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('admin.schools.platformDefault.title') }}</span>
         <span class="text-xs font-mono px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-elevated)] text-[var(--color-ink-muted)] truncate">
@@ -180,12 +180,24 @@
         @change="recount">
     @csrf
 
-    {{-- Bulk action bar — open by default, but the submit button only
-         enables once at least one school is checked. Lives inside the
-         form so the same submit collects checkbox state below. --}}
-    <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] mb-3">
-      <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
-        <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('admin.schools.bulk.senderTitle') }}</span>
+    {{-- Bulk action bar — only renders once at least one school checkbox
+         is selected. Pre-fix this card was always visible with a disabled
+         submit, which read as a dead-end form to platform admins who
+         hadn't yet realized the per-row checkboxes existed. With x-show,
+         the affordance only appears AFTER the user demonstrates intent
+         (selecting a row), making the action contextual. Auto-opens
+         the <details> via :open binding so the form is immediately
+         usable without a second click. --}}
+    <details x-show="count > 0"
+             :open="count > 0"
+             style="display: none"
+             class="group bg-[var(--color-surface)] border border-[var(--color-accent)]/30 rounded-[var(--radius-lg)] mb-3">
+      <summary class="cursor-pointer px-4 py-3 flex items-center justify-between gap-3 select-none">
+        <span class="text-sm font-medium text-[var(--color-ink)]">
+          {{ __('admin.schools.bulk.senderTitle') }}
+          <span class="text-[var(--color-ink-muted)]"
+                x-text="' · ' + count + ' ' + (count === 1 ? '{{ __('admin.schools.bulk.selectedOne') }}' : '{{ __('admin.schools.bulk.selectedN') }}')"></span>
+        </span>
         <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
       </summary>
       <div class="px-4 pb-4 pt-1 space-y-2">
@@ -204,9 +216,8 @@
                   placeholder="{{ __('admin.schools.tools.reasonPh') }}"
                   class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
                          px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
-        <div class="flex items-center justify-between gap-3 flex-wrap">
-          <span class="text-xs text-[var(--color-ink-muted)]" x-text="count + ' ' + (count === 1 ? '{{ __('admin.schools.bulk.selectedOne') }}' : '{{ __('admin.schools.bulk.selectedN') }}')"></span>
-          <x-button type="submit" x-bind:disabled="count === 0">
+        <div class="flex items-center justify-end gap-3 flex-wrap">
+          <x-button type="submit">
             {{ __('admin.schools.bulk.applyCta') }}
           </x-button>
         </div>

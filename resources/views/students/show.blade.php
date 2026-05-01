@@ -256,7 +256,11 @@
           </div>
           <div class="text-right">
             <div class="font-serif text-lg text-[var(--color-ink)] tabular-nums">{{ $g->score }}<span class="text-[var(--color-ink-subtle)]">/{{ $g->max_score }}</span></div>
-            <x-badge :variant="$pct >= 90 ? 'success' : ($pct >= 50 ? 'neutral' : 'danger')">{{ $pct }}%</x-badge>
+            {{-- > 100% lights up amber to flag a data-entry mismatch
+                 (e.g. score 75 entered against max 50) the same way
+                 grades.blade.php and grade-history.blade.php do —
+                 keep this rule in lockstep across all three views. --}}
+            <x-badge :variant="$pct > 100 ? 'warning' : ($pct >= 90 ? 'success' : ($pct >= 50 ? 'neutral' : 'danger'))">{{ $pct }}%</x-badge>
           </div>
         </x-card>
       @endforeach
@@ -408,7 +412,27 @@
          className: @js($availableClasses->firstWhere('id', $profile->class_id)?->name ?? ($profile->class_->name ?? '—')),
          classOpen: false,
        }"
-       @open-edit-student.window="open = true">
+       {{-- $nextTick + double rAF: the open transition runs for ~150ms,
+            during which the input element is in the DOM but not yet
+            stable (focus during a transform animation drops keystrokes
+            on Safari and on slow Android). Wait one frame past the end
+            of the next microtask before grabbing focus — eliminates
+            the "click Edit, start typing, lose first 1-2 chars" race
+            without slowing the visual transition.
+
+            Re-bind the form action to the CURRENT URL on every open.
+            UAT-discovered bug: navigating from /students/{A} to
+            /students/{B} via the browser's back-forward cache restored
+            student A's HTML (with action='/students/{A}') under what
+            visually looked like B's profile, so the first PATCH after
+            BFCache restore mutated the wrong student. The server-
+            rendered route() is correct on first paint; this guards
+            BFCache + any future SPA-like navigation. --}}
+       @open-edit-student.window="
+         open = true;
+         if ($refs.editForm) $refs.editForm.action = window.location.pathname;
+         $nextTick(() => requestAnimationFrame(() => $refs.firstInput?.focus()))
+       ">
     <div x-show="open"
          class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 backdrop-blur-[2px]"
          x-transition.opacity style="display:none">
@@ -432,13 +456,16 @@
           @csrf @method('PATCH')
 
           <x-input name="name" :label="__('stu.field.studentName')"
-                   :value="old('name', $profile->name)" required />
+                   :value="old('name', $profile->name)" x-ref="firstInput" required />
           <x-input name="parent_name" :label="__('stu.field.parentName')"
                    :value="old('parent_name', $profile->parent_name)" required />
+          {{-- Lenient phone pattern (mirrors students/index.blade.php's
+               add modal): accepts local + 251/+251 international forms;
+               StudentUpdateRequest normalizes before validation. --}}
           <x-input name="parent_phone" :label="__('stu.field.parentPhone')"
                    :value="old('parent_phone', $profile->parent_phone)"
                    :hint="__('stu.field.parentPhone.hint')"
-                   inputmode="tel" pattern="0\d{9}" maxlength="10" autocomplete="tel-national" required />
+                   inputmode="tel" pattern="0\d{9}|9\d{8}|\+?251\d{9}" maxlength="13" autocomplete="tel-national" required />
 
           {{-- Parent SMS language. Two options → side-by-side radio cards
                in their native script. Reads at a glance, no decoding the
