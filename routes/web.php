@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AccountController as AdminAccountController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\QueueController as AdminQueueController;
 use App\Http\Controllers\Admin\SchoolsController as AdminSchoolsController;
 use App\Http\Controllers\AnnouncementsController;
 use App\Http\Controllers\AttendanceController;
@@ -297,6 +298,12 @@ Route::middleware(['auth.school', 'super.admin'])->prefix('admin')->name('admin.
     Route::post('/schools/sender/platform-default', [AdminSchoolsController::class, 'setPlatformSender'])->name('schools.setPlatformSender');
     Route::post('/schools/{school}/sender', [AdminSchoolsController::class, 'setSender'])->name('schools.setSender');
     Route::post('/schools/sender/bulk', [AdminSchoolsController::class, 'setSenderBulk'])->name('schools.setSenderBulk');
+
+    // Real-time queue monitor — counts per queue, failed jobs, SMS
+    // pipeline state. Auto-refreshes every 5s in the view itself.
+    Route::get('/queue', [AdminQueueController::class, 'index'])->name('queue');
+    Route::post('/queue/retry', [AdminQueueController::class, 'retry'])->name('queue.retry');
+    Route::post('/queue/forget', [AdminQueueController::class, 'forget'])->name('queue.forget');
 
     // 2FA setup + management for the super-admin themselves.
     Route::get('/security', [TwoFactorController::class, 'showSetup'])->name('security');
