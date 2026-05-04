@@ -599,9 +599,67 @@ class SettingsController extends Controller
             return back()->with('error', __('set.subjects.error.empty'));
         }
 
-        School::where('id', $me->school_id)->update(['subjects' => $clean]);
+        // Catalog write + orphan sweep run in one transaction so the
+        // teacher_classes pivot can never reference subjects that aren't
+        // on the catalog. Subjects on teacher_classes are stored as a
+        // JSON array of name strings (no FK), and the GradesController
+        // picker intersects that against the school list — so a removed
+        // or renamed subject would otherwise linger as orphan data and,
+        // in the worst case (all of a teacher's subjects removed), the
+        // GradesController fallback would surface the stale list to the
+        // teacher. Pruning at write-time keeps the pivot clean.
+        DB::transaction(function () use ($me, $clean) {
+            School::where('id', $me->school_id)->update(['subjects' => $clean]);
+            $this->pruneOrphanTeacherSubjects($me->school_id);
+        });
 
         return back()->with('toast', __('common.saved'));
+    }
+
+    /**
+     * Drop teacher_classes.subjects entries that are no longer on the
+     * school's catalog for the class's grade. Empties become NULL ("no
+     * explicit restriction"), so the teacher inherits the school's
+     * current list at read time instead of getting locked out.
+     *
+     * Allowed lists are memoized per grade so a school with many classes
+     * at the same grade only computes effectiveSubjects() once each.
+     */
+    private function pruneOrphanTeacherSubjects(string $schoolId): void
+    {
+        $school = School::find($schoolId);
+        if ($school === null) {
+            return;
+        }
+
+        $rows = DB::table('teacher_classes')
+            ->join('classes', 'classes.id', '=', 'teacher_classes.class_id')
+            ->where('classes.school_id', $schoolId)
+            ->whereNotNull('teacher_classes.subjects')
+            ->select(
+                'teacher_classes.teacher_id',
+                'teacher_classes.class_id',
+                'teacher_classes.subjects',
+                'classes.grade_level',
+            )
+            ->get();
+
+        foreach ($rows as $row) {
+            $current = is_string($row->subjects) ? json_decode($row->subjects, true) : $row->subjects;
+            if (! is_array($current) || empty($current)) {
+                continue;
+            }
+
+            $pruned = $school->filterToCatalog($row->grade_level, $current);
+            if ($pruned === $current) {
+                continue;   // unchanged — skip the write
+            }
+
+            DB::table('teacher_classes')
+                ->where('teacher_id', $row->teacher_id)
+                ->where('class_id', $row->class_id)
+                ->update(['subjects' => empty($pruned) ? null : json_encode($pruned)]);
+        }
     }
 
     /** Classes ──────────────────────────────────────────── */

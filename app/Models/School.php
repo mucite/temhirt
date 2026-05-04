@@ -191,6 +191,26 @@ class School extends Model
     }
 
     /**
+     * Return the subset of the given names that's currently on the
+     * catalog for the given grade level. Match is case-insensitive;
+     * input order and casing are preserved. Used at write-time to
+     * keep teacher_classes and accepted-invite assignments from
+     * referencing subjects that were renamed or removed.
+     *
+     * @param  array<int,string>  $subjects
+     * @return array<int,string>
+     */
+    public function filterToCatalog(?string $gradeLevel, array $subjects): array
+    {
+        $allowedLower = array_map('mb_strtolower', $this->effectiveSubjects($gradeLevel));
+
+        return array_values(array_filter(
+            $subjects,
+            fn ($s) => in_array(mb_strtolower((string) $s), $allowedLower, true),
+        ));
+    }
+
+    /**
      * True if the school has saved a non-empty list for the given grade
      * (or, when no grade is given, for at least one grade level).
      */

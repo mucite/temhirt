@@ -7,6 +7,7 @@ use App\Http\Requests\RegisterSchoolRequest;
 use App\Models\Invite;
 use App\Models\PasswordResetToken;
 use App\Models\School;
+use App\Models\SchoolClass;
 use App\Models\Session as SessionRow;
 use App\Models\User;
 use App\Services\SmsService;
@@ -448,26 +449,42 @@ class AuthController extends Controller
                 if (is_array($entry) && isset($entry['class_id'])) {
                     $rows[] = [
                         'class_id' => $entry['class_id'],
-                        'subjects' => empty($entry['subjects']) ? null : json_encode($entry['subjects']),
+                        'subjects' => is_array($entry['subjects'] ?? null) ? $entry['subjects'] : [],
                         'is_primary' => ! empty($entry['is_primary']),
                     ];
                 } elseif (is_string($entry)) {
                     $rows[] = [
                         'class_id' => $entry,
-                        'subjects' => null,
+                        'subjects' => [],
                         'is_primary' => $i === 0,
                     ];
                 }
             }
 
-            foreach ($rows as $r) {
-                DB::table('teacher_classes')->insert([
-                    'teacher_id' => $userId,
-                    'class_id' => $r['class_id'],
-                    'is_primary' => $r['is_primary'] ? 1 : 0,
-                    'subjects' => $r['subjects'],
-                    'created_at' => now(),
-                ]);
+            // Filter the snapshot against the school's *current* catalog
+            // before writing pivot rows. If the principal removed/renamed
+            // a subject between invite creation and acceptance, the stale
+            // name would otherwise leak in here and bypass the catalog
+            // sweep. Look up the per-class grade level in one query so we
+            // can hit the right per-grade list.
+            if (! empty($rows)) {
+                $school = School::find($invite->school_id);
+                $gradeByClass = SchoolClass::whereIn('id', array_column($rows, 'class_id'))
+                    ->pluck('grade_level', 'id');
+
+                foreach ($rows as $r) {
+                    $kept = empty($r['subjects'])
+                        ? []
+                        : $school->filterToCatalog($gradeByClass[$r['class_id']] ?? null, $r['subjects']);
+
+                    DB::table('teacher_classes')->insert([
+                        'teacher_id' => $userId,
+                        'class_id' => $r['class_id'],
+                        'is_primary' => $r['is_primary'] ? 1 : 0,
+                        'subjects' => empty($kept) ? null : json_encode($kept),
+                        'created_at' => now(),
+                    ]);
+                }
             }
 
             $invite->update(['accepted_at' => now()]);
