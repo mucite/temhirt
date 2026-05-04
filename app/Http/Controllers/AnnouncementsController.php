@@ -504,11 +504,13 @@ class AnnouncementsController extends Controller
             'sent_at' => now(),
         ]);
 
-        // toSmsRecipient adds vars/relatedId keys broadcast() ignores;
-        // no per-recipient personalisation in announcement bodies.
+        // Pass student IDs only — the job re-resolves parent_phone at
+        // send time so a parent who updates their number after the
+        // principal hits Send (but before quiet-hours releases) still
+        // gets the SMS on the new phone.
         BroadcastAnnouncementSms::dispatch(
             $me->school_id,
-            $recipients->map(fn ($s) => $s->toSmsRecipient())->all(),
+            $recipients->pluck('id')->all(),
             $templateId,
             $vars,
             $draft->id,

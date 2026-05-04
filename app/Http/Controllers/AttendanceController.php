@@ -200,20 +200,26 @@ class AttendanceController extends Controller
         $absentIds = collect($data['records'])->where('status', 'absent')->pluck('id');
 
         if ($absentIds->isNotEmpty()) {
+            // Re-scope by school + class as a backstop against any future
+            // validator drift — only IDs that pass this filter get queued.
+            // The job re-fetches each student at send-time to pick up the
+            // *latest* parent_phone (a parent who updates their number
+            // before quiet-hours releases shouldn't get the stale one).
             $absentStudents = Student::where('school_id', $me->school_id)
                 ->where('class_id', $data['class_id'])
                 ->whereIn('id', $absentIds)
-                ->get(['id', 'name', 'parent_name', 'parent_phone', 'parent_language']);
+                ->get(['id', 'name']);
             $school = $me->school;
 
-            $recipients = $absentStudents
-                ->map(fn ($s) => $s->toSmsRecipient(['childName' => $s->name]))
+            $perStudentVars = $absentStudents
+                ->mapWithKeys(fn ($s) => [$s->id => ['childName' => $s->name]])
                 ->all();
 
             SendPerRecipientSms::dispatch(
                 $me->school_id,
-                $recipients,
+                $absentStudents->pluck('id')->all(),
                 'absent_alert',
+                $perStudentVars,
                 [
                     'schoolName' => $school->name,
                     'schoolPhone' => $school->phone,

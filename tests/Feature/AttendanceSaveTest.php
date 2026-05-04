@@ -88,7 +88,7 @@ class AttendanceSaveTest extends TestCase
         // The whole point of the queue overhaul: ONE job for N absent kids.
         Bus::assertDispatched(SendPerRecipientSms::class, 1);
         Bus::assertDispatched(SendPerRecipientSms::class, function (SendPerRecipientSms $job) {
-            return count($job->recipients) === 2;   // both absent
+            return count($job->studentIds) === 2;   // both absent
         });
     }
 

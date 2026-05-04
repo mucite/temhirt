@@ -689,19 +689,27 @@ class StudentsController extends Controller
         // principal's request. Per-recipient because tuition_overdue's
         // body has child-specific fields (childName, tuition_note), so
         // the shared-body broadcast() path doesn't apply.
-        $recipients = $sendable->map(fn ($row) => $row->toSmsRecipient([
-            'childName' => $row->name,
-            'periods' => $periodsByStudent[$row->id] ?? '',
-            // Keep `note` populated for back-compat — the template
-            // falls back to it when `periods` is empty (e.g. legacy
-            // rows that don't yet have period rows).
-            'note' => $row->tuition_note ?? '',
-        ]))->all();
+        //
+        // Per-student vars are pinned now (the period list / note that
+        // applied at click-time is what the parent should read) but the
+        // job re-fetches parent_phone at handle() time — so a phone
+        // update during the queue's quiet-hour wait still wins.
+        $perStudentVars = $sendable->mapWithKeys(fn ($row) => [
+            $row->id => [
+                'childName' => $row->name,
+                'periods' => $periodsByStudent[$row->id] ?? '',
+                // Keep `note` populated for back-compat — the template
+                // falls back to it when `periods` is empty (e.g. legacy
+                // rows that don't yet have period rows).
+                'note' => $row->tuition_note ?? '',
+            ],
+        ])->all();
 
         SendPerRecipientSms::dispatch(
             $me->school_id,
-            $recipients,
+            $sendable->pluck('id')->all(),
             'tuition_overdue',
+            $perStudentVars,
             [
                 'schoolPhone' => $me->school->phone ?? '',
                 'schoolName' => $me->school->name,

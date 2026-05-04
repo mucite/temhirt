@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\Student;
 use App\Services\BillingGate;
 use App\Services\SmsService;
 use Illuminate\Bus\Queueable;
@@ -20,6 +21,10 @@ use Illuminate\Queue\SerializesModels;
  * marking it failed. Most failures are transient (provider timeout,
  * network blip), so retries cover the common cases without manual
  * intervention.
+ *
+ * Carries student IDs rather than phone snapshots so a parent who
+ * updates their number between dispatch and delivery (quiet-hour
+ * deferral, retry backoff) gets the SMS on the new phone.
  */
 class BroadcastAnnouncementSms implements ShouldQueue
 {
@@ -30,10 +35,22 @@ class BroadcastAnnouncementSms implements ShouldQueue
     /** @var array<int,int> backoff in seconds between retries */
     public array $backoff = [10, 60, 300];
 
+    /**
+     * Per-attempt wall-clock cap. AfroGateway sets its own HTTP timeout
+     * (30s on bulk endpoints) but a worker stuck on something else — DB
+     * lock, half-closed socket past the HTTP layer — would pin a queue
+     * slot indefinitely without this. 90s covers the per-language bulk
+     * round-trip plus row inserts on a slow link, then the worker kills
+     * the attempt and the retry framework takes over.
+     */
+    public int $timeout = 90;
+
+    /**
+     * @param  array<int,string>  $studentIds  recipients resolved at handle() time from these
+     */
     public function __construct(
         public string $schoolId,
-        /** @var array<int,array{name:string, phone:string, language?:string}> */
-        public array $recipients,
+        public array $studentIds,
         public string $templateId,
         public array $variables,
         public ?string $relatedId = null,
@@ -47,9 +64,21 @@ class BroadcastAnnouncementSms implements ShouldQueue
         // changed between job invocations.
         BillingGate::flush();
 
+        // Re-fetch students at send time so the parent's *current* phone
+        // wins. The dispatch site froze the recipient *set* (by ID), not
+        // the phone numbers — so a phone update between dispatch and
+        // delivery routes to the new number, not the stale one.
+        $students = Student::where('school_id', $this->schoolId)
+            ->whereIn('id', $this->studentIds)
+            ->get(['id', 'parent_name', 'parent_phone', 'parent_language']);
+
+        if ($students->isEmpty()) {
+            return;
+        }
+
         $sms->broadcast(
             $this->schoolId,
-            $this->recipients,
+            $students->map(fn ($s) => $s->toSmsRecipient())->all(),
             $this->templateId,
             $this->variables,
             $this->relatedId,
