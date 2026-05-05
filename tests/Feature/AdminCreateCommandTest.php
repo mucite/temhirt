@@ -9,11 +9,13 @@ use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /**
- * `php artisan admin:create <email> <name> <phone>` provisions a new
- * platform super-admin under the platform-admin school. Replaces the
- * tinker recipe; this test pins down the validation paths and the
- * happy-path side effects so a future refactor doesn't silently
- * weaken the admin-creation guarantees.
+ * `php artisan admin:create <email> [--name=...] [--phone=...] [--password=...] [--super]`
+ * provisions a new admin-panel user under the platform-admin school.
+ *
+ * Defaults to the narrow `sales` role. `--super` opts into super-admin.
+ * This test pins down the validation paths and the happy-path side
+ * effects so a future refactor doesn't silently weaken the
+ * admin-creation guarantees.
  */
 class AdminCreateCommandTest extends TestCase
 {
@@ -41,13 +43,14 @@ class AdminCreateCommandTest extends TestCase
         ]);
     }
 
-    public function test_creates_super_admin_under_platform_admin_school(): void
+    public function test_creates_super_admin_when_super_flag_set(): void
     {
         $this->artisan('admin:create', [
             'email' => 'helen@easymaz.et',
-            'name' => 'Helen / BD',
-            'phone' => '0911555444',
-            '--password' => 'fixed-test-pass',
+            '--name' => 'Helen / BD',
+            '--phone' => '0911555444',
+            '--password' => 'fixed-test-pass-12chars',
+            '--super' => true,
         ])->assertSuccessful();
 
         $u = User::where('email', 'helen@easymaz.et')->first();
@@ -57,7 +60,26 @@ class AdminCreateCommandTest extends TestCase
             'super-admin must land in the platform-admin tenant — not the caller school');
         $this->assertNotNull($u->phone_verified_at, 'admin-created users skip phone OTP');
         $this->assertNotNull($u->email_verified_at);
-        $this->assertTrue(Hash::check('fixed-test-pass', $u->password_hash));
+        $this->assertTrue(Hash::check('fixed-test-pass-12chars', $u->password_hash));
+    }
+
+    public function test_defaults_to_sales_role(): void
+    {
+        // Without --super, the command must create a sales user — that's
+        // the deliberate design (super-admin requires explicit opt-in so
+        // a typo can't accidentally provision full access).
+        $this->artisan('admin:create', [
+            'email' => 'sales@easymaz.et',
+            '--name' => 'Sales Person',
+            '--phone' => '0911555444',
+            '--password' => 'fixed-test-pass-12chars',
+        ])->assertSuccessful();
+
+        $u = User::where('email', 'sales@easymaz.et')->first();
+        $this->assertNotNull($u);
+        $this->assertSame('sales', $u->role,
+            'no --super flag must yield a sales user, not super_admin');
+        $this->assertSame('platform-admin', $u->school_id);
     }
 
     public function test_normalizes_phone_to_canonical_form(): void
@@ -68,9 +90,9 @@ class AdminCreateCommandTest extends TestCase
         // OTP if they ever needed one.
         $this->artisan('admin:create', [
             'email' => 'spaced@easymaz.et',
-            'name' => 'Spaced',
-            'phone' => '0911 555 444',
-            '--password' => 'pw',
+            '--name' => 'Spaced',
+            '--phone' => '0911 555 444',
+            '--password' => 'fixed-test-pass-12chars',
         ])->assertSuccessful();
 
         $u = User::where('email', 'spaced@easymaz.et')->first();
@@ -81,9 +103,9 @@ class AdminCreateCommandTest extends TestCase
     {
         $this->artisan('admin:create', [
             'email' => 'dup@easymaz.et',
-            'name' => 'First',
-            'phone' => '0911555444',
-            '--password' => 'pw',
+            '--name' => 'First',
+            '--phone' => '0911555444',
+            '--password' => 'fixed-test-pass-12chars',
         ])->assertSuccessful();
 
         // Second invocation with the same email must NOT silently
@@ -92,34 +114,34 @@ class AdminCreateCommandTest extends TestCase
         // email.
         $this->artisan('admin:create', [
             'email' => 'dup@easymaz.et',
-            'name' => 'Second',
-            'phone' => '0922666555',
-            '--password' => 'different',
+            '--name' => 'Second',
+            '--phone' => '0922666555',
+            '--password' => 'different-pass-12chars',
         ])->assertFailed();
 
         $u = User::where('email', 'dup@easymaz.et')->first();
         $this->assertSame('First', $u->name, 'first-write wins; the second call is a no-op');
-        $this->assertTrue(Hash::check('pw', $u->password_hash),
+        $this->assertTrue(Hash::check('fixed-test-pass-12chars', $u->password_hash),
             'an existing admin account must NOT have its password silently rotated');
     }
 
-    public function test_rejects_invalid_email_and_phone_and_short_name(): void
+    public function test_rejects_invalid_email_and_phone_and_short_password(): void
     {
         // Each of these should refuse with exit code 1 and write no row.
         // Bundled into one test because the failure paths are tiny and
         // the per-validation assertions are identical (no row, error
         // exit). Splitting would be ceremony.
         $bad = [
-            ['email' => 'not-an-email', 'name' => 'Test', 'phone' => '0911555444'],
-            ['email' => 'ok@easymaz.et', 'name' => 'X', 'phone' => '0911555444'],
-            ['email' => 'ok@easymaz.et', 'name' => 'Test', 'phone' => '91x'],
+            ['email' => 'not-an-email', '--name' => 'Test', '--phone' => '0911555444', '--password' => 'fixed-test-pass-12chars'],
+            ['email' => 'ok@easymaz.et', '--name' => 'Test', '--phone' => '91x', '--password' => 'fixed-test-pass-12chars'],
+            ['email' => 'ok@easymaz.et', '--name' => 'Test', '--phone' => '0911555444', '--password' => 'short'],
         ];
         foreach ($bad as $args) {
-            $this->artisan('admin:create', array_merge($args, ['--password' => 'pw']))->assertFailed();
+            $this->artisan('admin:create', $args)->assertFailed();
         }
 
         // No invalid attempt may have written a row.
-        $this->assertSame(0, User::where('school_id', 'platform-admin')->where('role', 'super_admin')->count());
+        $this->assertSame(0, User::where('school_id', 'platform-admin')->whereIn('role', ['super_admin', 'sales'])->count());
     }
 
     public function test_generates_temp_password_when_not_supplied(): void
@@ -131,8 +153,8 @@ class AdminCreateCommandTest extends TestCase
         // generator silently failed).
         $this->artisan('admin:create', [
             'email' => 'genpw@easymaz.et',
-            'name' => 'Auto',
-            'phone' => '0911555444',
+            '--name' => 'Auto',
+            '--phone' => '0911555444',
         ])->assertSuccessful();
 
         $u = User::where('email', 'genpw@easymaz.et')->first();
