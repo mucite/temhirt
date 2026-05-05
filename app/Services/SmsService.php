@@ -556,7 +556,13 @@ final class SmsService
         // when we refuse before the gateway ever sees it. Storing the raw
         // phone (not the normalized null) keeps the row honest about what
         // was actually attempted.
-        $phone = EthiopianPhone::normalize($recipientPhone);
+        // Strict normalize first — canonical mobile produces the
+        // 10-digit local form the rest of the app stores and filters on.
+        // Borderline shapes (typo'd lengths, landlines, +251 + 8 digits)
+        // fall through to the permissive E.164 helper so AfroMessage
+        // can decide validity rather than us blanket-refusing here.
+        $phone = EthiopianPhone::normalize($recipientPhone)
+            ?? EthiopianPhone::toLenientE164($recipientPhone);
         if (! $phone) {
             $reason = __('sms.error.invalidPhone');
             SmsMessage::create(self::newSmsRow(
@@ -1170,7 +1176,10 @@ final class SmsService
     ): array {
         $normalized = collect($recipients)->map(fn ($r) => [
             'name' => $r['name'],
-            'phone' => EthiopianPhone::normalize($r['phone']),
+            // Permissive fallback to E.164 for non-canonical shapes — see
+            // EthiopianPhone::toLenientE164 docblock.
+            'phone' => EthiopianPhone::normalize($r['phone'])
+                ?? EthiopianPhone::toLenientE164($r['phone']),
             'language' => $r['language'] ?? 'am',
         ])->filter(fn ($r) => $r['phone'] !== null)->values();
 
@@ -1485,7 +1494,10 @@ final class SmsService
     ): array {
         $normalized = collect($recipients)->map(fn ($r) => [
             'name' => $r['name'],
-            'phone' => EthiopianPhone::normalize($r['phone']),
+            // Permissive fallback to E.164 for non-canonical shapes — see
+            // EthiopianPhone::toLenientE164 docblock.
+            'phone' => EthiopianPhone::normalize($r['phone'])
+                ?? EthiopianPhone::toLenientE164($r['phone']),
             'language' => $r['language'] ?? 'am',
             'vars' => $r['vars'] ?? [],
             'relatedId' => $r['relatedId'] ?? null,
