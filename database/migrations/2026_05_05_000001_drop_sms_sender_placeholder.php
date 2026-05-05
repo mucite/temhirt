@@ -22,19 +22,26 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::table('schools')->where('sms_sender', 'SCHOOL')->update(['sms_sender' => null]);
-
+        // Order matters: the column was created NOT NULL DEFAULT 'SCHOOL'
+        // by the original schools migration. Trying to UPDATE … = NULL
+        // before the schema is altered fails with "Column 'sms_sender'
+        // cannot be null". Alter first to make NULL acceptable, then
+        // back-fill the placeholder rows in a second statement.
         Schema::table('schools', function (Blueprint $t) {
             $t->string('sms_sender', 64)->nullable()->default(null)->change();
         });
+
+        DB::table('schools')->where('sms_sender', 'SCHOOL')->update(['sms_sender' => null]);
     }
 
     public function down(): void
     {
+        // Reverse order: re-fill any NULLs with the placeholder before
+        // re-imposing the NOT NULL DEFAULT 'SCHOOL' constraint.
+        DB::table('schools')->whereNull('sms_sender')->update(['sms_sender' => 'SCHOOL']);
+
         Schema::table('schools', function (Blueprint $t) {
             $t->string('sms_sender', 64)->default('SCHOOL')->change();
         });
-
-        DB::table('schools')->whereNull('sms_sender')->update(['sms_sender' => 'SCHOOL']);
     }
 };
