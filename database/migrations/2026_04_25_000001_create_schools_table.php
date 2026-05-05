@@ -35,7 +35,12 @@ return new class extends Migration
             $t->text('kyc_notes')->nullable();
 
             // ── SMS / school config ───────────────────────
-            $t->string('sms_sender', 64)->default('SCHOOL');
+            // NULL = unset; resolution falls through to the platform-admin
+            // row's sms_sender, then the env-driven config. SmsService
+            // refuses every send when no layer is allocated, surfacing
+            // sms.error.senderNotAllocated instead of a generic gateway
+            // rejection.
+            $t->string('sms_sender', 64)->nullable();
             // NULL = use platform default (App\Sms\Subjects). When a
             // principal saves a list, the school's grades flow uses it strictly.
             $t->json('subjects')->nullable();

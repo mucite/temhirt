@@ -19,8 +19,9 @@ use Tests\TestCase;
  *   3. config('services.sms.sender')          (env SMS_SENDER fallback)
  *
  * NULL/empty at every layer → resolveSender returns null → SmsService
- * refuses to send and logs a warning. No literal 'SCHOOL' placeholder
- * leaks to the gateway under any circumstance.
+ * refuses to send and logs a warning. No literal sentinel value leaks
+ * to the gateway under any circumstance — the only valid empty signal
+ * is null.
  */
 class SmsSenderResolutionTest extends TestCase
 {
@@ -144,18 +145,18 @@ class SmsSenderResolutionTest extends TestCase
         }
     }
 
-    public function test_no_hardcoded_school_placeholder_anywhere(): void
+    public function test_no_sentinel_placeholder_anywhere(): void
     {
         // Create a school with explicitly-null sender. Walk every fallback
-        // back to its raw column / config — none must contain the literal
-        // 'SCHOOL' placeholder. The only valid empty signal is null.
+        // back to its raw column / config — none must contain a sentinel
+        // value. The only valid empty signal is null.
         $ctx = $this->actingAsPrincipal(['school' => ['sms_sender' => null]]);
         config(['services.sms.sender' => null]);
         School::where('id', 'platform-admin')->delete();
 
         $school = School::find($ctx['school']->id);
         $this->assertNull($school->sms_sender,
-            'fresh-without-allocation school must have NULL, not "SCHOOL"');
+            'fresh-without-allocation school must have NULL, no sentinel');
         $this->assertNull($school->effectiveSmsSender());
         $this->assertNull(School::platformDefaultSender());
     }
