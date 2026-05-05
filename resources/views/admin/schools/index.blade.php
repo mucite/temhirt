@@ -121,7 +121,9 @@
      form below) so the two paths submit independently. Persists onto the
      internal platform-admin row's sms_sender column; School::platformDefaultSender()
      reads it back ahead of services.sms.sender, re-routing every school
-     whose own column is NULL. --}}
+     whose own column is NULL. Super-admin only — sales doesn't touch
+     platform-wide sender config. --}}
+@if ($me->isSuperAdmin())
 <form method="POST" action="{{ route('admin.schools.setPlatformSender') }}">
   @csrf
   <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] mb-3">
@@ -162,6 +164,7 @@
     </div>
   </details>
 </form>
+@endif {{-- /isSuperAdmin platform-default sender form --}}
 
 @if ($schools->isEmpty())
   <x-card padding="lg">
@@ -265,12 +268,16 @@
         <div class="w-1 shrink-0" style="background: {{ $borderColor }}"></div>
 
         {{-- Bulk-select checkbox. Lives outside the row's <a> so toggling
-             it doesn't navigate away. --}}
+             it doesn't navigate away. Hidden for sales — bulk-sender
+             writes are super-admin only, so the checkboxes have nothing
+             to submit. --}}
+        @if ($me->isSuperAdmin())
         <label class="shrink-0 flex items-center pl-3 pr-1 cursor-pointer"
                onclick="event.stopPropagation()">
           <input type="checkbox" name="school_ids[]" value="{{ $s->id }}"
                  class="h-4 w-4 rounded border-[var(--color-border)] text-[var(--color-accent)] focus:ring-[var(--color-accent)]/30">
         </label>
+        @endif
 
         <a href="{{ route('admin.schools.show', $s->id) }}"
            class="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3.5">

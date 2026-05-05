@@ -85,27 +85,43 @@
 </section>
 
 {{-- System health — operational glance. Numbers turn red when they
-     warrant attention; quiet when everything's clean. --}}
+     warrant attention; quiet when everything's clean. The queue depth /
+     failed jobs cells link into the queue dashboard, which is super-
+     admin only — sales sees the same numbers but can't drill in. --}}
 @php
   $healthAlert = $health['failedJobs'] > 0
               || $health['queueDepth'] > 50
               || $health['suspendedSchools'] > 0;
+  $canOpenQueue = $me->isSuperAdmin();
 @endphp
 <section class="mb-6">
   <div class="flex items-baseline justify-between gap-3 mb-3">
     <h2 class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('admin.dashboard.health.title') }}</h2>
-    <a href="{{ route('admin.queue') }}" class="text-[11px] uppercase tracking-wider text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">{{ __('admin.dashboard.health.openQueue') }} →</a>
+    @if ($canOpenQueue)
+      <a href="{{ route('admin.queue') }}" class="text-[11px] uppercase tracking-wider text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">{{ __('admin.dashboard.health.openQueue') }} →</a>
+    @endif
   </div>
   <x-card padding="lg">
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
-      <a href="{{ route('admin.queue') }}" class="block hover:opacity-80 transition-opacity">
-        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.health.failedJobs') }}</div>
-        <div class="font-serif text-2xl tabular-nums leading-none {{ $health['failedJobs'] > 0 ? 'text-[var(--color-danger)]' : 'text-[var(--color-ink-faint)]' }}">{{ number_format($health['failedJobs']) }}</div>
-      </a>
-      <a href="{{ route('admin.queue') }}" class="block hover:opacity-80 transition-opacity">
-        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.health.queueDepth') }}</div>
-        <div class="font-serif text-2xl tabular-nums leading-none {{ $health['queueDepth'] > 50 ? 'text-[var(--color-warning)]' : 'text-[var(--color-ink)]' }}">{{ number_format($health['queueDepth']) }}</div>
-      </a>
+      @if ($canOpenQueue)
+        <a href="{{ route('admin.queue') }}" class="block hover:opacity-80 transition-opacity">
+          <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.health.failedJobs') }}</div>
+          <div class="font-serif text-2xl tabular-nums leading-none {{ $health['failedJobs'] > 0 ? 'text-[var(--color-danger)]' : 'text-[var(--color-ink-faint)]' }}">{{ number_format($health['failedJobs']) }}</div>
+        </a>
+        <a href="{{ route('admin.queue') }}" class="block hover:opacity-80 transition-opacity">
+          <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.health.queueDepth') }}</div>
+          <div class="font-serif text-2xl tabular-nums leading-none {{ $health['queueDepth'] > 50 ? 'text-[var(--color-warning)]' : 'text-[var(--color-ink)]' }}">{{ number_format($health['queueDepth']) }}</div>
+        </a>
+      @else
+        <div>
+          <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.health.failedJobs') }}</div>
+          <div class="font-serif text-2xl tabular-nums leading-none {{ $health['failedJobs'] > 0 ? 'text-[var(--color-danger)]' : 'text-[var(--color-ink-faint)]' }}">{{ number_format($health['failedJobs']) }}</div>
+        </div>
+        <div>
+          <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.health.queueDepth') }}</div>
+          <div class="font-serif text-2xl tabular-nums leading-none {{ $health['queueDepth'] > 50 ? 'text-[var(--color-warning)]' : 'text-[var(--color-ink)]' }}">{{ number_format($health['queueDepth']) }}</div>
+        </div>
+      @endif
       <div>
         <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.health.pendingSubs') }}</div>
         <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ number_format($health['pendingSubs']) }}</div>

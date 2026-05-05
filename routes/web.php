@@ -279,48 +279,69 @@ Route::middleware('auth.school')->group(function () {
     });
 });
 
-// ── Platform admin (super-admin only) ────────────────────────
-// Sits BEHIND auth.school (which routes super-admins around tenant scoping)
-// AND super.admin (the role gate). Defense in depth.
-Route::middleware(['auth.school', 'super.admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
-    Route::get('/schools', [AdminSchoolsController::class, 'index'])->name('schools');
-    Route::get('/schools/new', [AdminSchoolsController::class, 'create'])->name('schools.create');
-    Route::post('/schools', [AdminSchoolsController::class, 'store'])->name('schools.store');
-    Route::get('/schools/{school}', [AdminSchoolsController::class, 'show'])->name('schools.show');
-    Route::post('/schools/{school}/verify', [AdminSchoolsController::class, 'verify'])->name('schools.verify');
-    Route::post('/schools/{school}/reject', [AdminSchoolsController::class, 'reject'])->name('schools.reject');
-    // Operational levers — comp top-ups, trial/period extensions, suspend/unsuspend.
-    // All write to admin_actions for the audit trail.
-    Route::post('/schools/{school}/comp-topup', [AdminSchoolsController::class, 'compTopup'])->name('schools.compTopup');
-    Route::post('/schools/{school}/extend-trial', [AdminSchoolsController::class, 'extendTrial'])->name('schools.extendTrial');
-    Route::post('/schools/{school}/extend-period', [AdminSchoolsController::class, 'extendPeriod'])->name('schools.extendPeriod');
-    Route::post('/schools/{school}/suspend', [AdminSchoolsController::class, 'suspend'])->name('schools.suspend');
-    Route::post('/schools/{school}/unsuspend', [AdminSchoolsController::class, 'unsuspend'])->name('schools.unsuspend');
-    Route::delete('/schools/{school}', [AdminSchoolsController::class, 'destroy'])->name('schools.destroy');
-    // SMS sender ID — per-school override of the platform default.
-    // The platform-default path writes to the internal platform-admin row,
-    // which School::platformDefaultSender() reads ahead of the env config.
-    // Single + bulk + platform-default all write audit rows.
-    Route::post('/schools/sender/platform-default', [AdminSchoolsController::class, 'setPlatformSender'])->name('schools.setPlatformSender');
-    Route::post('/schools/{school}/sender', [AdminSchoolsController::class, 'setSender'])->name('schools.setSender');
-    Route::post('/schools/sender/bulk', [AdminSchoolsController::class, 'setSenderBulk'])->name('schools.setSenderBulk');
+// ── Platform admin ────────────────────────────────────────────
+// Two role tiers, defence-in-depth via stacked middleware:
+//
+//   admin.staff  — super-admin OR sales. Read + onboarding routes:
+//                  list, create, approve, reject, sandbox toggle.
+//                  Sales handles new-school onboarding + demos.
+//
+//   super.admin  — super-admin only. Dangerous levers: sender ID
+//                  writes, suspension, comp top-ups, plan extensions,
+//                  deletion, queue dashboard, security/account.
+//
+// auth.school sits outermost — its handleAdminStaff() short-circuits
+// tenant scoping for both roles.
+Route::middleware(['auth.school'])->prefix('admin')->name('admin.')->group(function () {
+    // ── Sales-allowed surface (super-admin OR sales) ────────────
+    Route::middleware('admin.staff')->group(function () {
+        Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/schools', [AdminSchoolsController::class, 'index'])->name('schools');
+        Route::get('/schools/new', [AdminSchoolsController::class, 'create'])->name('schools.create');
+        Route::post('/schools', [AdminSchoolsController::class, 'store'])->name('schools.store');
+        Route::get('/schools/{school}', [AdminSchoolsController::class, 'show'])->name('schools.show');
+        Route::post('/schools/{school}/verify', [AdminSchoolsController::class, 'verify'])->name('schools.verify');
+        Route::post('/schools/{school}/reject', [AdminSchoolsController::class, 'reject'])->name('schools.reject');
+        // Chapa sandbox toggle — flips the per-school flag that routes
+        // checkouts through Chapa's TEST keys for sales demos. Audit-logged
+        // like the sender writes: set_chapa_sandbox payload carries the
+        // before/after value so a wrong flip is easy to roll back.
+        Route::post('/schools/{school}/chapa-sandbox', [AdminSchoolsController::class, 'setChapaSandbox'])->name('schools.setChapaSandbox');
 
-    // Real-time queue monitor — counts per queue, failed jobs, SMS
-    // pipeline state. Auto-refreshes every 5s in the view itself.
-    Route::get('/queue', [AdminQueueController::class, 'index'])->name('queue');
-    Route::post('/queue/retry', [AdminQueueController::class, 'retry'])->name('queue.retry');
-    Route::post('/queue/forget', [AdminQueueController::class, 'forget'])->name('queue.forget');
+        // Both roles need their own 2FA + account self-service.
+        Route::get('/security', [TwoFactorController::class, 'showSetup'])->name('security');
+        Route::post('/security', [TwoFactorController::class, 'submitSetup'])->name('security.setup');
+        Route::get('/security/recovery', [TwoFactorController::class, 'showRecovery'])->name('security.recovery');
+        Route::post('/security/disable', [TwoFactorController::class, 'disable'])->name('security.disable');
+        Route::get('/account', [AdminAccountController::class, 'show'])->name('account');
+        Route::post('/account', [AdminAccountController::class, 'update'])->name('account.update');
+    });
 
-    // 2FA setup + management for the super-admin themselves.
-    Route::get('/security', [TwoFactorController::class, 'showSetup'])->name('security');
-    Route::post('/security', [TwoFactorController::class, 'submitSetup'])->name('security.setup');
-    Route::get('/security/recovery', [TwoFactorController::class, 'showRecovery'])->name('security.recovery');
-    Route::post('/security/disable', [TwoFactorController::class, 'disable'])->name('security.disable');
+    // ── Super-admin only (sales returns 403) ────────────────────
+    Route::middleware('super.admin')->group(function () {
+        // Operational levers — comp top-ups, trial/period extensions,
+        // suspend/unsuspend. All write to admin_actions for audit.
+        Route::post('/schools/{school}/comp-topup', [AdminSchoolsController::class, 'compTopup'])->name('schools.compTopup');
+        Route::post('/schools/{school}/extend-trial', [AdminSchoolsController::class, 'extendTrial'])->name('schools.extendTrial');
+        Route::post('/schools/{school}/extend-period', [AdminSchoolsController::class, 'extendPeriod'])->name('schools.extendPeriod');
+        Route::post('/schools/{school}/suspend', [AdminSchoolsController::class, 'suspend'])->name('schools.suspend');
+        Route::post('/schools/{school}/unsuspend', [AdminSchoolsController::class, 'unsuspend'])->name('schools.unsuspend');
+        Route::delete('/schools/{school}', [AdminSchoolsController::class, 'destroy'])->name('schools.destroy');
 
-    // Super-admin's own account: name + password (email locked).
-    Route::get('/account', [AdminAccountController::class, 'show'])->name('account');
-    Route::post('/account', [AdminAccountController::class, 'update'])->name('account.update');
+        // SMS sender ID — per-school override of the platform default.
+        // The platform-default path writes to the internal platform-admin row,
+        // which School::platformDefaultSender() reads ahead of the env config.
+        // Single + bulk + platform-default all write audit rows.
+        Route::post('/schools/sender/platform-default', [AdminSchoolsController::class, 'setPlatformSender'])->name('schools.setPlatformSender');
+        Route::post('/schools/{school}/sender', [AdminSchoolsController::class, 'setSender'])->name('schools.setSender');
+        Route::post('/schools/sender/bulk', [AdminSchoolsController::class, 'setSenderBulk'])->name('schools.setSenderBulk');
+
+        // Real-time queue monitor — counts per queue, failed jobs, SMS
+        // pipeline state. Auto-refreshes every 5s in the view itself.
+        Route::get('/queue', [AdminQueueController::class, 'index'])->name('queue');
+        Route::post('/queue/retry', [AdminQueueController::class, 'retry'])->name('queue.retry');
+        Route::post('/queue/forget', [AdminQueueController::class, 'forget'])->name('queue.forget');
+    });
 });
 
 // ── Webhooks (public, no auth) ───────────────────────────────

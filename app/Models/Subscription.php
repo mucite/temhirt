@@ -18,7 +18,7 @@ class Subscription extends Model
 
     protected $fillable = [
         'id', 'school_id', 'plan', 'amount', 'currency', 'status',
-        'provider_ref', 'checkout_url', 'checkout_expires_at',
+        'is_sandbox', 'provider_ref', 'checkout_url', 'checkout_expires_at',
         'period_end', 'initiated_by', 'created_at', 'paid_at',
     ];
 
@@ -28,6 +28,7 @@ class Subscription extends Model
         'created_at' => 'datetime',
         'paid_at' => 'datetime',
         'checkout_expires_at' => 'datetime',
+        'is_sandbox' => 'boolean',
     ];
 
     public function school(): BelongsTo

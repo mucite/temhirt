@@ -87,21 +87,22 @@ final class ChapaService
             return ['ok' => false, 'txRef' => '', 'error' => 'Unknown plan'];
         }
 
-        $apiKey = (string) config('services.chapa.secret_key', '');
-        if ($apiKey === '') {
-            Log::error('[CHAPA] CHAPA_SECRET_KEY is not set — cannot initialize checkout.');
-
-            return [
-                'ok' => false,
-                'txRef' => '',
-                'error' => 'Billing is not configured. Ask the platform admin to set CHAPA_SECRET_KEY.',
-            ];
-        }
-
         $school = School::find($schoolId);
         $user = User::find($userId);
         if (! $school || ! $user) {
             return ['ok' => false, 'txRef' => '', 'error' => 'School or user not found'];
+        }
+
+        // Sandbox routing decided here, then frozen on the subscription —
+        // see migration docblock. `apiKeyForSandbox` returns the live or
+        // test secret based on the school flag, and surfaces a clear
+        // error message keyed to which side is misconfigured.
+        $isSandbox = (bool) $school->chapa_sandbox;
+        [$apiKey, $keyErr] = self::apiKeyForSandbox($isSandbox);
+        if ($apiKey === null) {
+            Log::error('[CHAPA] secret key not configured', ['sandbox' => $isSandbox]);
+
+            return ['ok' => false, 'txRef' => '', 'error' => $keyErr];
         }
 
         $txRef = 'tmh_'.Str::lower(Str::random(8)).'_'.substr(md5(uniqid()), 0, 12);
@@ -114,6 +115,7 @@ final class ChapaService
             'amount' => $def['price'],
             'currency' => 'ETB',
             'status' => 'pending',
+            'is_sandbox' => $isSandbox,
             'initiated_by' => $userId,
         ]);
 
@@ -372,21 +374,67 @@ final class ChapaService
             ]);
     }
 
+    /**
+     * Verify a Chapa webhook. We don't know whether the inbound call is
+     * for a live or sandbox subscription until we read its tx_ref, so
+     * try both secrets — whichever HMAC matches wins. Both secrets are
+     * server-side and equally protected; a forged request still has to
+     * brute-force the right secret. Returns true if EITHER matches.
+     *
+     * Configurations where only one secret is set are fine: the unset
+     * side is skipped, and the configured side is the only valid one.
+     */
     public function verifyWebhookSignature(string $rawBody, ?string $header): bool
     {
-        $secret = (string) config('services.chapa.webhook_secret', '');
-        if ($secret === '') {
-            Log::error('[CHAPA] CHAPA_WEBHOOK_SECRET is not set — rejecting webhook.');
-
-            return false;
-        }
         if (! $header) {
             return false;
         }
 
-        $expected = hash_hmac('sha256', $rawBody, $secret);
+        $live = (string) config('services.chapa.webhook_secret', '');
+        $sandbox = (string) config('services.chapa.sandbox_webhook_secret', '');
 
-        return hash_equals($expected, $header);
+        if ($live === '' && $sandbox === '') {
+            Log::error('[CHAPA] no webhook secrets configured — rejecting webhook.');
+
+            return false;
+        }
+
+        foreach ([$live, $sandbox] as $secret) {
+            if ($secret === '') {
+                continue;
+            }
+            if (hash_equals(hash_hmac('sha256', $rawBody, $secret), $header)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Pick the right Chapa secret key for an operation, returning the
+     * key and a contextual error string when it isn't configured. Used
+     * at every point we hit Chapa's HTTP API:
+     *   - initialize() reads the school's chapa_sandbox flag
+     *   - verifyTransaction() reads the subscription's frozen is_sandbox
+     *
+     * @return array{0:?string, 1:?string} [api key, error message]
+     */
+    private static function apiKeyForSandbox(bool $sandbox): array
+    {
+        if ($sandbox) {
+            $key = (string) config('services.chapa.sandbox_secret_key', '');
+
+            return $key === ''
+                ? [null, 'Sandbox mode is enabled but CHAPA_SANDBOX_SECRET_KEY is not configured. Ask the platform admin to set it.']
+                : [$key, null];
+        }
+
+        $key = (string) config('services.chapa.secret_key', '');
+
+        return $key === ''
+            ? [null, 'Billing is not configured. Ask the platform admin to set CHAPA_SECRET_KEY.']
+            : [$key, null];
     }
 
     /**
@@ -477,9 +525,15 @@ final class ChapaService
     /** @return array{ok:bool, status:string, amount?:float, reference?:string, error?:string} */
     public function verifyTransaction(string $txRef): array
     {
-        $apiKey = (string) config('services.chapa.secret_key', '');
-        if ($apiKey === '') {
-            return ['ok' => false, 'status' => 'unconfigured', 'error' => 'CHAPA_SECRET_KEY is not set'];
+        // The subscription row remembers which key set it was initialized
+        // with — verify against the same one. A subscription that hasn't
+        // been pre-created yet (extremely rare; init() always pre-creates)
+        // falls back to live keys, matching pre-sandbox behaviour.
+        $sub = Subscription::find($txRef);
+        $isSandbox = (bool) ($sub?->is_sandbox);
+        [$apiKey, $keyErr] = self::apiKeyForSandbox($isSandbox);
+        if ($apiKey === null) {
+            return ['ok' => false, 'status' => 'unconfigured', 'error' => $keyErr];
         }
         try {
             $res = Http::withToken($apiKey)

@@ -200,6 +200,11 @@
   <p class="text-sm text-[var(--color-ink-muted)] mb-4">{{ __('admin.schools.tools.subtitle') }}</p>
 
   <div class="space-y-3">
+    {{-- Super-admin-only operational levers. Sales sees only the
+         sandbox toggle below; everything in this block is locked to
+         the founder. The whole bucket renders only for super-admin so
+         the page is visibly leaner for sales. --}}
+    @if ($me->isSuperAdmin())
     {{-- Comp top-up SMS --}}
     <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)]">
       <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
@@ -315,6 +320,54 @@
       </div>
     </details>
 
+    @endif {{-- end super-admin-only block --}}
+
+    {{-- Chapa sandbox — per-school flag that routes checkouts through
+         test keys for sales demos. Off by default; flipping ON requires
+         a reason like every other admin lever. The current state is
+         shown inline so the operator can see at a glance whether this
+         school's billing is real or test mode. Visible to BOTH sales
+         and super-admin — sales is the primary user of this toggle. --}}
+    <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)]">
+      <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
+        <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('admin.schools.tools.chapaSandbox.title') }}</span>
+        <span class="flex items-center gap-2 shrink-0">
+          @if ($school->chapa_sandbox)
+            <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded font-mono"
+                  style="background: var(--color-warning-bg); color: var(--color-warning); border: 1px solid var(--color-warning)/40;">
+              {{ __('admin.schools.tools.chapaSandbox.badge.on') }}
+            </span>
+          @else
+            <span class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] font-mono">
+              {{ __('admin.schools.tools.chapaSandbox.badge.off') }}
+            </span>
+          @endif
+          <span class="text-[var(--color-ink-faint)] text-sm font-mono transition-transform group-open:rotate-45">+</span>
+        </span>
+      </summary>
+      <div class="px-4 pb-4 pt-1">
+        <p class="text-xs text-[var(--color-ink-muted)] mb-3">{{ __('admin.schools.tools.chapaSandbox.desc') }}</p>
+        <form method="POST" action="{{ route('admin.schools.setChapaSandbox', $school->id) }}" class="space-y-2">
+          @csrf
+          <input type="hidden" name="sandbox" value="{{ $school->chapa_sandbox ? '0' : '1' }}">
+          <textarea name="reason" rows="2" maxlength="500" required minlength="3"
+                    placeholder="{{ __('admin.schools.tools.reasonPh') }}"
+                    class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                           px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+          <div class="flex justify-end">
+            <x-button type="submit"
+                      :variant="$school->chapa_sandbox ? 'secondary' : 'primary'">
+              {{ $school->chapa_sandbox
+                  ? __('admin.schools.tools.chapaSandbox.cta.off')
+                  : __('admin.schools.tools.chapaSandbox.cta.on') }}
+            </x-button>
+          </div>
+        </form>
+      </div>
+    </details>
+
+    {{-- Suspend / Unsuspend / Delete — super-admin only. --}}
+    @if ($me->isSuperAdmin())
     {{-- Suspend / Unsuspend (mutually exclusive) --}}
     @if ($school->suspended_at === null)
       <details class="group bg-[var(--color-surface)] border border-[var(--color-danger)]/30 rounded-[var(--radius-md)]">
@@ -414,6 +467,7 @@
         </div>
       </details>
     @endif
+    @endif {{-- end super-admin-only suspend/delete block --}}
   </div>
 </x-card>
 

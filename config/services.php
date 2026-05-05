@@ -68,8 +68,19 @@ return [
     ],
 
     'chapa' => [
+        // Live keys — used for any school whose chapa_sandbox flag is OFF.
         'secret_key' => env('CHAPA_SECRET_KEY'),
         'webhook_secret' => env('CHAPA_WEBHOOK_SECRET'),
+
+        // Sandbox keys (Chapa's CHASECK_TEST-... pair). Used only for
+        // schools an admin has explicitly flagged chapa_sandbox=true on
+        // /admin/schools — typically demo schools sales spins up to
+        // walk a customer through the full Subscribe → checkout →
+        // school-active flow without moving real money. Production
+        // schools never touch these. Leave unset on environments
+        // where you don't want sandbox available at all.
+        'sandbox_secret_key' => env('CHAPA_SANDBOX_SECRET_KEY'),
+        'sandbox_webhook_secret' => env('CHAPA_SANDBOX_WEBHOOK_SECRET'),
     ],
 
     // Plan prices — single source of truth, read from .env so the published

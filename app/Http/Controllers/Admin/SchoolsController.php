@@ -710,6 +710,47 @@ class SchoolsController extends Controller
     }
 
     /**
+     * Toggle the per-school chapa_sandbox flag. ON routes every checkout
+     * the school initiates through Chapa's TEST keys; OFF restores live
+     * key routing. Used by sales for demo schools where you want the
+     * full Subscribe → checkout → school-active flow without moving
+     * real money. Audit-logged with before/after.
+     *
+     * In-flight Subscriptions started before the flip keep using the
+     * key set they were initialized with — see Subscription.is_sandbox
+     * (frozen at init in ChapaService).
+     */
+    public function setChapaSandbox(Request $request, string $school)
+    {
+        $row = School::findOrFail($school);
+        $me = $request->attributes->get('me');
+
+        $data = $request->validate([
+            'sandbox' => 'required|boolean',
+            'reason' => 'required|string|min:3|max:500',
+        ]);
+
+        $previous = (bool) $row->chapa_sandbox;
+        $next = (bool) $data['sandbox'];
+
+        if ($previous === $next) {
+            return back()->with('toast', __('admin.schools.toast.chapaSandboxNoop'));
+        }
+
+        $row->update(['chapa_sandbox' => $next]);
+
+        $this->logAdminAction($me, $row, 'set_chapa_sandbox', [
+            'previous' => $previous,
+            'new' => $next,
+        ], $data['reason']);
+
+        return back()->with('toast', __(
+            $next ? 'admin.schools.toast.chapaSandboxOn' : 'admin.schools.toast.chapaSandboxOff',
+            ['name' => $row->name]
+        ));
+    }
+
+    /**
      * Bulk-apply a sender ID to many schools in one POST. Admin selects
      * schools via checkbox on /admin/schools and submits a single
      * sender + reason. Each school gets its own audit row so the

@@ -71,6 +71,32 @@ class User extends Model
         return $this->role === 'super_admin';
     }
 
+    /**
+     * Sales actor — narrow admin-panel access for onboarding new schools
+     * and running demos. Can list/create/approve schools and flip the
+     * Chapa sandbox toggle; locked out of sender writes, suspension,
+     * comp top-ups, plan extensions, deletion, and the queue dashboard.
+     */
+    public function isSales(): bool
+    {
+        // phpstan reads the role docblock as the historical enum union
+        // and flags 'sales' as never-equal. The new role is real (added
+        // by the sales-role migration); ignore the false positive.
+        // @phpstan-ignore-next-line identical.alwaysFalse
+        return $this->role === 'sales';
+    }
+
+    /**
+     * Either flavour of platform-admin actor — super-admin or sales.
+     * Used by AuthSchool to bypass tenant scoping (neither belongs to
+     * an operational school) and by the AdminStaff middleware to gate
+     * the shared admin-panel routes.
+     */
+    public function isAdminStaff(): bool
+    {
+        return $this->isSuperAdmin() || $this->isSales();
+    }
+
     /** True once the user has completed TOTP enrollment. */
     public function hasTotpEnabled(): bool
     {

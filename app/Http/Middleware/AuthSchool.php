@@ -94,12 +94,13 @@ class AuthSchool
                 ->with('error', __('auth.login.deactivated'));
         }
 
-        // Super-admin short-circuit: they don't belong to a school in the
-        // operational sense — they're the platform operator. Skip class
-        // loading + tenant scoping entirely. Any request to a school-
-        // tenant route is bounced into the admin panel where they belong.
-        if ($me->isSuperAdmin()) {
-            return $this->handleSuperAdmin($request, $session, $sessionId, $me, $next);
+        // Admin-staff short-circuit (super-admin + sales): neither
+        // belongs to an operational school — they're platform-side
+        // actors. Skip class loading + tenant scoping entirely. Any
+        // request to a school-tenant route is bounced into the admin
+        // panel where they belong.
+        if ($me->isAdminStaff()) {
+            return $this->handleAdminStaff($request, $session, $sessionId, $me, $next);
         }
 
         // Available classes + student_count, in one round-trip.
@@ -179,11 +180,11 @@ class AuthSchool
     }
 
     /**
-     * Super-admin path. Skips tenant scoping and class loading. Routes
-     * outside /admin/* are bounced to /admin/schools so a super-admin
-     * doesn't accidentally land in some empty principal view.
+     * Admin-staff path (super-admin + sales). Skips tenant scoping and
+     * class loading. Routes outside /admin/* are bounced to /admin so
+     * neither role accidentally lands in some empty principal view.
      */
-    private function handleSuperAdmin(Request $request, $session, string $sessionId, User $me, Closure $next): Response
+    private function handleAdminStaff(Request $request, $session, string $sessionId, User $me, Closure $next): Response
     {
         // Force the admin panel for any non-admin route (except logout
         // and lang toggle, which they need access to).

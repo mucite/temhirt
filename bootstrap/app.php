@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AdminStaff;
 use App\Http\Middleware\AuthSchool;
 use App\Http\Middleware\GuestUiLang;
 use App\Http\Middleware\Principal;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth.school' => AuthSchool::class,
             'principal' => Principal::class,
             'super.admin' => SuperAdmin::class,
+            'admin.staff' => AdminStaff::class,
             'guest.lang' => GuestUiLang::class,
             'guest' => RedirectIfAuthSchool::class,
         ]);
