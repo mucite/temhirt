@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ __('legal.terms.title') }} · {{ __('common.appName') }}</title>
   <meta name="description" content="{{ __('legal.terms.title') }} — {{ __('common.appName') }}">
-  <link rel="canonical" href="{{ url()->current() }}">
+  {{-- See auth/signup.blade.php for the rationale on route() over url()->current(). --}}
+  <link rel="canonical" href="{{ route('legal.terms') }}">
   @vite(['resources/css/app.css'])
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
