@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AdminCreateSchoolRequest;
 use App\Models\AdminAction;
 use App\Models\School;
+use App\Models\Session as SessionRow;
 use App\Models\SmsMessage;
 use App\Models\Student;
 use App\Models\Subscription;
@@ -246,6 +247,115 @@ class SchoolsController extends Controller
             'subs' => $subs,
             'smsTotals' => $smsTotals,
             'adminActions' => $adminActions,
+        ]);
+    }
+
+    /**
+     * Live debug panel for one school. Single-page diagnostic view that
+     * surfaces every signal needed to answer "what's happening with this
+     * school right now" without pulling the production database to a
+     * developer machine. Auto-refreshes every 10s in the browser.
+     *
+     * Sections:
+     *   - Live billing-gate state (resolves "why is their SMS blocked?")
+     *   - Last 30 SMS with status + raw error_message (translated in view)
+     *   - Queue snapshot: scheduled (rolled-over), pending Chapa subs
+     *   - Recent sessions: who logged in, from where, when
+     *   - Last 20 admin actions (audit trail in context)
+     *   - Recent failed jobs whose payload mentions this school
+     *
+     * Super-admin only — surfaces session IDs, payment refs, gateway
+     * error strings, and gives a god-eye view across one school's data.
+     * Sales doesn't need this and shouldn't see session-level data.
+     *
+     * Cost per request: ~7 indexed lookups against (school_id, ...)
+     * composites — equivalent to a dashboard load. Safe to refresh
+     * every 10s on shared hosting.
+     */
+    public function debug(string $school)
+    {
+        $row = School::findOrFail($school);
+
+        // Billing-gate state — the most-asked question when a principal
+        // calls in ("my SMS isn't sending"). Same call the BillingGate
+        // banner makes; consistent answer.
+        $billing = BillingGate::status($row->id);
+
+        // Last 30 SMS for this school across every type. We pull more
+        // columns than the principal-side log so the operator can spot
+        // patterns: same recipient retried 5×, same gateway error code
+        // across an hour, an entire batch failing on auth.
+        $recentSms = TenantContext::runWithout(fn () => SmsMessage::query()
+            ->where('school_id', $row->id)
+            ->orderByDesc('created_at')
+            ->limit(30)
+            ->get(['id', 'recipient_phone', 'recipient_name', 'type', 'status',
+                'error_message', 'scheduled_for', 'created_at', 'sent_at']));
+
+        // Queue snapshot — counts only, no row scan. "Are they stuck?"
+        // answered by comparing scheduled (rolled-over future) vs the
+        // small number of recent failures.
+        $queue = TenantContext::runWithout(fn () => [
+            'scheduled' => (int) SmsMessage::where('school_id', $row->id)
+                ->where('status', 'scheduled')->count(),
+            'failedLast24h' => (int) SmsMessage::where('school_id', $row->id)
+                ->where('status', 'failed')
+                ->where('created_at', '>=', now()->subDay())
+                ->count(),
+            'pendingSubs' => (int) Subscription::where('school_id', $row->id)
+                ->where('status', 'pending')->count(),
+        ]);
+
+        // Recent sessions for this school's users. The school's user IDs
+        // are pulled once, then sessions filtered by IN — keeps the
+        // sessions scan tight even on a large platform-wide table.
+        $userIds = User::where('school_id', $row->id)->pluck('id')->all();
+        $recentSessions = $userIds
+            ? SessionRow::whereIn('user_id', $userIds)
+                ->with('user:id,name,role,phone')
+                ->orderByDesc('last_activity_at')
+                ->limit(10)
+                ->get(['id', 'user_id', 'last_activity_at', 'expires_at', 'chapa_checkout_until'])
+            : collect();
+
+        // Last 20 admin actions — superset of what the show page renders
+        // (10), because the debug panel is for incident timelines where
+        // a few extra rows of context matter.
+        $adminActions = AdminAction::where('school_id', $row->id)
+            ->with('admin:id,name')
+            ->orderByDesc('created_at')
+            ->limit(20)
+            ->get();
+
+        // Pending Chapa transactions: did the principal start a checkout
+        // and never come back? Stuck-pending is the #1 "I paid but it's
+        // not showing" support ticket.
+        $pendingSubs = Subscription::where('school_id', $row->id)
+            ->where('status', 'pending')
+            ->orderByDesc('created_at')
+            ->limit(10)
+            ->get();
+
+        // Failed jobs whose payload mentions this school's id. Cheap on
+        // a small failed_jobs table; bound to last 50 to keep it cheap
+        // forever. payload is a serialized blob — string-match on the
+        // school id is enough for the timeline; click-through goes to
+        // /admin/queue for the full payload.
+        $failedJobs = DB::table('failed_jobs')
+            ->where('payload', 'like', '%'.$row->id.'%')
+            ->orderByDesc('failed_at')
+            ->limit(10)
+            ->get(['id', 'queue', 'exception', 'failed_at']);
+
+        return view('admin.schools.debug', [
+            'school' => $row,
+            'billing' => $billing,
+            'recentSms' => $recentSms,
+            'queue' => $queue,
+            'recentSessions' => $recentSessions,
+            'adminActions' => $adminActions,
+            'pendingSubs' => $pendingSubs,
+            'failedJobs' => $failedJobs,
         ]);
     }
 

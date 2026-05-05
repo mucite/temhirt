@@ -323,6 +323,14 @@ Route::middleware(['auth.school'])->prefix('admin')->name('admin.')->group(funct
         // Audit-logged: set_chapa_sandbox payload carries before/after.
         Route::post('/schools/{school}/chapa-sandbox', [AdminSchoolsController::class, 'setChapaSandbox'])->name('schools.setChapaSandbox');
 
+        // Live debug panel — single-page diagnostic view of one school's
+        // billing state, recent SMS, queue snapshot, sessions, audit
+        // trail, pending checkouts, and failed jobs. Auto-refreshes in
+        // the browser every 10s. Super-admin only because it surfaces
+        // session IDs, gateway error strings, and a god-eye view across
+        // the school's data — sales debugging never needs this depth.
+        Route::get('/schools/{school}/debug', [AdminSchoolsController::class, 'debug'])->name('schools.debug');
+
         // Operational levers — comp top-ups, trial/period extensions,
         // suspend/unsuspend. All write to admin_actions for audit.
         Route::post('/schools/{school}/comp-topup', [AdminSchoolsController::class, 'compTopup'])->name('schools.compTopup');

@@ -48,6 +48,16 @@
         @endif
       </div>
     </div>
+    @if ($me->isSuperAdmin())
+      {{-- Live debug panel — single-page diagnostic view of this school's
+           billing state, recent SMS, queue, sessions, audit, pending
+           checkouts and failed jobs. Auto-refreshes in the browser. --}}
+      <a href="{{ route('admin.schools.debug', $school->id) }}"
+         class="text-[11px] uppercase tracking-wider text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] inline-flex items-center gap-1.5 self-start">
+        <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-success)] animate-pulse"></span>
+        {{ __('admin.schools.debug.cta') }} →
+      </a>
+    @endif
   </div>
 </header>
 
