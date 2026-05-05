@@ -549,14 +549,19 @@ class SchoolsController extends Controller
             'reason' => 'nullable|string|max:500',
         ]);
 
-        DB::table('schools')->where('id', $row->id)->update([
-            'sms_topup_balance' => DB::raw('sms_topup_balance + '.(int) $data['credits']),
-            'topup_purchased_at' => now(),
-        ]);
+        // Atomic: balance increment + audit row land together or not at
+        // all. Without this an audit failure could leave the comp credit
+        // applied with no record of who granted it (or vice versa).
+        DB::transaction(function () use ($row, $data, $me) {
+            DB::table('schools')->where('id', $row->id)->update([
+                'sms_topup_balance' => DB::raw('sms_topup_balance + '.(int) $data['credits']),
+                'topup_purchased_at' => now(),
+            ]);
 
-        $this->logAdminAction($me, $row, 'comp_topup', [
-            'credits' => (int) $data['credits'],
-        ], $data['reason'] ?? null);
+            $this->logAdminAction($me, $row, 'comp_topup', [
+                'credits' => (int) $data['credits'],
+            ], $data['reason'] ?? null);
+        });
 
         return back()->with('toast', __('admin.schools.toast.compTopup', [
             'credits' => number_format((int) $data['credits']),
@@ -589,13 +594,20 @@ class SchoolsController extends Controller
             : now();
         $new = $base->copy()->addDays((int) $data['days']);
 
-        $row->update(['trial_ends_at' => $new]);
+        // Capture before-state explicitly. Calling getOriginal() AFTER an
+        // update returns the new value (Eloquent syncs originals on save),
+        // so the audit row's "previous" field would otherwise equal "new".
+        $previous = optional($row->trial_ends_at)->toIso8601String();
 
-        $this->logAdminAction($me, $row, 'extend_trial', [
-            'days' => (int) $data['days'],
-            'previous' => optional($row->getOriginal('trial_ends_at'))->toIso8601String(),
-            'new' => $new->toIso8601String(),
-        ], $data['reason']);
+        DB::transaction(function () use ($row, $new, $me, $data, $previous) {
+            $row->update(['trial_ends_at' => $new]);
+
+            $this->logAdminAction($me, $row, 'extend_trial', [
+                'days' => (int) $data['days'],
+                'previous' => $previous,
+                'new' => $new->toIso8601String(),
+            ], $data['reason']);
+        });
 
         return back()->with('toast', __('admin.schools.toast.extendTrial', [
             'days' => $data['days'],
@@ -626,17 +638,25 @@ class SchoolsController extends Controller
             : now();
         $new = $base->copy()->addDays((int) $data['days']);
 
-        $row->update([
-            'plan' => 'school',
-            'current_period_end' => $new,
-        ]);
+        // See extendTrial() — getOriginal() after update() returns the new
+        // value because Eloquent syncs originals on save. Capture both
+        // before-fields up front so the audit row reflects reality.
+        $previousEnd = optional($row->current_period_end)->toIso8601String();
+        $priorPlan = $row->plan;
 
-        $this->logAdminAction($me, $row, 'extend_period', [
-            'days' => (int) $data['days'],
-            'previous' => optional($row->getOriginal('current_period_end'))->toIso8601String(),
-            'new' => $new->toIso8601String(),
-            'priorPlan' => $row->getOriginal('plan'),
-        ], $data['reason']);
+        DB::transaction(function () use ($row, $new, $me, $data, $previousEnd, $priorPlan) {
+            $row->update([
+                'plan' => 'school',
+                'current_period_end' => $new,
+            ]);
+
+            $this->logAdminAction($me, $row, 'extend_period', [
+                'days' => (int) $data['days'],
+                'previous' => $previousEnd,
+                'new' => $new->toIso8601String(),
+                'priorPlan' => $priorPlan,
+            ], $data['reason']);
+        });
 
         return back()->with('toast', __('admin.schools.toast.extendPeriod', [
             'days' => $data['days'],
@@ -662,13 +682,15 @@ class SchoolsController extends Controller
             return back()->with('error', __('admin.schools.error.alreadySuspended'));
         }
 
-        $row->update([
-            'suspended_at' => now(),
-            'suspended_reason' => $data['reason'],
-            'suspended_by' => $me->id,
-        ]);
+        DB::transaction(function () use ($row, $me, $data) {
+            $row->update([
+                'suspended_at' => now(),
+                'suspended_reason' => $data['reason'],
+                'suspended_by' => $me->id,
+            ]);
 
-        $this->logAdminAction($me, $row, 'suspend', [], $data['reason']);
+            $this->logAdminAction($me, $row, 'suspend', [], $data['reason']);
+        });
 
         return back()->with('toast', __('admin.schools.toast.suspended', ['name' => $row->name]));
     }
@@ -692,15 +714,17 @@ class SchoolsController extends Controller
 
         $priorReason = $row->suspended_reason;
 
-        $row->update([
-            'suspended_at' => null,
-            'suspended_reason' => null,
-            'suspended_by' => null,
-        ]);
+        DB::transaction(function () use ($row, $me, $data, $priorReason) {
+            $row->update([
+                'suspended_at' => null,
+                'suspended_reason' => null,
+                'suspended_by' => null,
+            ]);
 
-        $this->logAdminAction($me, $row, 'unsuspend', [
-            'priorSuspendedReason' => $priorReason,
-        ], $data['reason'] ?? null);
+            $this->logAdminAction($me, $row, 'unsuspend', [
+                'priorSuspendedReason' => $priorReason,
+            ], $data['reason'] ?? null);
+        });
 
         return back()->with('toast', __('admin.schools.toast.unsuspended', ['name' => $row->name]));
     }
@@ -806,12 +830,14 @@ class SchoolsController extends Controller
         $previous = $row->sms_sender;
         $persisted = $newSender === '' ? null : $newSender;
 
-        $row->update(['sms_sender' => $persisted]);
+        DB::transaction(function () use ($row, $persisted, $previous, $me, $data) {
+            $row->update(['sms_sender' => $persisted]);
 
-        $this->logAdminAction($me, $row, 'set_sender', [
-            'previous' => $previous,
-            'new' => $persisted,
-        ], $data['reason']);
+            $this->logAdminAction($me, $row, 'set_sender', [
+                'previous' => $previous,
+                'new' => $persisted,
+            ], $data['reason']);
+        });
 
         return back()->with('toast', __('admin.schools.toast.senderUpdated', [
             'name' => $row->name,
@@ -847,12 +873,14 @@ class SchoolsController extends Controller
             return back()->with('toast', __('admin.schools.toast.chapaSandboxNoop'));
         }
 
-        $row->update(['chapa_sandbox' => $next]);
+        DB::transaction(function () use ($row, $next, $previous, $me, $data) {
+            $row->update(['chapa_sandbox' => $next]);
 
-        $this->logAdminAction($me, $row, 'set_chapa_sandbox', [
-            'previous' => $previous,
-            'new' => $next,
-        ], $data['reason']);
+            $this->logAdminAction($me, $row, 'set_chapa_sandbox', [
+                'previous' => $previous,
+                'new' => $next,
+            ], $data['reason']);
+        });
 
         return back()->with('toast', __(
             $next ? 'admin.schools.toast.chapaSandboxOn' : 'admin.schools.toast.chapaSandboxOff',
@@ -946,12 +974,14 @@ class SchoolsController extends Controller
         $previous = $row->sms_sender;
         $persisted = $newSender === '' ? null : $newSender;
 
-        $row->update(['sms_sender' => $persisted]);
+        DB::transaction(function () use ($row, $persisted, $previous, $me, $data) {
+            $row->update(['sms_sender' => $persisted]);
 
-        $this->logAdminAction($me, $row, 'set_platform_sender', [
-            'previous' => $previous,
-            'new' => $persisted,
-        ], $data['reason']);
+            $this->logAdminAction($me, $row, 'set_platform_sender', [
+                'previous' => $previous,
+                'new' => $persisted,
+            ], $data['reason']);
+        });
 
         return back()->with('toast', __('admin.schools.toast.platformSenderUpdated', [
             'sender' => $persisted ?? __('admin.schools.sender.envFallback'),

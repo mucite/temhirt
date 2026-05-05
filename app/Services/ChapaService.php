@@ -272,16 +272,24 @@ final class ChapaService
         $base = $existing > $now->getTimestamp() ? $existing : $now->getTimestamp();
         $periodEnd = Carbon::createFromTimestamp($base)->addDays(self::BILLING_PERIOD_DAYS);
 
-        $sub->update([
-            'status' => 'paid',
-            'provider_ref' => $providerRef ?? $sub->provider_ref,
-            'period_end' => $periodEnd,
-            'paid_at' => $now,
-        ]);
-        $school->update([
-            'plan' => $sub->plan,
-            'current_period_end' => $periodEnd,
-        ]);
+        // Atomic: the Subscription's flip to paid AND the School's period
+        // extension must land together. A partial activation (sub paid,
+        // school not extended) is the worst possible billing state — the
+        // gateway has captured the money but the principal sees no period
+        // change. Webhook idempotency still works because the next call
+        // hits the status==='paid' early-return at the top of activate().
+        DB::transaction(function () use ($sub, $school, $providerRef, $periodEnd, $now) {
+            $sub->update([
+                'status' => 'paid',
+                'provider_ref' => $providerRef ?? $sub->provider_ref,
+                'period_end' => $periodEnd,
+                'paid_at' => $now,
+            ]);
+            $school->update([
+                'plan' => $sub->plan,
+                'current_period_end' => $periodEnd,
+            ]);
+        });
 
         return ['ok' => true, 'alreadyApplied' => false, 'schoolId' => $sub->school_id, 'periodEnd' => $periodEnd];
     }
@@ -301,18 +309,24 @@ final class ChapaService
         $credits = (int) ($def['smsCredits'] ?? 0);
         $now = now();
 
-        $sub->update([
-            'status' => 'paid',
-            'provider_ref' => $providerRef ?? $sub->provider_ref,
-            'paid_at' => $now,
-        ]);
-
-        DB::table('schools')
-            ->where('id', $school->id)
-            ->update([
-                'sms_topup_balance' => DB::raw('sms_topup_balance + '.$credits),
-                'topup_purchased_at' => $now,
+        // Atomic — same reasoning as activate(): the sub's paid flip and
+        // the school's balance increment must land together so a partial
+        // failure can't leave money captured without credit, or credit
+        // applied without the matching paid record.
+        DB::transaction(function () use ($sub, $school, $providerRef, $credits, $now) {
+            $sub->update([
+                'status' => 'paid',
+                'provider_ref' => $providerRef ?? $sub->provider_ref,
+                'paid_at' => $now,
             ]);
+
+            DB::table('schools')
+                ->where('id', $school->id)
+                ->update([
+                    'sms_topup_balance' => DB::raw('sms_topup_balance + '.$credits),
+                    'topup_purchased_at' => $now,
+                ]);
+        });
 
         return [
             'ok' => true,
