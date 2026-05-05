@@ -91,6 +91,37 @@ final class SmsService
     }
 
     /**
+     * Chunked bulk insert into sms_messages. School-wide broadcasts top
+     * out around 800 rows today (well under any sane max_allowed_packet),
+     * but as schools grow past a few thousand students a single multi-row
+     * INSERT can hit MySQL's per-statement limits and starts holding row
+     * locks for noticeably longer than necessary. 500/chunk is the
+     * conventional sweet spot — large enough that the per-statement
+     * overhead is amortized, small enough that any one statement is
+     * trivially fast.
+     *
+     * Single helper so every call site stays a one-liner — the previous
+     * shape was `SmsMessage::insert($rows)` scattered five places, all
+     * vulnerable to the same scale issue.
+     *
+     * @param  array<int, array<string,mixed>>  $rows
+     */
+    private static function bulkInsert(array $rows, int $chunkSize = 500): void
+    {
+        if (empty($rows)) {
+            return;
+        }
+        if (count($rows) <= $chunkSize) {
+            SmsMessage::insert($rows);
+
+            return;
+        }
+        foreach (array_chunk($rows, $chunkSize) as $chunk) {
+            SmsMessage::insert($chunk);
+        }
+    }
+
+    /**
      * Quiet-hour gate. Returns a reason string when sending is disallowed,
      * or null when it's fine. Two stacked rules:
      *
@@ -405,9 +436,7 @@ final class SmsService
                 'scheduled_for' => $scheduledFor?->setTimezone('UTC'),
             ];
         }
-        if (! empty($rows)) {
-            SmsMessage::insert($rows);
-        }
+        self::bulkInsert($rows);
 
         // Treat 'scheduled' rows as a successful soft-delivery so the
         // controller's toast logic doesn't read "all failed". Only true
@@ -1382,9 +1411,7 @@ final class SmsService
             }
             $okRecipients->push($r);
         }
-        if (! empty($blockedRows)) {
-            SmsMessage::insert($blockedRows);
-        }
+        self::bulkInsert($blockedRows);
         if ($okRecipients->isEmpty()) {
             return ['total' => count($blockedRows), 'succeeded' => 0, 'failed' => count($blockedRows)];
         }
@@ -1398,7 +1425,7 @@ final class SmsService
             $type, $relatedId, $sentBy,
         ) + ['status' => 'pending', 'language' => $r['language']])->all();
 
-        SmsMessage::insert(array_map(
+        self::bulkInsert(array_map(
             fn ($row) => collect($row)->except('language')->all(),
             $rows
         ));
@@ -1654,9 +1681,7 @@ final class SmsService
             }
             $okRecipients->push($r);
         }
-        if (! empty($blockedRows)) {
-            SmsMessage::insert($blockedRows);
-        }
+        self::bulkInsert($blockedRows);
         if ($okRecipients->isEmpty()) {
             return [
                 'total' => count($blockedRows),
@@ -1671,7 +1696,7 @@ final class SmsService
             $schoolId, $r['name'], $r['phone'], $r['body'],
             $type, $r['relatedId'], $sentBy,
         ) + ['status' => 'pending'])->all();
-        SmsMessage::insert($pendingRows);
+        self::bulkInsert($pendingRows);
         $pendingIds = array_column($pendingRows, 'id');
 
         // ── One personalized HTTP call ─────────────────────────────────

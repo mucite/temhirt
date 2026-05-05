@@ -161,7 +161,15 @@ certbot --nginx -d your-domain.com -d www.your-domain.com
 
 ---
 
-## 5. Queue worker (supervisor)
+## 5. Queue worker
+
+The worker handles `BroadcastAnnouncementSms`, `SendPerRecipientSms`,
+and the SMS-bulk dispatch jobs. Without it, every queued SMS sits
+indefinitely. After every deploy, `deploy.sh` runs
+`php artisan queue:restart` so workers pick up new code at their next
+iteration.
+
+### 5a. Linux server with supervisor (preferred)
 
 `/etc/supervisor/conf.d/temhirt-queue.conf`:
 
@@ -172,11 +180,18 @@ command=php /var/www/temhirt/artisan queue:work --sleep=3 --tries=3 --max-time=3
 autostart=true
 autorestart=true
 user=www-data
-numprocs=1
+numprocs=2
 redirect_stderr=true
 stdout_logfile=/var/www/temhirt/storage/logs/queue.log
 stopwaitsecs=3600
 ```
+
+`numprocs=2` gives you two parallel workers — doubles bulk-SMS
+throughput on a 300-recipient broadcast with zero code change. Bump
+to 4 once you're past 50 schools and the queue depth on the admin
+dashboard regularly exceeds 100. Each worker holds its own DB
+connection; check `services.sms.daily_cap` doesn't trip you with the
+extra concurrency.
 
 ```bash
 supervisorctl reread
@@ -184,9 +199,43 @@ supervisorctl update
 supervisorctl start temhirt-queue:*
 ```
 
-The worker handles `BroadcastAnnouncementSms` jobs. Without it,
-announcements queue indefinitely. After every deploy, `deploy.sh` runs
-`php artisan queue:restart` to pick up new code.
+### 5b. Plesk (no supervisor access)
+
+Plesk doesn't expose `supervisord` to tenants — use **Plesk → Domains
+→ temhirt.et → Scheduled Tasks** (cron wrapper) instead. The pattern
+is a 1-minute cron that runs `queue:work` with a short `--max-time`
+and an exclusive flock so a previous tick can't be doubled up.
+
+**Worker 1** — Scheduled Task, every 1 minute:
+
+```bash
+flock -n /tmp/temhirt-queue-1.lock -c "cd /data/dom/temhirt.et/httpdocs && /opt/plesk/php/8.3/bin/php artisan queue:work --sleep=1 --tries=3 --max-time=60 --max-jobs=200 >> storage/logs/queue.log 2>&1"
+```
+
+The `flock -n` makes the next tick a no-op when the previous one is
+still running; `--max-time=60` makes the worker exit cleanly at the
+top of each minute; `--max-jobs=200` is a memory-leak safety net so
+no one job's allocations linger forever.
+
+**Worker 2** (only when queue depth justifies it) — second
+Scheduled Task, **identical command** but a different lock file:
+
+```bash
+flock -n /tmp/temhirt-queue-2.lock -c "cd /data/dom/temhirt.et/httpdocs && /opt/plesk/php/8.3/bin/php artisan queue:work --sleep=1 --tries=3 --max-time=60 --max-jobs=200 >> storage/logs/queue.log 2>&1"
+```
+
+Two locks → two parallel workers → ≈2x bulk-SMS throughput. Each tick
+is independent; `queue:restart` still works (the in-flight worker
+sees the cache flag and exits cleanly at job boundary).
+
+To verify a worker is running: `ps -ef | grep "queue:work"` from SSH.
+You should see one process per active lock. If both locks are stuck
+(rare — only happens if the PHP process is OOM-killed mid-tick), `rm
+/tmp/temhirt-queue-*.lock` and the next minute kicks fresh.
+
+**Don't** schedule the same lock file twice. **Don't** drop `flock`
+— two unlocked ticks racing on the same job table leads to
+double-claim attempts and noisy retry loops.
 
 ---
 
