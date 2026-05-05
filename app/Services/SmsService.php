@@ -11,6 +11,7 @@ use App\Support\TenantContext;
 use Carbon\CarbonImmutable;
 use Carbon\Constants\UnitValue;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -38,6 +39,55 @@ final class SmsService
     private function school(string $schoolId): ?School
     {
         return $this->schoolCache[$schoolId] ??= School::find($schoolId);
+    }
+
+    /**
+     * Resolve the AfroMessage sender ID to use for this school. Walks
+     * three layers and returns the first one that holds a real value:
+     *
+     *   1. The school's own sms_sender column (per-school customisation,
+     *      set by platform admins on /admin/schools when the school has
+     *      its own approved sender registered with AfroMessage).
+     *   2. The platform-admin row's sms_sender column (admin-editable
+     *      platform-wide allocation, the canonical "this is the sender
+     *      every school uses unless they have their own").
+     *   3. config('services.sms.sender') (env SMS_SENDER — deploy-time
+     *      bootstrap before the platform-admin row is configured).
+     *
+     * Returns null when no sender is configured at any layer. Callers
+     * MUST refuse the send up-front in that case — without an allocated
+     * sender, AfroMessage would refuse every row with a generic
+     * "rejected" reply that takes hours to diagnose.
+     *
+     * Single source of truth: callers MUST go through this method so the
+     * resolution rule is one function, not four scattered inline lookups.
+     */
+    public function resolveSender(string $schoolId): ?string
+    {
+        return $this->school($schoolId)?->effectiveSmsSender()
+            ?? School::platformDefaultSender();
+    }
+
+    /**
+     * Centralized "no sender allocated" logger. Every call site that
+     * refuses a send because resolveSender() returned null calls this
+     * exactly once per refusal — so production operators get one
+     * laravel.log entry per failed batch with the school id, path, and
+     * row count, instead of having to grep for the rendered translation
+     * key in error_message columns.
+     *
+     * Severity is `warning` (not `error`) because a missing sender is a
+     * recoverable config issue — admin allocates one on /admin/schools
+     * and the next attempt succeeds. `error` would page someone; this
+     * shouldn't.
+     */
+    private static function logSenderMissing(string $path, string $schoolId, int $count = 1): void
+    {
+        Log::warning('[SMS] sender not allocated — refused', [
+            'path' => $path,
+            'school_id' => $schoolId,
+            'recipients' => $count,
+        ]);
     }
 
     /**
@@ -499,7 +549,7 @@ final class SmsService
         $body = Templates::render($templateId, $variables, $language);
         $smsId = (string) Str::uuid();
         $type = Templates::meta($templateId)['type'];
-        $sender = $this->school($schoolId)?->effectiveSmsSender();
+        $sender = $this->resolveSender($schoolId);
 
         // Bad-phone gate writes an audit row before bailing. Compliance
         // requirement: every send attempt must produce a log entry, even
@@ -521,6 +571,19 @@ final class SmsService
         $row = fn (string $status, ?string $err = null, ?CarbonImmutable $when = null) => self::newSmsRow(
             $schoolId, $recipientName, $phone, $body, $type, $relatedId, $sentBy, $smsId,
         ) + ['status' => $status, 'error_message' => $err, 'scheduled_for' => $when];
+
+        // Sender-allocation gate. resolveSender() returns null when no
+        // approved sender ID is configured for this school OR the
+        // platform — without one, AfroMessage refuses every row with a
+        // generic rejection that's hard to diagnose. Refuse here and
+        // surface a clear reason in the SMS log instead.
+        if ($sender === null) {
+            self::logSenderMissing('send', $schoolId);
+            $reason = __('sms.error.senderNotAllocated');
+            SmsMessage::create($row('failed', $reason));
+
+            return ['id' => $smsId, 'ok' => false, 'error' => $reason];
+        }
 
         // Quiet-hour gate. Two outcomes:
         //   - "deferable" reason (after-hours on a weekday/Saturday): write
@@ -830,7 +893,25 @@ final class SmsService
             }
             $claimed += $count;
 
-            $sender = $this->school($schoolId)?->effectiveSmsSender();
+            $sender = $this->resolveSender($schoolId);
+
+            // Sender-allocation gate at delivery time. A row composed
+            // before the school had a sender allocated would otherwise
+            // hit AfroMessage with a generic rejection here — flip the
+            // claimed batch to 'failed' with the clear reason so admins
+            // know to allocate a sender, not chase phantom phone errors.
+            if ($sender === null) {
+                self::logSenderMissing('deliverDue', $schoolId, $count);
+                $reason = __('sms.error.senderNotAllocated');
+                TenantContext::runWithout(fn () => SmsMessage::query()
+                    ->whereIn('id', $schoolRows->pluck('id'))
+                    ->where('status', 'pending')
+                    ->update(['status' => 'failed', 'error_message' => $reason])
+                );
+                $failed += $count;
+
+                continue;
+            }
 
             // Route by chunk size: the bulk endpoint is the throughput
             // path for 2+ rows, but it misbehaves on a single-entry
@@ -1098,7 +1179,27 @@ final class SmsService
         }
 
         $type = Templates::meta($templateId)['type'];
-        $sender = $this->school($schoolId)?->effectiveSmsSender();
+        $sender = $this->resolveSender($schoolId);
+
+        // Sender-allocation gate. Refuse the whole batch up-front when
+        // no sender is configured — without this, every row would reach
+        // AfroMessage and get refused with a generic rejection, polluting
+        // the SMS log with N "refused by provider" rows when the real
+        // story is one missing config value.
+        if ($sender === null) {
+            self::logSenderMissing('broadcast', $schoolId, $normalized->count());
+            $reason = __('sms.error.senderNotAllocated');
+
+            return self::bulkLogAndReturn(
+                $normalized->map(fn ($r) => [
+                    'name' => $r['name'],
+                    'phone' => $r['phone'],
+                    'body' => Templates::render($templateId, $variables, $r['language']),
+                    'relatedId' => $relatedId,
+                ]),
+                $schoolId, $type, $sentBy, 'failed', $reason,
+            );
+        }
 
         // Quiet-hour gate. After-hours bulk sends defer to the next 06:00
         // (same engaging-UX rule the per-recipient send() path uses): each
@@ -1395,7 +1496,32 @@ final class SmsService
         }
 
         $type = Templates::meta($templateId)['type'];
-        $sender = $this->school($schoolId)?->effectiveSmsSender();
+        $sender = $this->resolveSender($schoolId);
+
+        // Sender-allocation gate. Refuse the whole batch up-front when
+        // no sender is configured — same shape as broadcast() so the
+        // SMS log stays consistent across paths.
+        if ($sender === null) {
+            self::logSenderMissing('sendPerRecipient', $schoolId, $normalized->count());
+            $reason = __('sms.error.senderNotAllocated');
+            $rendered = $normalized->map(fn ($r) => array_merge($r, [
+                'body' => Templates::render(
+                    $templateId,
+                    array_merge($sharedVars, $r['vars']),
+                    $r['language'],
+                ),
+            ]));
+
+            return self::bulkLogAndReturn(
+                $rendered->map(fn ($r) => [
+                    'name' => $r['name'],
+                    'phone' => $r['phone'],
+                    'body' => $r['body'],
+                    'relatedId' => $r['relatedId'] ?? null,
+                ]),
+                $schoolId, $type, $sentBy, 'failed', $reason,
+            );
+        }
 
         // Render each recipient's body once, up front. Subsequent gates
         // (quiet-hours, billing, anti-spam) need the body so the SMS log

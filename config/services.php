@@ -9,7 +9,11 @@ return [
     'sms' => [
         'driver' => env('SMS_DRIVER', 'afromessage'),
         'api_key' => env('SMS_API_KEY', env('AFRO_SMS_API_KEY')),
-        'sender' => env('SMS_SENDER', env('AFRO_SMS_SENDER', 'SCHOOL')),
+        // Bootstrap fallback only — used until the platform-admin row's
+        // sms_sender column is configured on /admin/schools. Leave unset
+        // (no .env entry) and SmsService refuses every send with a clear
+        // sms.error.senderNotAllocated until allocation happens.
+        'sender' => env('SMS_SENDER', env('AFRO_SMS_SENDER')),
 
         // AfroMessage `from` (identifier_id / short code). Per the API
         // docs (Send Bulk SMS), the bulk_send endpoint accepts `from`

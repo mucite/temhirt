@@ -2,7 +2,6 @@
 
 namespace App\Services\Sms;
 
-use App\Models\School;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -20,7 +19,14 @@ final class AfroGateway implements SmsGateway
     public function send(string $to, string $body, ?string $senderOverride = null): array
     {
         $apiKey = (string) config('services.sms.api_key', '');
-        $sender = $senderOverride ?: School::platformDefaultSender();
+        // SmsService::resolveSender + the per-call sender-allocation gate
+        // refuse before we get here when no sender is configured. If we
+        // got here without one, that's a programming error — fail
+        // defensively rather than silently sending with an empty sender.
+        $sender = $senderOverride;
+        if ($sender === null || $sender === '') {
+            return ['success' => false, 'error' => 'sms.error.senderNotAllocated'];
+        }
 
         try {
             // GET form is the most reliable for Unicode (Amharic) bodies.
@@ -101,7 +107,11 @@ final class AfroGateway implements SmsGateway
         }
 
         $apiKey = (string) config('services.sms.api_key', '');
-        $sender = $senderOverride ?: School::platformDefaultSender();
+        $sender = $senderOverride;
+        if ($sender === null || $sender === '') {
+            // Defensive — SmsService should refuse before we get here.
+            return ['success' => false, 'error' => 'sms.error.senderNotAllocated'];
+        }
 
         // The Bearer JWT already encodes the identifier — passing a `from`
         // makes /api/send return 401-12. The bulk endpoint, however, can

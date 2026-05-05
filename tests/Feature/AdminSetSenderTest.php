@@ -75,7 +75,7 @@ class AdminSetSenderTest extends TestCase
         return ['user' => $admin];
     }
 
-    private function makeSchool(string $name, string $sender = 'SCHOOL'): School
+    private function makeSchool(string $name, ?string $sender = null): School
     {
         return School::create([
             'id' => (string) Str::uuid(),
@@ -105,7 +105,8 @@ class AdminSetSenderTest extends TestCase
 
         $audit = AdminAction::where('school_id', $s->id)->where('action', 'set_sender')->first();
         $this->assertNotNull($audit, 'an admin_action row must record the change');
-        $this->assertSame('SCHOOL', $audit->payload['previous'] ?? null);
+        $this->assertArrayHasKey('previous', $audit->payload);
+        $this->assertNull($audit->payload['previous']);
         $this->assertSame('BOLE01', $audit->payload['new'] ?? null);
     }
 
@@ -119,11 +120,10 @@ class AdminSetSenderTest extends TestCase
             'reason' => 'Roll back to platform default — provider deactivated the custom sender.',
         ])->assertRedirect()->assertSessionHasNoErrors();
 
-        // Reset stores 'SCHOOL' as the canonical "not configured"
-        // marker so effectiveSmsSender() returns null and the school
-        // falls back to the platform default.
+        // Reset writes NULL so effectiveSmsSender() returns null and the
+        // school falls back to the platform default.
         $fresh = School::find($s->id);
-        $this->assertSame('SCHOOL', $fresh->sms_sender);
+        $this->assertNull($fresh->sms_sender);
         $this->assertNull($fresh->effectiveSmsSender());
     }
 
@@ -216,7 +216,7 @@ class AdminSetSenderTest extends TestCase
             'reason' => 'Trying to escalate via crafted POST.',
         ])->assertForbidden();
 
-        $this->assertSame('SCHOOL', School::find($s->id)->sms_sender,
+        $this->assertNull(School::find($s->id)->sms_sender,
             'a non-super-admin POST must not mutate the column');
     }
 
@@ -244,7 +244,8 @@ class AdminSetSenderTest extends TestCase
         $this->assertNotNull($audit, 'platform-default change must be audited');
         $this->assertSame('platform-admin', $audit->school_id,
             'audit row scopes to the platform-admin school for clean compliance pulls');
-        $this->assertSame('SCHOOL', $audit->payload['previous'] ?? null);
+        $this->assertArrayHasKey('previous', $audit->payload);
+        $this->assertNull($audit->payload['previous']);
         $this->assertSame('PLATFORM', $audit->payload['new'] ?? null);
     }
 
@@ -262,9 +263,9 @@ class AdminSetSenderTest extends TestCase
             'reason' => 'Rolling back to env-driven default while AfroMessage re-approves the sender.',
         ])->assertRedirect()->assertSessionHasNoErrors();
 
-        // Stored as 'SCHOOL' (the canonical "not configured" marker)…
-        $this->assertSame('SCHOOL', School::find('platform-admin')->sms_sender);
-        // …so the resolver falls through to services.sms.sender.
+        // Empty input writes NULL so effectiveSmsSender() returns null
+        // and the resolver falls through to services.sms.sender.
+        $this->assertNull(School::find('platform-admin')->sms_sender);
         $this->assertSame('TMHIRT', School::platformDefaultSender());
     }
 

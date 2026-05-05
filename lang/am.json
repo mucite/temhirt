@@ -400,6 +400,7 @@
   "sms.gate.broadcastOverDaily": "የዛሬ ገደብ ላይ ደርሷል — ዛሬ :remaining SMS ብቻ ይቀራል (በቀን :cap)፣ ስርጭት :needed ይፈልጋል። ነገ ጠዋት ይሞክሩ።",
   "sms.gate.cooldown": "ተዘሏል — ለዚህ ወላጅ ተመሳሳይ SMS ባለፉት :minutes ደቂቃዎች ውስጥ ተልኳል (ወላጆች ተደጋጋሚ ማሳወቂያ እንዳይደርሳቸው ስርዓቱ ይጠብቃል)።",
   "sms.error.senderNotApproved": "ላኪ ስም አልጸደቀም — ለድጋፍ ይደውሉ።",
+  "sms.error.senderNotAllocated": "የSMS ላኪ ID ለትምህርት ቤትዎ ገና አልተመደበም። ከመላክዎ በፊት የመድረክ አስተዳዳሪ እንዲመድብ ይጠይቁ።",
   "sms.error.outOfCredit": "የSMS ክሬዲት አልቋል — ይሙሉ።",
   "sms.error.authProblem": "የማረጋገጫ ችግር — ለድጋፍ ይደውሉ።",
   "sms.error.invalidPhone": "የስልክ ቁጥር ትክክል አይደለም።",

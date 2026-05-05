@@ -519,6 +519,7 @@
   "sms.gate.broadcastOverDaily": "Today's limit reached — only :remaining SMS left today (:cap/day), broadcast needs :needed. Try again tomorrow morning.",
   "sms.gate.cooldown": "Skipped — the same kind of SMS was already sent to this parent in the last :minutes minutes (we wait so parents don't get pinged twice for the same thing).",
   "sms.error.senderNotApproved": "Sender name not approved — contact support.",
+  "sms.error.senderNotAllocated": "No SMS sender ID allocated for your school yet. Ask the platform admin to assign one before sending.",
   "sms.error.outOfCredit": "Out of SMS credit — top up.",
   "sms.error.authProblem": "Authentication problem — contact support.",
   "sms.error.invalidPhone": "Invalid phone number.",

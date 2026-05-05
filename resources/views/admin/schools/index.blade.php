@@ -121,7 +121,7 @@
      form below) so the two paths submit independently. Persists onto the
      internal platform-admin row's sms_sender column; School::platformDefaultSender()
      reads it back ahead of services.sms.sender, re-routing every school
-     whose own column reads 'SCHOOL'. --}}
+     whose own column is NULL. --}}
 <form method="POST" action="{{ route('admin.schools.setPlatformSender') }}">
   @csrf
   <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] mb-3">

@@ -144,7 +144,7 @@ class SchoolsController extends Controller
             ->count();
 
         // Platform-default sender currently in effect — what every school
-        // whose own column reads 'SCHOOL' will send as. Surfaced on the
+        // with a NULL sms_sender column will send as. Surfaced on the
         // page so the admin can see what they're about to change before
         // submitting the platform-default form.
         $platformDefaultSender = School::platformDefaultSender();
@@ -672,11 +672,9 @@ class SchoolsController extends Controller
     /**
      * Set the SMS sender ID for one school. The provider (AfroMessage)
      * requires a registered + approved sender; the admin only flips
-     * this column once that approval is in hand. Empty string clears
-     * the override so the school falls back to the platform default
-     * (services.sms.sender / SMS_SENDER env). 'SCHOOL' is the legacy
-     * placeholder seed value and is treated the same as empty by
-     * effectiveSmsSender(); admins can write either.
+     * this column once that approval is in hand. Empty input clears the
+     * override (NULL) so the school falls back to the platform default
+     * (platform-admin row → services.sms.sender / SMS_SENDER env).
      *
      * Audit row carries before/after so a wrong sender ID is easy to
      * roll back from /admin/schools/{school}#audit.
@@ -696,22 +694,18 @@ class SchoolsController extends Controller
 
         $newSender = trim((string) ($data['sender'] ?? ''));
         $previous = $row->sms_sender;
+        $persisted = $newSender === '' ? null : $newSender;
 
-        $row->update([
-            // Persist 'SCHOOL' as the canonical "not configured" value so
-            // queries against the column can group fallback schools
-            // without checking three separate empty-states.
-            'sms_sender' => $newSender === '' ? 'SCHOOL' : $newSender,
-        ]);
+        $row->update(['sms_sender' => $persisted]);
 
         $this->logAdminAction($me, $row, 'set_sender', [
             'previous' => $previous,
-            'new' => $newSender === '' ? 'SCHOOL' : $newSender,
+            'new' => $persisted,
         ], $data['reason']);
 
         return back()->with('toast', __('admin.schools.toast.senderUpdated', [
             'name' => $row->name,
-            'sender' => $newSender === '' ? __('admin.schools.sender.platformDefault') : $newSender,
+            'sender' => $persisted ?? __('admin.schools.sender.platformDefault'),
         ]));
     }
 
@@ -738,7 +732,7 @@ class SchoolsController extends Controller
         ]);
 
         $newSender = trim((string) ($data['sender'] ?? ''));
-        $persisted = $newSender === '' ? 'SCHOOL' : $newSender;
+        $persisted = $newSender === '' ? null : $newSender;
 
         // Pull only schools that exist + aren't the internal platform
         // row. Doing the SELECT first lets us write per-school audit
@@ -765,7 +759,7 @@ class SchoolsController extends Controller
 
         return back()->with('toast', __('admin.schools.toast.senderBulkUpdated', [
             'count' => $schools->count(),
-            'sender' => $newSender === '' ? __('admin.schools.sender.platformDefault') : $newSender,
+            'sender' => $persisted ?? __('admin.schools.sender.platformDefault'),
         ]));
     }
 
@@ -773,12 +767,14 @@ class SchoolsController extends Controller
      * Set the platform-wide default sender. Persists onto the internal
      * `platform-admin` school row's sms_sender column — School::platformDefaultSender()
      * reads it back ahead of the env-driven config('services.sms.sender'), so flipping
-     * this value re-routes every school whose own column reads 'SCHOOL' (the canonical
-     * "not configured" marker) without restart or .env edit.
+     * this value re-routes every school with a NULL sms_sender column without restart
+     * or .env edit.
      *
      * Same validation shape as setSender() — the gateway's accepted format
-     * doesn't change just because the sender is platform-wide. Empty resets
-     * to 'SCHOOL', which makes platformDefaultSender() fall through to env.
+     * doesn't change just because the sender is platform-wide. Empty
+     * resets to NULL, which makes platformDefaultSender() fall through
+     * to the env-driven config (or null if unset, which causes every
+     * send to refuse with sms.error.senderNotAllocated).
      *
      * Audited under action `set_platform_sender`. The admin_actions row is
      * scoped to the platform-admin school so a compliance review can pull
@@ -797,7 +793,7 @@ class SchoolsController extends Controller
         $row = School::findOrFail('platform-admin');
         $newSender = trim((string) ($data['sender'] ?? ''));
         $previous = $row->sms_sender;
-        $persisted = $newSender === '' ? 'SCHOOL' : $newSender;
+        $persisted = $newSender === '' ? null : $newSender;
 
         $row->update(['sms_sender' => $persisted]);
 
@@ -807,7 +803,7 @@ class SchoolsController extends Controller
         ], $data['reason']);
 
         return back()->with('toast', __('admin.schools.toast.platformSenderUpdated', [
-            'sender' => $newSender === '' ? __('admin.schools.sender.envFallback') : $newSender,
+            'sender' => $persisted ?? __('admin.schools.sender.envFallback'),
         ]));
     }
 

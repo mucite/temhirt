@@ -81,6 +81,12 @@ abstract class TestCase extends BaseTestCase
             'kyc_status' => 'verified',
             'plan' => 'trial',
             'trial_ends_at' => now()->addDays(14),
+            // SmsService refuses every send when no sender is allocated
+            // (sms.error.senderNotAllocated). Default-allocate a real
+            // value so tests don't have to set this on every school.
+            // Pass `'sms_sender' => null` via the `school` override to
+            // exercise the unallocated path explicitly.
+            'sms_sender' => 'TEMHIRT',
         ], $overrides['school'] ?? []));
 
         $user = User::create(array_merge([

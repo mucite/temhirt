@@ -141,30 +141,38 @@ class School extends Model
     }
 
     /**
-     * The sender ID to use when sending SMS for this school, or null to fall
-     * back to the platform default. The legacy 'SCHOOL' placeholder counts as
-     * "not configured" so existing rows cleanly fall back without a migration.
+     * The sender ID to use when sending SMS for this school, or null when
+     * the column is unset (NULL or empty after trim). Callers fall through
+     * to platformDefaultSender() in that case.
      */
     public function effectiveSmsSender(): ?string
     {
         $s = trim((string) $this->sms_sender);
 
-        return ($s === '' || $s === 'SCHOOL') ? null : $s;
+        return $s === '' ? null : $s;
     }
 
     /**
-     * The platform-wide default sender, used when a school's effectiveSmsSender()
-     * returns null. Reads the internal `platform-admin` school row's column first
-     * — that's the admin-editable value set on /admin/schools — and falls back to
-     * the env-driven `services.sms.sender` (SMS_SENDER) only when no admin
-     * override has been written. No caching: it's one indexed PK lookup per
+     * The platform-wide default sender, used when a school's
+     * effectiveSmsSender() returns null. Reads the internal
+     * `platform-admin` school row's column first — that's the
+     * admin-editable value set on /admin/schools — and falls back to
+     * the env-driven `services.sms.sender` (SMS_SENDER) only when no
+     * admin override has been written. Returns null when neither is
+     * configured (no caller has the right to make one up — refusing is
+     * the right answer). No caching: it's one indexed PK lookup per
      * send, and caching would persist across tests under RefreshDatabase.
      */
-    public static function platformDefaultSender(): string
+    public static function platformDefaultSender(): ?string
     {
         $custom = static::find('platform-admin')?->effectiveSmsSender();
+        if ($custom !== null) {
+            return $custom;
+        }
 
-        return $custom ?? (string) config('services.sms.sender', 'SCHOOL');
+        $env = trim((string) config('services.sms.sender', ''));
+
+        return $env === '' ? null : $env;
     }
 
     /**
