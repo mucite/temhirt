@@ -70,7 +70,7 @@ class BillingController extends Controller
         }
 
         // If the principal already has a live pending checkout, do not
-        // silently start a second one — that would leave an 11,500 ETB row
+        // silently start a second one — that would leave a pending row
         // half-open while a fresh Chapa session ran in parallel. Bounce
         // back to the billing page; the "Continue payment / Cancel this
         // attempt" banner forces them to make an explicit choice.

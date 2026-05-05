@@ -78,10 +78,12 @@ return [
     // line and restarting the app. No code change required.
     //
     // Price is in *whole birr* (Chapa expects an integer ETB amount and
-    // we display the same number). Change the value in .env and rerun
+    // we display the same number). The listed price is **inclusive of
+    // Chapa's processing fee** — the school pays exactly what's
+    // advertised. Change the value in .env and rerun
     // `php artisan config:cache` on the host (or just clear the cache).
     'billing' => [
-        'school_price_etb' => (int) env('BILLING_SCHOOL_PRICE_ETB', 11500),
+        'school_price_etb' => (int) env('BILLING_SCHOOL_PRICE_ETB', 11800),
         'topup_1k_price_etb' => (int) env('BILLING_TOPUP_1K_PRICE_ETB', 800),
         // Trial length in days. New schools (signup, admin-created,
         // demo-seeded) get this many days of trial. Change in .env to
@@ -95,7 +97,7 @@ return [
     // "contact support" (SMS sender setup, billing issues, etc.). Both
     // channels because principals are more likely to call than email.
     'support' => [
-        'email' => env('SUPPORT_EMAIL', 'admin@temhirt.et'),
+        'email' => env('SUPPORT_EMAIL', 'info@easymaz.com'),
         'phone' => env('SUPPORT_PHONE', '+251911000000'),
     ],
 

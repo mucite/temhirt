@@ -66,11 +66,11 @@ Critical ones:
 | `SMS_TIER` | `small` / `medium` / `enterprise` (current AfroMessage plan) |
 | `CHAPA_SECRET_KEY` | live Chapa secret (`CHASECK-...`, NOT `CHASECK_TEST-...`) |
 | `CHAPA_WEBHOOK_SECRET` | live Chapa webhook secret |
-| `SUPPORT_EMAIL` | a real inbox you check (default `admin@temhirt.et`) |
+| `SUPPORT_EMAIL` | a real inbox you check (default `info@easymaz.com`) |
 | `SUPPORT_PHONE` | E.164 format, e.g., `+251911000000` |
 | `SESSION_DAYS` | `30` (or tighter for higher-stakes deploys) |
 | `IDLE_MINUTES` | `60` (humane for school admin; drop to `30` for tighter security) |
-| `BILLING_SCHOOL_PRICE_ETB` | `11500` — quarterly school plan price (whole birr) |
+| `BILLING_SCHOOL_PRICE_ETB` | `11800` — quarterly school plan price (whole birr, inclusive of Chapa processing fee) |
 | `BILLING_TOPUP_1K_PRICE_ETB` | `800` — one-time top-up bundle price |
 | `BILLING_TRIAL_DAYS` | `14` — free-trial length for new schools |
 | `SMS_SEND_START_TIME` | `06:00` — daily SMS window start (Addis Ababa) |
@@ -103,7 +103,7 @@ php artisan migrate --force
 # Seed ONLY the platform super-admin in production. The demo school
 # (Bole Primary) is auto-skipped when APP_ENV=production. Set
 # INITIAL_ADMIN_EMAIL + INITIAL_ADMIN_PASSWORD in .env first if you
-# don't want the default "admin@temhirt.et / changeme123" credential
+# don't want the default "info@easymaz.com / changeme123" credential
 # baked in.
 php artisan db:seed --force
 php artisan config:cache
@@ -288,7 +288,7 @@ After everything's up:
 1. `https://your-domain.com/` — landing page renders
 2. `https://your-domain.com/up` — Laravel health endpoint, returns 200
 3. `https://your-domain.com/login` — login form
-4. Sign in as super-admin (`admin@temhirt.et / changeme123`) → land on `/admin` → set up 2FA → save recovery codes
+4. Sign in as super-admin (`info@easymaz.com / changeme123`) → land on `/admin` → set up 2FA → save recovery codes
 5. **Change the super-admin password immediately** in `/admin/account`
 6. `php artisan school:list-pending` from the host → should show 0
 7. `php artisan tinker --execute="echo BillingGate::status('demo-school')['state'];"` → `paid_active`

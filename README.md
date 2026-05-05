@@ -34,7 +34,7 @@ php artisan serve                # http://localhost:8000
 
 | Role | Email | School | Demos |
 |---|---|---|---|
-| Super admin | `admin@temhirt.et` | platform-admin | `/admin` panel — KYC, top-ups, sender IDs, billing levers |
+| Super admin | `info@easymaz.com` | platform-admin | `/admin` panel — KYC, top-ups, sender IDs, billing levers |
 | Principal | `hiwot@boleprimary.et` | Bole Primary | Full principal dashboard — buyer's POV |
 | Head teacher | `head@boleprimary.et` | Bole Primary | Homeroom of Grade 4A — daily attendance, class-wide announcements |
 | Subject teacher | `teacher@boleprimary.et` | Bole Primary | Math + Science only — constrained subject-teacher view |
@@ -87,7 +87,7 @@ Once one is live, `schedule:run` invokes the registered tasks: `drain-queue` (1 
 
 | Key | Default | What it controls |
 |---|---|---|
-| `BILLING_SCHOOL_PRICE_ETB` | `11500` | Quarter price — propagates to Chapa checkout, landing tile, legal terms, SEO meta |
+| `BILLING_SCHOOL_PRICE_ETB` | `11800` | Quarter price (inclusive of Chapa fee) — propagates to Chapa checkout, landing tile, legal terms, SEO meta |
 | `BILLING_TOPUP_1K_PRICE_ETB` | `800` | Top-up bundle price |
 | `SMS_SENDER` | `SCHOOL` | Platform-default sender ID handed to AfroMessage when no per-school override is set. The admin UI on `/admin/schools` overrides this without touching `.env` (writes to the internal `platform-admin` school row's `sms_sender`); `SMS_SENDER` is the fallback for un-set environments. |
 | `SMS_SEND_START_TIME` | `06:00` | Daily SMS window start (Addis Ababa). Saves outside the window are deferred (status `scheduled`) and fire when the window opens, not refused. |

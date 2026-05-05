@@ -30,7 +30,7 @@
       <p>{{ __('legal.terms.s2.body') }}</p>
 
       <h2 class="font-serif text-xl text-[var(--color-ink)] mt-6">{{ __('legal.terms.s3.title') }}</h2>
-      <p>{{ __('legal.terms.s3.body', ['price' => number_format((int) config('services.billing.school_price_etb', 11500))]) }}</p>
+      <p>{{ __('legal.terms.s3.body', ['price' => number_format((int) config('services.billing.school_price_etb', 11800))]) }}</p>
 
       <h2 class="font-serif text-xl text-[var(--color-ink)] mt-6">{{ __('legal.terms.s4.title') }}</h2>
       <p>{{ __('legal.terms.s4.body') }}</p>

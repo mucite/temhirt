@@ -44,7 +44,7 @@ final class ChapaService
         return [
             'school' => [
                 'name' => 'School Pass',
-                'price' => (int) config('services.billing.school_price_etb', 11500),
+                'price' => (int) config('services.billing.school_price_etb', 11800),
                 'cadenceMonths' => 3,
             ],
             'topup_1k' => [
@@ -174,7 +174,7 @@ final class ChapaService
                 $checkoutUrl = $data['data']['checkout_url'];
                 // Persist the URL + its expiry so a distracted teacher can
                 // resume the same Chapa session instead of starting a new
-                // 11,500 ETB pending row from scratch.
+                // pending row from scratch.
                 Subscription::where('id', $txRef)->update([
                     'checkout_url' => $checkoutUrl,
                     'checkout_expires_at' => now()->addMinutes(self::CHECKOUT_TTL_MINUTES),

@@ -192,8 +192,8 @@
   @if (! empty($resumable) && (! $justPaid || $justPaid->status !== 'paid'))
     {{-- Resume-or-cancel: a payment is mid-flight. We do NOT show "Subscribe"
          while a Chapa session is still open — that would silently start a
-         second 11,500 ETB charge. The principal must finish or explicitly
-         cancel this attempt before opening a new one. --}}
+         second charge. The principal must finish or explicitly cancel
+         this attempt before opening a new one. --}}
     <div class="mt-6 rounded-[var(--radius-md)] border border-[var(--color-accent)]/30
                 bg-[var(--color-accent)]/5 p-4">
       <div class="text-sm text-[var(--color-ink)]">

@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Hash;
  * an existing admin's password.
  *
  * Configurable via .env:
- *   INITIAL_ADMIN_EMAIL     (default: admin@temhirt.et)
+ *   INITIAL_ADMIN_EMAIL     (default: info@easymaz.com)
  *   INITIAL_ADMIN_PASSWORD  (default: changeme123, first seed only)
  *   INITIAL_ADMIN_NAME      (default: Platform Admin)
  *   INITIAL_ADMIN_PHONE     (default: 0900000000 placeholder)
@@ -27,7 +27,7 @@ class PlatformAdminSeeder extends Seeder
         $existingUser = User::where('id', $userId)->first();
         $existingSchool = School::find($schoolId);
 
-        $email = strtolower((string) (env('INITIAL_ADMIN_EMAIL') ?: 'admin@temhirt.et'));
+        $email = strtolower((string) (env('INITIAL_ADMIN_EMAIL') ?: 'info@easymaz.com'));
         $password = (string) (env('INITIAL_ADMIN_PASSWORD') ?: 'changeme123');
         $name = trim((string) env('INITIAL_ADMIN_NAME', ''))
             ?: ($existingUser->name ?? 'Platform Admin');

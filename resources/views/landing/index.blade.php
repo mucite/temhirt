@@ -7,7 +7,7 @@
   // Single price source: services.billing.school_price_etb (.env-driven).
   // Pre-format once so meta description, the pricing card, and the JSON-LD
   // structured data all show identical comma-grouped digits.
-  $schoolPriceFormatted = number_format((int) config('services.billing.school_price_etb', 11500));
+  $schoolPriceFormatted = number_format((int) config('services.billing.school_price_etb', 11800));
   $description  = __('landing.meta.description', ['price' => $schoolPriceFormatted]);
   $base         = url('/');
   $urlAm        = $base.'/';

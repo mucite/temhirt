@@ -54,7 +54,7 @@ class BillingPageTest extends TestCase
             'id' => (string) Str::uuid(),
             'school_id' => $ctx['school']->id,
             'plan' => 'school',
-            'amount' => 11500,
+            'amount' => 11800,
             'currency' => 'ETB',
             'status' => 'paid',
             'paid_at' => now()->subDays(30),

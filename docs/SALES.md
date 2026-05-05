@@ -42,7 +42,7 @@ For school-wide broadcasts, Temhirt is also better than Telegram because **every
 
 **Trial:** 14 days free, up to 300 SMS, no card required.
 
-**School Pass:** **11,500 ETB / 3 months** (≈ 3,833 ETB/month). Includes:
+**School Pass:** **11,800 ETB / 3 months** (≈ 3,933 ETB/month) — flat, all-in. Chapa processing fee already baked in; no surprise add-on at checkout. Includes:
 - Up to 800 active students
 - 5,000 SMS / month included
 - 1,000 SMS / day hard ceiling (anti-runaway)
@@ -53,7 +53,7 @@ For school-wide broadcasts, Temhirt is also better than Telegram because **every
 
 **No auto-renew.** Each quarter the principal opts in. Stop = service pauses gracefully (1-day grace, then read-only). Data retained for 30 days after stop in case they come back.
 
-**Bigger schools / heavier SMS volume** → custom pricing. Contact `admin@temhirt.et`.
+**Bigger schools / heavier SMS volume** → custom pricing. Contact `info@easymaz.com`.
 
 ---
 
@@ -89,7 +89,7 @@ Not flashy but moves the deal:
 - **Bilingual.** `Settings → Account → English` shows the same UI in English. Parents pick per-student.
 
 ### 5. Pricing in one sentence (2 min)
-> "11,500 birr for the term, includes 5,000 SMS a month and up to 800 students. Pay once per quarter via Chapa — Telebirr, CBE, or mobile money. No card, no forex. 14 days free first."
+> "11,800 birr for the term — flat, all-in, no extras at checkout. Includes 5,000 SMS a month and up to 800 students. Pay once per quarter via Chapa — Telebirr, CBE, or mobile money. No card, no forex. 14 days free first."
 
 Stop talking. Wait.
 
