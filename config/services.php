@@ -84,7 +84,7 @@ return [
     // `php artisan config:cache` on the host (or just clear the cache).
     'billing' => [
         'school_price_etb' => (int) env('BILLING_SCHOOL_PRICE_ETB', 11800),
-        'topup_1k_price_etb' => (int) env('BILLING_TOPUP_1K_PRICE_ETB', 800),
+        'topup_1k_price_etb' => (int) env('BILLING_TOPUP_1K_PRICE_ETB', 850),
         // Trial length in days. New schools (signup, admin-created,
         // demo-seeded) get this many days of trial. Change in .env to
         // run a longer-trial promo or tighten the founder's exposure.

@@ -71,7 +71,7 @@ Critical ones:
 | `SESSION_DAYS` | `30` (or tighter for higher-stakes deploys) |
 | `IDLE_MINUTES` | `60` (humane for school admin; drop to `30` for tighter security) |
 | `BILLING_SCHOOL_PRICE_ETB` | `11800` — quarterly school plan price (whole birr, inclusive of Chapa processing fee) |
-| `BILLING_TOPUP_1K_PRICE_ETB` | `800` — one-time top-up bundle price |
+| `BILLING_TOPUP_1K_PRICE_ETB` | `850` — one-time top-up bundle price (inclusive of Chapa fee) |
 | `BILLING_TRIAL_DAYS` | `14` — free-trial length for new schools |
 | `SMS_SEND_START_TIME` | `06:00` — daily SMS window start (Addis Ababa) |
 | `SMS_SEND_END_TIME` | `21:00` — daily SMS window end |

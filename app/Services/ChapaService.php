@@ -49,7 +49,7 @@ final class ChapaService
             ],
             'topup_1k' => [
                 'name' => 'SMS Top-up · 1,000',
-                'price' => (int) config('services.billing.topup_1k_price_etb', 800),
+                'price' => (int) config('services.billing.topup_1k_price_etb', 850),
                 'cadenceMonths' => 0,
                 'smsCredits' => 1000,
             ],

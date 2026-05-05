@@ -88,7 +88,7 @@ Once one is live, `schedule:run` invokes the registered tasks: `drain-queue` (1 
 | Key | Default | What it controls |
 |---|---|---|
 | `BILLING_SCHOOL_PRICE_ETB` | `11800` | Quarter price (inclusive of Chapa fee) — propagates to Chapa checkout, landing tile, legal terms, SEO meta |
-| `BILLING_TOPUP_1K_PRICE_ETB` | `800` | Top-up bundle price |
+| `BILLING_TOPUP_1K_PRICE_ETB` | `850` | Top-up bundle price (inclusive of Chapa fee) |
 | `SMS_SENDER` | `SCHOOL` | Platform-default sender ID handed to AfroMessage when no per-school override is set. The admin UI on `/admin/schools` overrides this without touching `.env` (writes to the internal `platform-admin` school row's `sms_sender`); `SMS_SENDER` is the fallback for un-set environments. |
 | `SMS_SEND_START_TIME` | `06:00` | Daily SMS window start (Addis Ababa). Saves outside the window are deferred (status `scheduled`) and fire when the window opens, not refused. |
 | `SMS_SEND_END_TIME` | `21:00` | Daily SMS window end |

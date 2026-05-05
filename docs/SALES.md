@@ -49,7 +49,7 @@ For school-wide broadcasts, Temhirt is also better than Telegram because **every
 - All staff accounts (1 principal + unlimited teachers)
 - All features: attendance, grades, announcements, billing reminders, audit log, EC + GC dates, am/en bilingual
 
-**SMS top-up:** **800 ETB for 1,000 extra SMS** (one-time, never expires). For announcement-heavy months.
+**SMS top-up:** **850 ETB for 1,000 extra SMS** (one-time, never expires) — flat, all-in, Chapa fee included. For announcement-heavy months.
 
 **No auto-renew.** Each quarter the principal opts in. Stop = service pauses gracefully (1-day grace, then read-only). Data retained for 30 days after stop in case they come back.
 
