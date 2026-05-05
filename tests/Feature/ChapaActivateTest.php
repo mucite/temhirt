@@ -97,4 +97,93 @@ class ChapaActivateTest extends TestCase
             'webhook retry must not push current_period_end forward'
         );
     }
+
+    /**
+     * Sandbox transactions must NEVER extend the school's live entitlement.
+     * Without this guard, an admin (sales OR super-admin) could flip
+     * chapa_sandbox=true on any school, run a free TEST checkout, and
+     * walk away with a real paid period. The route guard (Layer 3) limits
+     * the toggle to super-admin, but Layer 1 here is the load-bearing
+     * fix — even if someone obtains super-admin, sandbox cannot grant
+     * production access.
+     */
+    public function test_activate_does_not_extend_period_for_sandbox_subscription(): void
+    {
+        $ctx = $this->actingAsPrincipal([
+            'school' => ['plan' => 'trial', 'trial_ends_at' => now()->addDays(7), 'chapa_sandbox' => true],
+        ]);
+
+        $sub = Subscription::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $ctx['school']->id,
+            'plan' => 'school',
+            'amount' => 11800,
+            'currency' => 'ETB',
+            'status' => 'pending',
+            'is_sandbox' => true,
+            'created_at' => now(),
+        ]);
+
+        $planBefore = $ctx['school']->fresh()->plan;
+        $periodBefore = $ctx['school']->fresh()->current_period_end;
+
+        $result = app(ChapaService::class)->activate($sub->id, 'chapa-sandbox-ref');
+
+        // The sub itself flips to paid for the audit trail — webhook
+        // retries must still be idempotent.
+        $sub->refresh();
+        $this->assertTrue($result['ok']);
+        $this->assertTrue($result['sandbox'] ?? false, 'sandbox flag must surface on the result');
+        $this->assertSame('paid', $sub->status, 'sandbox sub still records paid status (audit)');
+        $this->assertNotNull($sub->paid_at);
+        $this->assertNull($sub->period_end, 'sandbox sub must NOT carry a period_end');
+
+        // The school's entitlement columns must be untouched. This is
+        // the entire point of the guard.
+        $school = $ctx['school']->fresh();
+        $this->assertSame($planBefore, $school->plan,
+            'sandbox activation must not change schools.plan');
+        $this->assertEquals(
+            $periodBefore?->toDateTimeString(),
+            $school->current_period_end?->toDateTimeString(),
+            'sandbox activation must not extend schools.current_period_end'
+        );
+    }
+
+    /**
+     * Same guard, top-up branch. A sandbox top-up must not credit
+     * sms_topup_balance — otherwise a flipped flag + free TEST card
+     * checkout walks the school straight to free SMS credit.
+     */
+    public function test_activate_does_not_credit_topup_for_sandbox_subscription(): void
+    {
+        $ctx = $this->actingAsPrincipal([
+            'school' => ['plan' => 'school', 'current_period_end' => now()->addMonths(2),
+                'chapa_sandbox' => true, 'sms_topup_balance' => 200],
+        ]);
+
+        $sub = Subscription::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $ctx['school']->id,
+            'plan' => 'topup_1k',
+            'amount' => 1000,
+            'currency' => 'ETB',
+            'status' => 'pending',
+            'is_sandbox' => true,
+            'created_at' => now(),
+        ]);
+
+        $balanceBefore = (int) $ctx['school']->fresh()->sms_topup_balance;
+
+        $result = app(ChapaService::class)->activate($sub->id, 'chapa-sandbox-topup-ref');
+
+        $this->assertTrue($result['ok']);
+        $this->assertTrue($result['sandbox'] ?? false);
+
+        $this->assertSame(
+            $balanceBefore,
+            (int) $ctx['school']->fresh()->sms_topup_balance,
+            'sandbox top-up activation must not credit sms_topup_balance'
+        );
+    }
 }

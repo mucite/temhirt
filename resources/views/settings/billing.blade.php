@@ -18,7 +18,16 @@
   </x-card>
 @endif
 
-@if ($justPaid && $justPaid->status === 'paid' && $justPaid->plan === 'topup_1k')
+@if ($justPaidSandbox ?? false)
+  {{-- Sandbox transaction landed. ChapaService::activate short-circuits
+       on is_sandbox so no real period was extended; tell the principal
+       why their "payment" didn't move the expiry date. --}}
+  <x-card class="mb-4 border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)]">
+    <div class="text-sm text-[var(--color-warning)]">
+      {{ __('bill.sandbox.justPaid') }}
+    </div>
+  </x-card>
+@elseif ($justPaid && $justPaid->status === 'paid' && $justPaid->plan === 'topup_1k')
   {{-- Top-up specifically — period_end is null for these (they don't
        extend the subscription), so we show the credited count instead
        of a date. --}}
@@ -41,6 +50,19 @@
 @elseif ($justPaid && $justPaid->status === 'pending')
   <x-card class="mb-4">
     <div class="text-sm text-[var(--color-ink-muted)]">Payment is processing — refresh in a minute.</div>
+  </x-card>
+@endif
+
+@if ($schoolInSandbox ?? false)
+  {{-- School is in sandbox mode — every checkout will run on Chapa's
+       TEST keys and will NOT extend the live entitlement. Surfaced to
+       the principal so they don't pay (or think they paid) and find
+       no period extension. Operator clears the flag from the admin
+       panel; only super-admin can flip it. --}}
+  <x-card class="mb-4 border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)]">
+    <div class="text-sm text-[var(--color-warning)]">
+      {{ __('bill.sandbox.schoolMode') }}
+    </div>
   </x-card>
 @endif
 

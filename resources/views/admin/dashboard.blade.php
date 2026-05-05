@@ -91,7 +91,8 @@
 @php
   $healthAlert = $health['failedJobs'] > 0
               || $health['queueDepth'] > 50
-              || $health['suspendedSchools'] > 0;
+              || $health['suspendedSchools'] > 0
+              || ($health['sandboxSchools'] ?? 0) > 0;
   $canOpenQueue = $me->isSuperAdmin();
 @endphp
 <section class="mb-6">
@@ -102,7 +103,7 @@
     @endif
   </div>
   <x-card padding="lg">
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-x-6 gap-y-5">
       @if ($canOpenQueue)
         <a href="{{ route('admin.queue') }}" class="block hover:opacity-80 transition-opacity">
           <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.health.failedJobs') }}</div>
@@ -129,6 +130,10 @@
       <div>
         <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.health.suspendedSchools') }}</div>
         <div class="font-serif text-2xl tabular-nums leading-none {{ $health['suspendedSchools'] > 0 ? 'text-[var(--color-danger)]' : 'text-[var(--color-ink-faint)]' }}">{{ number_format($health['suspendedSchools']) }}</div>
+      </div>
+      <div title="{{ __('admin.dashboard.sandbox.tooltip', ['n' => $health['sandboxSchools'] ?? 0]) }}">
+        <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.sandbox.label') }}</div>
+        <div class="font-serif text-2xl tabular-nums leading-none {{ ($health['sandboxSchools'] ?? 0) > 0 ? 'text-[var(--color-warning)]' : 'text-[var(--color-ink-faint)]' }}">{{ number_format($health['sandboxSchools'] ?? 0) }}</div>
       </div>
     </div>
     @if (! $healthAlert)

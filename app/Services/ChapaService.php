@@ -215,6 +215,14 @@ final class ChapaService
      * The branch is keyed off the stored Subscription row's plan code so a
      * webhook replay always lands the same way regardless of what's in
      * PLANS today (price changes after the fact don't re-credit).
+     *
+     * Sandbox (is_sandbox=true) transactions are recorded as paid for the
+     * audit trail but DO NOT touch the school's live entitlement. Demo
+     * checkouts must never grant production access — without this guard,
+     * any admin.staff user could flip chapa_sandbox=true, run a TEST card
+     * checkout, and walk away with a real paid period. The principal-side
+     * billing view surfaces a "sandbox transaction landed" banner so the
+     * absence of period extension is obvious.
      */
     public function activate(string $txRef, ?string $providerRef = null): array
     {
@@ -229,6 +237,29 @@ final class ChapaService
         $school = School::find($sub->school_id);
         if (! $school) {
             return ['ok' => false, 'error' => 'School not found'];
+        }
+
+        // Sandbox short-circuit. Record paid + provider_ref so the audit
+        // trail stays complete and Chapa webhook retries are still
+        // idempotent — but skip every entitlement write.
+        if ((bool) $sub->is_sandbox) {
+            $sub->update([
+                'status' => 'paid',
+                'provider_ref' => $providerRef ?? $sub->provider_ref,
+                'paid_at' => now(),
+            ]);
+            Log::warning('[CHAPA] sandbox transaction NOT extending live entitlement', [
+                'tx_ref' => $txRef,
+                'school_id' => $sub->school_id,
+                'plan' => $sub->plan,
+            ]);
+
+            return [
+                'ok' => true,
+                'alreadyApplied' => false,
+                'sandbox' => true,
+                'schoolId' => $sub->school_id,
+            ];
         }
 
         $def = self::plans()[$sub->plan] ?? null;

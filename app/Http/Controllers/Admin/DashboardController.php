@@ -228,12 +228,20 @@ class DashboardController extends Controller
         // Operational glance for the founder. All cheap aggregate counts
         // — no joins. Numbers turn red on the view when they cross
         // attention thresholds.
+        //
+        // sandboxSchools: schools currently flagged chapa_sandbox=true.
+        // Surfaced here because every checkout these schools start runs
+        // on TEST keys and (per ChapaService::activate) does NOT extend
+        // live entitlement — operators need to see how many such schools
+        // exist so a left-on demo flag doesn't quietly mask real billing.
         $health = [
             'failedJobs' => (int) DB::table('failed_jobs')->count(),
             'queueDepth' => (int) DB::table('jobs')->count(),
             'pendingSubs' => (int) Subscription::where('status', 'pending')->count(),
             'suspendedSchools' => (int) School::where('id', '!=', 'platform-admin')
                 ->whereNotNull('suspended_at')->count(),
+            'sandboxSchools' => (int) School::where('id', '!=', 'platform-admin')
+                ->where('chapa_sandbox', true)->count(),
         ];
 
         // ── Recent activity ────────────────────────────────

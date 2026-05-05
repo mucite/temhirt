@@ -17,7 +17,6 @@ use Tests\TestCase;
  * Sales gets:
  *   - dashboard, schools list/create/show
  *   - school approve / reject (KYC)
- *   - chapa sandbox toggle
  *
  * Sales is locked out of:
  *   - sender ID writes (per-school + platform default + bulk)
@@ -25,6 +24,8 @@ use Tests\TestCase;
  *   - comp top-up, extend trial, extend period
  *   - school deletion
  *   - the queue dashboard
+ *   - chapa sandbox toggle (super-admin only — sandbox bypasses real
+ *     payment verification, so it's an ops lever, not a sales action)
  */
 class AdminSalesRoleTest extends TestCase
 {
@@ -122,17 +123,23 @@ class AdminSalesRoleTest extends TestCase
             'sales must be able to approve KYC');
     }
 
-    public function test_sales_can_toggle_chapa_sandbox(): void
+    public function test_sales_is_403_on_chapa_sandbox_toggle(): void
     {
+        // Sandbox bypasses real-money verification — even though
+        // ChapaService::activate now refuses to grant entitlement on
+        // sandbox transactions, the flag itself is an ops lever and
+        // must be locked to super-admin. Sales attempting to flip it
+        // should 403 and leave the school unchanged.
         $this->actingAsRole('sales');
         $school = $this->makeSchool();
 
         $this->post('/admin/schools/'.$school->id.'/chapa-sandbox', [
             'sandbox' => '1',
-            'reason' => 'Demo school for live walkthrough — sandbox payments only.',
-        ])->assertRedirect()->assertSessionHasNoErrors();
+            'reason' => 'Trying sandbox flip as sales — must be refused.',
+        ])->assertForbidden();
 
-        $this->assertTrue((bool) School::find($school->id)->chapa_sandbox);
+        $this->assertFalse((bool) School::find($school->id)->chapa_sandbox,
+            'sales-attempted sandbox flip must leave the school in live mode');
     }
 
     public function test_sales_is_403_on_sender_id_writes(): void

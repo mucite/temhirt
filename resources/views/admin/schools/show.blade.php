@@ -14,6 +14,19 @@
   </x-card>
 @endif
 
+@if ($school->chapa_sandbox)
+  {{-- Prominent top-of-page sandbox warning. The collapsed details section
+       further down also shows the badge inline, but a school in sandbox is
+       a billing-relevant state operators must see at first glance — easy
+       to forget that any "paid" rows in this school's recent history are
+       sandbox transactions that did NOT extend the live entitlement. --}}
+  <x-card class="mb-4 border-[var(--color-warning)]/40 bg-[var(--color-warning-bg)]">
+    <div class="text-sm text-[var(--color-warning)]">
+      {{ __('admin.schools.sandbox.banner') }}
+    </div>
+  </x-card>
+@endif
+
 <header class="mb-6">
   <div class="flex items-start justify-between gap-3 flex-wrap">
     <div>
@@ -320,14 +333,12 @@
       </div>
     </details>
 
-    @endif {{-- end super-admin-only block --}}
-
     {{-- Chapa sandbox — per-school flag that routes checkouts through
-         test keys for sales demos. Off by default; flipping ON requires
-         a reason like every other admin lever. The current state is
-         shown inline so the operator can see at a glance whether this
-         school's billing is real or test mode. Visible to BOTH sales
-         and super-admin — sales is the primary user of this toggle. --}}
+         test keys. Super-admin only: even though sandbox transactions
+         no longer extend live entitlement (ChapaService::activate
+         short-circuits on is_sandbox), flipping the flag is an ops
+         lever, not a sales action. Sales sees the current state via
+         the top-of-page banner, but cannot toggle. --}}
     <details class="group bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)]">
       <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-3">
         <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('admin.schools.tools.chapaSandbox.title') }}</span>
@@ -365,6 +376,8 @@
         </form>
       </div>
     </details>
+
+    @endif {{-- end super-admin-only block --}}
 
     {{-- Suspend / Unsuspend / Delete — super-admin only. --}}
     @if ($me->isSuperAdmin())

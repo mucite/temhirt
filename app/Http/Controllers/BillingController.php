@@ -48,6 +48,17 @@ class BillingController extends Controller
         $plan = ChapaService::plans()['school'];
         $topupPlan = ChapaService::plans()['topup_1k'] ?? null;
 
+        // Surface sandbox state to the view. Two distinct signals:
+        //   - schoolInSandbox: the school's chapa_sandbox flag is set, so
+        //     EVERY new checkout will run on TEST keys and won't extend
+        //     entitlement (see ChapaService::activate). The principal
+        //     should know before clicking Subscribe.
+        //   - justPaidSandbox: the row we just verified back from Chapa
+        //     was a sandbox transaction. Tell them their period was NOT
+        //     extended so they don't think the payment "took".
+        $schoolInSandbox = (bool) ($me->school->chapa_sandbox ?? false);
+        $justPaidSandbox = $justPaid && (bool) $justPaid->is_sandbox;
+
         return view('settings.billing', [
             'status' => $status,
             'recentSubs' => $recentSubs,
@@ -55,6 +66,8 @@ class BillingController extends Controller
             'resumable' => $resumable,
             'plan' => $plan,
             'topupPlan' => $topupPlan,
+            'schoolInSandbox' => $schoolInSandbox,
+            'justPaidSandbox' => $justPaidSandbox,
         ]);
     }
 

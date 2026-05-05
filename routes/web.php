@@ -283,12 +283,12 @@ Route::middleware('auth.school')->group(function () {
 // Two role tiers, defence-in-depth via stacked middleware:
 //
 //   admin.staff  — super-admin OR sales. Read + onboarding routes:
-//                  list, create, approve, reject, sandbox toggle.
-//                  Sales handles new-school onboarding + demos.
+//                  list, create, approve, reject. Sales handles
+//                  new-school onboarding only.
 //
 //   super.admin  — super-admin only. Dangerous levers: sender ID
 //                  writes, suspension, comp top-ups, plan extensions,
-//                  deletion, queue dashboard, security/account.
+//                  Chapa sandbox toggle, deletion, queue dashboard.
 //
 // auth.school sits outermost — its handleAdminStaff() short-circuits
 // tenant scoping for both roles.
@@ -302,11 +302,6 @@ Route::middleware(['auth.school'])->prefix('admin')->name('admin.')->group(funct
         Route::get('/schools/{school}', [AdminSchoolsController::class, 'show'])->name('schools.show');
         Route::post('/schools/{school}/verify', [AdminSchoolsController::class, 'verify'])->name('schools.verify');
         Route::post('/schools/{school}/reject', [AdminSchoolsController::class, 'reject'])->name('schools.reject');
-        // Chapa sandbox toggle — flips the per-school flag that routes
-        // checkouts through Chapa's TEST keys for sales demos. Audit-logged
-        // like the sender writes: set_chapa_sandbox payload carries the
-        // before/after value so a wrong flip is easy to roll back.
-        Route::post('/schools/{school}/chapa-sandbox', [AdminSchoolsController::class, 'setChapaSandbox'])->name('schools.setChapaSandbox');
 
         // Both roles need their own 2FA + account self-service.
         Route::get('/security', [TwoFactorController::class, 'showSetup'])->name('security');
@@ -319,6 +314,15 @@ Route::middleware(['auth.school'])->prefix('admin')->name('admin.')->group(funct
 
     // ── Super-admin only (sales returns 403) ────────────────────
     Route::middleware('super.admin')->group(function () {
+        // Chapa sandbox toggle — flips the per-school flag that routes
+        // checkouts through Chapa's TEST keys. Super-admin only because
+        // even though sandbox checkouts no longer extend live entitlement
+        // (ChapaService::activate short-circuits on is_sandbox), the flag
+        // still bypasses real-money verification on the school's billing
+        // page and is therefore an ops-only lever, not a sales action.
+        // Audit-logged: set_chapa_sandbox payload carries before/after.
+        Route::post('/schools/{school}/chapa-sandbox', [AdminSchoolsController::class, 'setChapaSandbox'])->name('schools.setChapaSandbox');
+
         // Operational levers — comp top-ups, trial/period extensions,
         // suspend/unsuspend. All write to admin_actions for audit.
         Route::post('/schools/{school}/comp-topup', [AdminSchoolsController::class, 'compTopup'])->name('schools.compTopup');
