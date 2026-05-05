@@ -84,6 +84,7 @@ Not flashy but moves the deal:
 - **Smart delivery hours.** SMS sends Mon–Sat 06:00–21:00 Addis time. **A principal who composes an announcement at 22:00 doesn't get blocked** — the system saves it, shows them "delivers tomorrow at 06:00", and fires it automatically when the window opens. Sunday saves go out Monday morning. The school's action always succeeds; the platform manages timing.
 - **Evening-push for grades + teacher notes.** A teacher who records a low math grade at 11:00 doesn't fire the SMS at 11:00 — Temhirt holds it until 17:00 so the parent reads it when the kid is home and they can have the conversation right then. Same for free-text teacher notes ("homework due tomorrow", "lost their notebook in class"). Compose any time of day; parents always read these in family-together hours. *(Show this live: record a grade at the demo, point at the toast: "Recorded · parent gets the SMS today at 17:00." Principals nod — they immediately see why this is better than firing-and-forgetting at 11:00.)*
 - **Same-day-only for absentees.** "Liya was absent yesterday" texts don't fire the next morning — by then the kid is home, the parent already knows, it'd be archaeology. Attendance saves outside the school day (06:00–11:59) are refused at the form so the school can't accidentally generate stale notifications. Parents trust that an absentee SMS = current information.
+- **Urgent per-student SMS for genuine emergencies.** Open a student's profile, hit the **Urgent** chip, type "Liya has a fever — please come collect her now." The SMS bypasses the 06:00–21:00 quiet window and lands on the parent's phone immediately, regardless of the hour. Rate-limited to one urgent every 10 minutes per school so it stays the exception, not the rule. Pickup-your-child, lockdown lifted, accident pickup — the cases where a 6-hour deferral would be cruel.
 - **Caps.** 8 SMS/day per parent maximum, no matter what. They can't accidentally spam.
 - **Account safety.** If someone tries the wrong password 5 times, the account locks for 15 minutes — even if they have the right one on the next try. Anyone changing the principal's phone, email, or password triggers an instant SMS *and* email to the original phone + email — so a takeover attempt can't happen quietly. Rotating the password also kicks every other device out of the account. Useful when a principal asks "but what if my login leaks?"
 - **Bilingual.** `Settings → Account → English` shows the same UI in English. Parents pick per-student.
@@ -112,6 +113,8 @@ Stop talking. Wait.
 | *"Will my school's growth break the system?"* | The platform batches per-school into one gateway call per send, and the gateway paces delivery downstream. A school sending 800 grades at 11 AM is one HTTP call, not 800. We've tested up to multi-school 4,000-row evening pushes draining in the first scheduler tick. |
 | *"What if someone steals my password or phone?"* | Account locks after 5 wrong password tries (15 min cool-down). Any change to phone, email, password, or name pings the original phone *and* email instantly — so a takeover triggers an alarm before damage is done. Changing the password also signs out every other device. |
 | *"Can I update my own phone number later?"* | Yes — `Settings → Account`, principal-only. Asks for the current password before any sensitive change, and re-verifies the new phone before billing alerts resume on it. |
+| *"Can I see the payment flow before paying?"* | Yes — ask sales to flip your school into sandbox mode. Every checkout you start uses Chapa's test keys; you walk the full Subscribe → checkout page → school-active flow with a Chapa test card, no money moves. Production schools never touch the test keys. |
+| *"What if there's a real emergency outside SMS hours?"* | Open the student's profile, hit Urgent, type the message. Bypasses the 06:00–21:00 window — parent's phone buzzes immediately. Rate-limited so it stays an emergency feature, not a habit. |
 
 ---
 
@@ -141,9 +144,36 @@ Three things, nothing else:
 
 Useful signal we want from every demo and every churn call:
 
-- **What template was missing?** (Common: "we need a homework-not-submitted SMS", "we need an emergency closure SMS")
+- **What template was missing?** (Common: "we need a homework-not-submitted SMS")
 - **What field was missing on the parent profile?** (Common: alternate phone, language preference per parent — not per student)
 - **What integration?** (Common: "can it pull from our existing Google Sheet?", "can it talk to school-management-software-X?")
 - **What language other than am/en?** (Common: Afaan Oromoo, Tigrinya. We have the i18n plumbing; we don't yet have the templates.)
 
 A short message in the team channel with one bullet per category from each sales call adds up to the next quarter's roadmap.
+
+---
+
+## For new sales hires — getting your /admin login
+
+Ask the founder to run, on the production host:
+
+```bash
+php artisan admin:create your-name@temhirt.et --name='Your Name' --phone=09XXXXXXXX
+```
+
+That creates a `sales` role account on the platform-admin school. The founder shares the printed temp password once. Your first login lands on `/admin/security` — scan the QR code into Google Authenticator (or any TOTP app), confirm the 6-digit code, save the recovery codes somewhere safe. From then on every login asks for the code.
+
+What you can do with the sales account:
+- See every school in the system, search by name / license / region
+- Create a new school during a sales call (`/admin/schools/new`) and walk the principal through KYC together
+- Approve or reject KYC submissions
+- Flip a demo school into Chapa sandbox mode so you can demo the full payment flow with a Chapa test card
+
+What you can't do (founder territory):
+- Change SMS sender IDs
+- Suspend / unsuspend a school
+- Comp top-ups or extend trial / paid periods
+- Delete a school
+- See the queue dashboard
+
+If you need any of those, ask the founder. The role line is deliberate — it scopes accidents.
