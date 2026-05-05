@@ -38,6 +38,7 @@
   "role.principal": "Principal",
   "role.admin": "Admin",
   "role.super_admin": "Super admin",
+  "role.sales": "Sales",
   "legal.lastUpdated": "Last updated :date",
   "legal.nav.home": "Home",
   "legal.terms.title": "Terms of Service",
