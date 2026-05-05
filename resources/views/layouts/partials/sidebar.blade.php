@@ -8,11 +8,14 @@
 --}}
 
 @php
-  // Super-admins get a totally different nav — they don't operate inside a
-  // single school, they operate the platform. Hide the class context block
-  // and show only admin-relevant entries.
-  $isSuperAdmin = ($me->role ?? null) === 'super_admin';
-  $nav = $isSuperAdmin ? [
+  // Admin staff (super-admin + sales) get a totally different nav — they
+  // don't operate inside a single school, they operate the platform.
+  // Hide the class context block and show only admin-relevant entries.
+  // Without this, sales falls into the principal nav and every link
+  // bounces back to /admin via AuthSchool — looks like the menu items
+  // "go nowhere".
+  $isAdminStaff = method_exists($me, 'isAdminStaff') ? $me->isAdminStaff() : in_array($me->role ?? null, ['super_admin', 'sales'], true);
+  $nav = $isAdminStaff ? [
     ['route' => 'admin.dashboard', 'key' => 'admin.nav.dashboard', 'icon' => 'grid'],
     ['route' => 'admin.schools',   'key' => 'admin.nav.schools',   'icon' => 'users'],
     ['route' => 'admin.account',   'key' => 'admin.nav.account',   'icon' => 'user'],
@@ -39,8 +42,9 @@
   </div>
 </div>
 
-{{-- Class context — hidden for super-admins (no class) --}}
-@if (! $isSuperAdmin)
+{{-- Class context — hidden for admin staff (super-admin + sales). Neither
+     belongs to a school, so the class switcher is meaningless. --}}
+@if (! $isAdminStaff)
 <div class="px-6 py-4 border-b border-[var(--color-border)]">
   <div class="text-[10px] text-[var(--color-ink-subtle)] uppercase tracking-wider mb-1.5">
     {{ in_array($me->role ?? null, ['principal', 'admin'])
@@ -127,7 +131,7 @@
   <div class="text-xs text-[var(--color-ink-muted)] mt-1 truncate">{{ $me->school->name ?? '' }}</div>
 </div>
 @else
-{{-- Super-admin: just a brand-of-platform line in place of the class switcher --}}
+{{-- Admin staff: just a brand-of-platform line in place of the class switcher --}}
 <div class="px-6 py-4 border-b border-[var(--color-border)]">
   <div class="text-[10px] text-[var(--color-ink-subtle)] uppercase tracking-wider mb-1">{{ __('admin.label') }}</div>
   <div class="font-serif text-sm text-[var(--color-ink)] truncate">{{ $me->name }}</div>
@@ -177,11 +181,12 @@
            rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1"
     style="display: none"
   >
-    {{-- Super-admin: dropdown points to /admin/account (the only place
-         they manage their own profile + 2FA). Tenant /settings routes
-         are bounced by AuthSchool — pointing at them looked "disabled".
-         Regular users keep the existing Account + Settings links. --}}
-    @if ($isSuperAdmin)
+    {{-- Admin staff (super-admin + sales): dropdown points to /admin/account
+         (the only place they manage their own profile + 2FA). Tenant
+         /settings routes are bounced by AuthSchool — pointing at them
+         looked "disabled". Regular users keep the existing Account +
+         Settings links. --}}
+    @if ($isAdminStaff)
       <a href="{{ route('admin.account') }}" class="flex items-center gap-2 px-2.5 py-1.5 text-sm rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)]">
         <x-icon name="user" class="w-4 h-4" /> {{ __('menu.account') }}
       </a>
