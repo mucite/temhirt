@@ -313,6 +313,8 @@
   "admin.schools.actionLog.action.unsuspend":       "Unsuspend",
   "admin.schools.actionLog.action.set_sender":      "Set SMS sender",
   "admin.schools.actionLog.action.set_sender_bulk": "Set SMS sender (bulk)",
+  "admin.schools.actionLog.action.set_platform_sender": "Set platform default sender",
+  "admin.schools.actionLog.action.set_chapa_sandbox": "Toggle Chapa sandbox",
   "admin.schools.actionLog.action.delete_school":   "Delete school (permanent)",
   "admin.schools.bulk.senderTitle":         "Set SMS sender for selected schools",
   "admin.schools.bulk.senderDesc":          "Tick the schools below, type a sender ID + reason, then Apply. Each school gets its own audit row. Empty sender resets the selected schools to the platform default.",
