@@ -626,7 +626,7 @@ class AuthController extends Controller
     }
 
     /** ── Helpers ───────────────────────────────────────── */
-    private function beginSession(User $user, string $redirectTo)
+    private function beginSession(User $user, ?string $redirectTo)
     {
         $days = (int) config('auth.session_days', 30);
         $sessionId = Str::random(64);
@@ -647,6 +647,30 @@ class AuthController extends Controller
             sameSite: 'lax',
         );
 
-        return redirect($redirectTo)->withCookie($cookie);
+        return redirect(self::sanitizeRedirectPath($redirectTo))->withCookie($cookie);
+    }
+
+    /**
+     * Allow only same-origin relative paths through the post-auth redirect.
+     * Login + 2FA accept a `?next=` hint so a deep link survives the auth
+     * detour, but the only acceptable shape is a path beginning with a
+     * single forward slash followed by a non-slash, non-backslash char —
+     * everything else falls back to /dashboard.
+     *
+     * Without this, /login?next=//evil.com redirects the just-authenticated
+     * user off-site (Laravel's redirect() accepts absolute URLs). The
+     * landing page mimicking temhirt.et is then a clean phishing host —
+     * the user sees the real domain in the address bar before they're
+     * bounced. Backslash variants (\\evil.com, /\evil.com) are also
+     * rejected because some browsers normalise \ to / before parsing.
+     */
+    public static function sanitizeRedirectPath(?string $path): string
+    {
+        $default = '/dashboard';
+        if (! is_string($path) || $path === '') {
+            return $default;
+        }
+
+        return preg_match('#^/[^/\\\\]#', $path) === 1 ? $path : $default;
     }
 }

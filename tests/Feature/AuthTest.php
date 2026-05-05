@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
@@ -123,5 +124,57 @@ class AuthTest extends TestCase
         $response->assertRedirect('/login');
         $this->assertSame(0, SessionRow::where('user_id', $userId)->count(),
             'logout must delete the session row, not just expire the cookie');
+    }
+
+    /**
+     * Open-redirect regression. /login accepts a `?next=` hint so a deep
+     * link survives the auth detour, but the input must be sanitised
+     * before redirect() consumes it. A protocol-relative or absolute URL
+     * lets an attacker phish via a temhirt.et link that bounces the user
+     * to evil.com after a successful login. AuthController::sanitizeRedirectPath
+     * is the chokepoint.
+     */
+    #[DataProvider('hostileRedirectInputs')]
+    public function test_login_refuses_hostile_next_targets(string $hostileNext): void
+    {
+        [$school, $user] = $this->makeSchoolAndUser();
+
+        $response = $this->post('/login', [
+            'email' => 'hiwot@example.test',
+            'password' => 'correct-horse-battery',
+            'next' => $hostileNext,
+        ]);
+
+        $response->assertRedirect('/dashboard');
+    }
+
+    /**
+     * @return array<string, array{0:string}>
+     */
+    public static function hostileRedirectInputs(): array
+    {
+        return [
+            'protocol-relative' => ['//evil.com/phish'],
+            'absolute https' => ['https://evil.com/phish'],
+            'absolute http' => ['http://evil.com/phish'],
+            'backslash escape' => ['/\\evil.com'],
+            'double backslash' => ['\\\\evil.com'],
+            'data URI' => ['data:text/html,<script>'],
+            'javascript URI' => ['javascript:alert(1)'],
+            'empty' => [''],
+        ];
+    }
+
+    public function test_login_keeps_safe_relative_next_target(): void
+    {
+        [$school, $user] = $this->makeSchoolAndUser();
+
+        $response = $this->post('/login', [
+            'email' => 'hiwot@example.test',
+            'password' => 'correct-horse-battery',
+            'next' => '/settings/billing',
+        ]);
+
+        $response->assertRedirect('/settings/billing');
     }
 }
