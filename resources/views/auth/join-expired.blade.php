@@ -1,8 +1,6 @@
 <!doctype html>
 <html lang="{{ app()->getLocale() }}">
 <head><meta charset="utf-8"><title>{{ __('auth.join.expired') }}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter&family=Lora&display=swap" rel="stylesheet">
   @vite(['resources/css/app.css'])
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)]">

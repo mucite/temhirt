@@ -72,14 +72,10 @@
 
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/favicon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  {{-- Preload the hero serif weight specifically — biggest contentful
-       paint on this page is the H1 in Lora 600. Preloading shaves
-       50-150ms off LCP on slower networks. --}}
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@400;500;600;700&display=swap">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@400;500;600;700&display=swap" rel="stylesheet">
 
+  {{-- Fonts (Inter + Lora) are self-hosted via @fontsource and bundled
+       into resources/css/app.css. No third-party connection on first
+       paint; LCP is now bound by the local CSS, not by Google's CDN. --}}
   @vite(['resources/css/app.css', 'resources/js/app.js'])
 
   @php
