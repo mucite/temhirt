@@ -58,8 +58,12 @@
              // place mid-task. Reads the param on init; writes it
              // back via replaceState whenever the user switches tabs
              // so the back() Referer carries the right value.
-             tab: (new URLSearchParams(location.search).get('tab') === 'tuition') ? 'tuition' : 'note',
+             tab: (() => {
+               const t = new URLSearchParams(location.search).get('tab');
+               return ['tuition', 'urgent'].includes(t) ? t : 'note';
+             })(),
              msg: '',
+             urgentMsg: '',
              submitting: false,
              init() {
                this.$watch('tab', (v) => {
@@ -92,6 +96,15 @@
                 :class="tab === 'note' ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border-[var(--color-accent)] font-medium' : 'bg-[var(--color-surface)] text-[var(--color-ink-muted)] border-[var(--color-border)] hover:border-[var(--color-ink-faint)]'"
                 class="text-xs px-3 py-1.5 rounded-full border transition-colors inline-flex items-center gap-1.5">
           <x-icon name="message" class="w-3.5 h-3.5" /> {{ __('stu.compose.chip.note') }}
+        </button>
+        {{-- Urgent chip — open to anyone who can already send a regular
+             note (principal + assigned teachers). The bypass is
+             rate-limited per school in the controller; if today's
+             cooldown is already burned the form panel says so. --}}
+        <button type="button" @click="tab='urgent'"
+                :class="tab === 'urgent' ? 'bg-[var(--color-danger-bg)] text-[var(--color-danger)] border-[var(--color-danger)] font-medium' : 'bg-[var(--color-surface)] text-[var(--color-ink-muted)] border-[var(--color-border)] hover:border-[var(--color-ink-faint)]'"
+                class="text-xs px-3 py-1.5 rounded-full border transition-colors inline-flex items-center gap-1.5">
+          <x-icon name="megaphone" class="w-3.5 h-3.5" /> {{ __('stu.compose.chip.urgent') }}
         </button>
         @if ($me->isPrincipal())
           <button type="button" @click="tab='tuition'"
@@ -126,6 +139,63 @@
           </x-button>
         </div>
       </form>
+
+      {{-- Urgent: free-text, bypasses the 06:00–21:00 quiet window via
+           the urgent_student_note template. Rate-limited per school in
+           the controller — if cooldown is active, the form is replaced
+           with the cooldown notice and the user is steered toward the
+           regular note path or a phone call. --}}
+      @php
+        $urgentInterval = (int) config('services.sms.urgent_min_interval_minutes', 10);
+        $urgentWaitSeconds = \App\Http\Controllers\StudentsController::urgentRateLimitWaitSeconds($me->school);
+        $urgentCooldown = $urgentWaitSeconds > 0;
+        $urgentWaitMinutes = $urgentCooldown ? max(1, (int) ceil($urgentWaitSeconds / 60)) : 0;
+      @endphp
+      <div x-show="tab==='urgent'" class="space-y-3" style="display:none">
+        <p class="text-sm text-[var(--color-ink-muted)]">
+          {{ __('stu.urgent.desc', ['parent' => $profile->parent_name]) }}
+        </p>
+
+        @if ($urgentCooldown)
+          <div class="rounded-[var(--radius-md)] px-3 py-2 text-sm"
+               style="background: var(--color-warning-bg); border: 1px solid var(--color-warning); color: var(--color-warning);">
+            {{ __('stu.urgent.cooldown', ['minutes' => $urgentWaitMinutes]) }}
+          </div>
+        @else
+          <div class="rounded-[var(--radius-md)] px-3 py-2 text-xs"
+               style="background: var(--color-danger-bg); border: 1px solid var(--color-danger); color: var(--color-danger);">
+            {{ __('stu.urgent.banner') }}
+          </div>
+
+          <form method="POST" action="{{ route('students.urgentNote', $profile->id) }}" class="space-y-3"
+                @submit="submitting = true">
+            @csrf
+            <textarea name="message" x-model="urgentMsg" rows="3" maxlength="200" required minlength="3"
+                      placeholder="{{ __('stu.urgent.placeholder') }}"
+                      class="w-full rounded-[var(--radius-md)] border border-[var(--color-danger)]/40 bg-[var(--color-surface)]
+                             px-3 py-2 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30"></textarea>
+            <div class="flex justify-between text-[11px] text-[var(--color-ink-subtle)]">
+              <span>{{ __('stu.urgent.hint') }}</span>
+              <span x-text="`${urgentMsg.length} / 200`"></span>
+            </div>
+            <div class="text-[11px] text-[var(--color-ink-subtle)]">
+              {{ __('stu.urgent.intervalHint', ['minutes' => $urgentInterval]) }}
+            </div>
+            <div class="flex justify-end">
+              <x-confirm
+                :title="__('stu.urgent.confirmTitle')"
+                :message="__('stu.urgent.confirmMessage', ['parent' => $profile->parent_name])"
+                :confirmText="__('stu.urgent.confirmCta')"
+                :cancelText="__('btn.cancel')"
+                size="sm"
+                variant="danger"
+                icon="megaphone"
+                x-bind:disabled="submitting || urgentMsg.trim().length < 3"
+              >{{ __('stu.urgent.send') }}</x-confirm>
+            </div>
+          </form>
+        @endif
+      </div>
 
       {{-- Tuition: principal-only, period-aware. Replaces the old
            binary toggle with a list of unpaid periods (each clearable

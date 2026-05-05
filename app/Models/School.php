@@ -28,6 +28,7 @@ class School extends Model
         'plan', 'trial_ends_at', 'current_period_end', 'created_at',
         'sms_topup_balance', 'topup_purchased_at',
         'suspended_at', 'suspended_reason', 'suspended_by', 'admin_notes',
+        'last_urgent_sms_at',
     ];
 
     protected $casts = [
@@ -38,6 +39,7 @@ class School extends Model
         'topup_purchased_at' => 'datetime',
         'sms_topup_balance' => 'integer',
         'suspended_at' => 'datetime',
+        'last_urgent_sms_at' => 'datetime',
         'subjects' => 'array',
         'grade_levels' => 'array',
         'sections' => 'array',

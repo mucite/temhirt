@@ -367,6 +367,35 @@ final class Templates
             },
         ];
 
+        // ── Urgent per-student note (bypasses quiet hours) ─────
+        // Time-critical SMS about ONE child to ONE parent — "pick up your
+        // child now", "Liya has a fever", "your son is being collected by
+        // his uncle". Bypasses the 06:00–21:00 quiet window AND the
+        // per-recipient daily cap (sits on type 'custom' for the second
+        // bypass). Rate-limited per school in StudentsController; the
+        // controller enforces the cap before this template ever renders,
+        // so the template stays a pure rendering concern.
+        //
+        // Body shape mirrors teacher_note_to_parent (childName, message,
+        // sender title) so a parent reading both side-by-side sees a
+        // consistent format — the difference is the URGENT prefix and
+        // the fact that this one arrived at 22:30.
+        $urgentStudentNote = [
+            'id' => 'urgent_student_note',
+            'type' => 'custom',
+            'subject' => 'Urgent note about a student',
+            'description' => 'Time-critical free-text from staff to one parent — bypasses quiet hours.',
+            'variables' => ['childName', 'message', 'senderName', 'senderRole', 'schoolName'],
+            'body' => function (array $v, string $lang) {
+                $role = $v['senderRole'] ?? 'teacher';
+                $title = __("role.{$role}", [], $lang);
+
+                return $lang === 'am'
+                    ? "አስቸኳይ — ስለ{$v['childName']}: {$v['message']} — {$title} {$v['senderName']}, {$v['schoolName']}"
+                    : 'URGENT — about '.$v['childName'].': '.$v['message'].' — '.mb_strtolower($title).' '.$v['senderName'].', '.$v['schoolName'];
+            },
+        ];
+
         return [
             'absent_alert' => $absentAlert,
             'absent_followup' => $absentFollowup,
@@ -382,6 +411,7 @@ final class Templates
             'welcome_new_student' => $welcome,
             'password_reset' => $passwordReset,
             'teacher_note_to_parent' => $teacherNote,
+            'urgent_student_note' => $urgentStudentNote,
             'phone_otp' => $phoneOtp,
             'school_verified_notice' => $verifiedNotice,
             'school_rejected_notice' => $rejectedNotice,
@@ -446,7 +476,7 @@ final class Templates
      * and password_reset share the generic 'custom' type with billing
      * reminders, which we DO want to honour quiet hours for.
      */
-    private const QUIET_HOURS_BYPASS_TEMPLATES = ['phone_otp', 'password_reset', 'account_changed'];
+    private const QUIET_HOURS_BYPASS_TEMPLATES = ['phone_otp', 'password_reset', 'account_changed', 'urgent_student_note'];
 
     /**
      * Templates that lose meaning across day boundaries. When SmsService

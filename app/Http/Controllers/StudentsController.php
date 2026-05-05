@@ -15,6 +15,7 @@ use App\Models\Student;
 use App\Models\TuitionPeriod;
 use App\Services\SmsService;
 use App\Sms\Templates;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -438,6 +439,126 @@ class StudentsController extends Controller
         }
 
         return back()->with('toast', __('stu.note.sent', ['parent' => $profile->parent_name]));
+    }
+
+    /**
+     * Urgent variant of sendNote — for time-critical messages to ONE
+     * parent ("pick up your child", fever, accident pickup). Bypasses
+     * the 06:00–21:00 quiet window via the urgent_student_note template
+     * (in Templates::QUIET_HOURS_BYPASS_TEMPLATES) so the parent's
+     * phone buzzes regardless of the hour.
+     *
+     * Auth model mirrors sendNote — principal anywhere, teacher only
+     * for students in their assigned classes — because urgent is a
+     * staff-action category, not a power-tier. The bypass is bounded
+     * by a per-school rate limit (services.sms.urgent_min_interval_minutes,
+     * default 10): one urgent SMS per school per cooldown window.
+     * Anchor lives on schools.last_urgent_sms_at so the gate is one
+     * indexed read at compose time, not a scan over sms_messages.
+     */
+    public function sendUrgentNote(Request $request, string $student, SmsService $sms)
+    {
+        $me = $request->attributes->get('me');
+
+        $profile = Student::where('id', $student)
+            ->where('school_id', $me->school_id)
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        if (! $me->isPrincipal()) {
+            $isAssigned = $me->classes()
+                ->where('classes.id', $profile->class_id)
+                ->exists();
+            if (! $isAssigned) {
+                abort(403);
+            }
+        }
+
+        $data = $request->validate([
+            'message' => 'required|string|min:3|max:200',
+        ]);
+
+        $msg = trim(preg_replace('/\s+/u', ' ', $data['message']));
+        if ($msg === '') {
+            return back()->with('error', __('stu.urgent.empty'));
+        }
+
+        // Rate-limit gate. Reload the school row so a stale cache from
+        // an earlier request in the same worker can't let a second urgent
+        // slip through inside the cooldown.
+        $school = School::find($me->school_id);
+        $waitSeconds = self::urgentRateLimitWaitSeconds($school);
+        if ($waitSeconds > 0) {
+            return back()->with('error', __('stu.urgent.rateLimited', [
+                'wait' => self::formatUrgentWait($waitSeconds),
+            ]));
+        }
+
+        $result = $sms->send(
+            $me->school_id,
+            $profile->parent_name,
+            $profile->parent_phone,
+            'urgent_student_note',
+            [
+                'childName' => $profile->name,
+                'message' => $msg,
+                'senderName' => $me->name,
+                'senderRole' => $me->role,
+                'schoolName' => $me->school->name,
+            ],
+            $profile->parent_language ?? 'am',
+            $profile->id,
+            $me->id,
+        );
+
+        if (! $result['ok']) {
+            return back()->with('error', __('stu.urgent.failed', ['error' => $result['error'] ?? '']));
+        }
+
+        // Stamp the rate-limit anchor only on a successful send. A bad
+        // phone or billing-blocked attempt shouldn't burn the school's
+        // cooldown window — staff can fix the issue and re-send.
+        $school->forceFill(['last_urgent_sms_at' => now()])->save();
+
+        return back()->with('toast', __('stu.urgent.sent', ['parent' => $profile->parent_name]));
+    }
+
+    /**
+     * Seconds remaining before this school may send another urgent SMS.
+     * Returns 0 if no prior urgent exists or the cooldown has elapsed.
+     * Single-column read on the schools row — see migration comment for
+     * the reasoning behind anchoring on the row vs. cache vs. log scan.
+     */
+    public static function urgentRateLimitWaitSeconds(School $school): int
+    {
+        $intervalMinutes = (int) config('services.sms.urgent_min_interval_minutes', 10);
+        if ($intervalMinutes <= 0 || $school->last_urgent_sms_at === null) {
+            return 0;
+        }
+
+        $unlockAt = CarbonImmutable::parse($school->last_urgent_sms_at)
+            ->addMinutes($intervalMinutes);
+        $now = CarbonImmutable::now();
+        if ($unlockAt->lessThanOrEqualTo($now)) {
+            return 0;
+        }
+
+        return (int) ceil($now->diffInSeconds($unlockAt, false));
+    }
+
+    /**
+     * Render a wait-seconds value as a short human label for the
+     * cooldown error toast. Up to 60s reads as "30 seconds"; past
+     * that, "about N min". Honest for the last-minute branch where
+     * "1 min" would be a worse approximation than "30 seconds".
+     */
+    private static function formatUrgentWait(int $seconds): string
+    {
+        if ($seconds <= 60) {
+            return __('stu.urgent.waitSeconds', ['seconds' => $seconds]);
+        }
+
+        return __('stu.urgent.waitMinutes', ['minutes' => (int) ceil($seconds / 60)]);
     }
 
     public function showImport(Request $request)

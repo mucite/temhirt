@@ -49,6 +49,18 @@ return [
         // composed after fires immediately while still within the
         // daily window.
         'evening_push_start' => env('SMS_EVENING_PUSH_TIME', '17:00'),
+
+        // Minimum minutes between urgent per-student SMS sends from the
+        // same school. The urgent path bypasses the 06:00–21:00 quiet
+        // window and the per-recipient daily cap, so a rate limit is the
+        // abuse guardrail — without it, a stressed teacher could fire 5x
+        // at 23:00. The interval is chosen to (a) let a real situation
+        // update flow ("Liya is being collected by her uncle" → "Uncle
+        // arrived, all good") with a sensible composing pause between
+        // messages, and (b) bound the bypass to a defensible cadence.
+        // Past the limit, staff can still send a regular note (which
+        // defers politely to evening), or call the parent directly.
+        'urgent_min_interval_minutes' => (int) env('SMS_URGENT_MIN_INTERVAL_MINUTES', 10),
     ],
 
     'chapa' => [

@@ -195,6 +195,13 @@ Route::middleware('auth.school')->group(function () {
     Route::post('/students/{student}/note', [StudentsController::class, 'sendNote'])
         ->middleware('throttle:10,60')
         ->name('students.note');
+    // Urgent variant of the per-student note. Bypasses the 06:00–21:00
+    // quiet window via the urgent_student_note template; the controller
+    // additionally enforces a per-school rate limit so the bypass can't
+    // be abused. HTTP throttle stays tight (5/hour) as a second guardrail.
+    Route::post('/students/{student}/urgent-note', [StudentsController::class, 'sendUrgentNote'])
+        ->middleware('throttle:5,60')
+        ->name('students.urgentNote');
 
     // Tuition (overdue toggle + reminder SMS). Principal-only routes —
     // the controller checks role too. Throttled to keep the bulk route

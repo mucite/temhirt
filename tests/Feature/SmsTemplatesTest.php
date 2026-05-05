@@ -39,6 +39,8 @@ class SmsTemplatesTest extends TestCase
             'averagePct' => 82,
             'message' => 'Was disruptive in class today.',
             'teacherName' => 'Almaz Bekele',
+            'senderName' => 'Almaz Bekele',
+            'senderRole' => 'teacher',
             'principalName' => 'Hiwot Tadesse',
             'phone' => '0911000222',
             // phone_otp template
