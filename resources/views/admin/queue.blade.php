@@ -205,7 +205,11 @@
             <div class="flex items-baseline gap-3 text-[12px]">
               <span class="font-mono text-[var(--color-ink)]">{{ $sms->recipient_phone }}</span>
               <span class="text-[var(--color-ink-faint)]">{{ $sms->type }}</span>
-              <span class="text-[var(--color-danger)] truncate">{{ $sms->error_message ?: '—' }}</span>
+              {{-- error_message holds either a translation key (e.g.
+                   sms.error.refused, sms.error.invalidPhone) or a literal
+                   string. Wrap in __() so keys resolve and literals pass
+                   through unchanged. Mirrors sms-log.blade.php:268. --}}
+              <span class="text-[var(--color-danger)] truncate">{{ $sms->error_message ? __($sms->error_message) : '—' }}</span>
               <span class="ml-auto text-[var(--color-ink-muted)] whitespace-nowrap">{{ $sms->created_at->diffForHumans() }}</span>
             </div>
           @endforeach
