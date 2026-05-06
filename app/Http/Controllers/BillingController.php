@@ -32,7 +32,16 @@ class BillingController extends Controller
         }
 
         $status = BillingGate::status($me->school_id);
+
+        // Mode-isolated UI. Sandbox and live are parallel realities — in
+        // sandbox we show ONLY sandbox subs/receipts (so the demo flow looks
+        // exactly like prod will), in live we show ONLY live subs (so old
+        // test rows don't bleed into a real principal's history). One banner
+        // up top tells them which mode they're in; everything else below
+        // matches that mode without mixing.
+        $schoolInSandbox = (bool) ($me->school->chapa_sandbox ?? false);
         $recentSubs = Subscription::where('school_id', $me->school_id)
+            ->where('is_sandbox', $schoolInSandbox)
             ->orderByDesc('created_at')->limit(5)->get();
 
         $justPaid = $request->query('tx_ref')
@@ -47,13 +56,6 @@ class BillingController extends Controller
 
         $plan = ChapaService::plans()['school'];
         $topupPlan = ChapaService::plans()['topup_1k'] ?? null;
-
-        // Single sandbox signal: the school's chapa_sandbox flag. EVERY new
-        // checkout runs on TEST keys and won't extend entitlement (see
-        // ChapaService::activate). One banner is enough — the history list
-        // marks each sandbox row separately, so the principal can still tell
-        // which specific payment was the test one without a second banner.
-        $schoolInSandbox = (bool) ($me->school->chapa_sandbox ?? false);
 
         return view('settings.billing', [
             'status' => $status,
