@@ -159,13 +159,13 @@ class DashboardController extends Controller
             ->pluck('id');
 
         // Single grouped query: monthlyUsed + dailyUsed per paid school.
-        // SUM(IF(...)) is cheaper than two separate aggregates.
+        // CASE WHEN is portable across MySQL and SQLite (CI/tests).
         $usageRows = SmsMessage::whereIn('school_id', $paidSchoolIds)
             ->whereIn('status', ['sent', 'delivered'])
             ->where('created_at', '>=', $localMonthStart)
             ->selectRaw('school_id,
                          count(*) as monthly_used,
-                         SUM(IF(created_at >= ?, 1, 0)) as daily_used',
+                         SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as daily_used',
                 [$localDayStart])
             ->groupBy('school_id')
             ->get()
