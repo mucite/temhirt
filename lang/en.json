@@ -1473,6 +1473,7 @@
   "bill.topup.trialOnly": "Top-ups are available after you activate a paid plan. Subscribe first, then add bundles as needed.",
   "bill.sandbox.banner": "Test (sandbox) mode — payments here are recorded but won't activate your subscription. Contact support for live billing.",
   "bill.history.sandboxPaid": "Sandbox · paid",
+  "bill.history.viewReceipt": "View receipt",
   "admin.schools.sandbox.banner": "Sandbox mode is ON for this school. Every checkout it starts runs on Chapa's TEST keys; sandbox transactions are recorded but do NOT extend the live subscription period or credit top-ups.",
   "admin.schools.debug.cta": "Live debug panel",
   "admin.schools.debug.crumb": "Debug",

@@ -253,6 +253,24 @@
   <x-card padding="lg">
     <div class="font-serif text-lg text-[var(--color-ink)] mb-3">{{ __('bill.history') }}</div>
     @foreach ($recentSubs as $s)
+      @php
+        // Sandbox subs took payment-shaped data through the sandbox keys
+        // but never extended entitlement (see ChapaService::activate).
+        // Showing them as plain "Paid" without a marker is what made the
+        // status card / history contradiction confusing in the first place.
+        $vmap = ['paid'=>'success','pending'=>'neutral','failed'=>'danger','cancelled'=>'neutral'];
+        $isSandboxRow = (bool) $s->is_sandbox;
+        $variant = $isSandboxRow ? 'warning' : $vmap[$s->status];
+        $label = $isSandboxRow && $s->status === 'paid' ? __('bill.history.sandboxPaid') : ucfirst($s->status);
+        // Receipts are Chapa-hosted (no PDF / API). Link only when this
+        // row is a real paid live transaction with a Chapa reference —
+        // sandbox refs point at test data, pending/failed rows have no
+        // receipt yet. Opens in a new tab so the principal returns to the
+        // paid UI here, not a Chapa-hosted page.
+        $receiptUrl = ($s->status === 'paid' && ! $isSandboxRow)
+            ? \App\Services\ChapaService::receiptUrlFor($s->provider_ref)
+            : null;
+      @endphp
       <div class="flex items-center justify-between gap-3 py-3 border-b border-[var(--color-border)]/50 last:border-0 text-sm">
         <div class="min-w-0 flex-1">
           <div class="text-[var(--color-ink)] tabular-nums">{{ number_format($s->amount) }} {{ $s->currency }}</div>
@@ -260,17 +278,13 @@
             {{ ec_date($s->created_at, 'short') ?: '—' }}
             @if ($s->period_end) · covers through {{ ec_date($s->period_end, 'short') }} @endif
           </div>
+          @if ($receiptUrl)
+            <a href="{{ $receiptUrl }}" target="_blank" rel="noopener noreferrer"
+               class="inline-block mt-1 text-xs font-medium text-[var(--color-accent)] hover:underline">
+              {{ __('bill.history.viewReceipt') }} →
+            </a>
+          @endif
         </div>
-        @php
-          // Sandbox subs took payment-shaped data through the sandbox keys
-          // but never extended entitlement (see ChapaService::activate).
-          // Showing them as plain "Paid" without a marker is what made the
-          // status card / history contradiction confusing in the first place.
-          $vmap = ['paid'=>'success','pending'=>'neutral','failed'=>'danger','cancelled'=>'neutral'];
-          $isSandboxRow = (bool) $s->is_sandbox;
-          $variant = $isSandboxRow ? 'warning' : $vmap[$s->status];
-          $label = $isSandboxRow && $s->status === 'paid' ? __('bill.history.sandboxPaid') : ucfirst($s->status);
-        @endphp
         <x-badge :variant="$variant">{{ $label }}</x-badge>
       </div>
     @endforeach

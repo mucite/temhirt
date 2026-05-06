@@ -1468,6 +1468,7 @@
   "bill.topup.trialOnly": "ተጨማሪ ጥቅሎች የክፍያ እቅድ ካነቁ በኋላ ይገኛሉ። መጀመሪያ ይመዝገቡ ከዚያ እንደ አስፈላጊነቱ ጥቅል ይጨምሩ።",
   "bill.sandbox.banner": "የሙከራ (sandbox) ሁነታ — እዚህ የሚደረጉ ክፍያዎች ይመዘገባሉ ግን ምዝገባዎን አያንቁም። ለቀጥታ ክፍያ ድጋፍ ያግኙ።",
   "bill.history.sandboxPaid": "ሙከራ · ተከፍሏል",
+  "bill.history.viewReceipt": "ደረሰኝ ይመልከቱ",
   "admin.schools.sandbox.banner": "ለዚህ ትምህርት ቤት Sandbox ሁነታ በርቷል። እያንዳንዱ የሚጀምሩት ክፍያ የChapa የሙከራ ቁልፎች ላይ ይሄዳል፤ የSandbox ግብይቶች ይመዘገባሉ ግን የቀጥታ የምዝገባ ጊዜን አያራዝሙም ወይም ተጨማሪ አያስቀምጡም።",
   "admin.schools.debug.cta": "የቀጥታ Debug ፓነል",
   "admin.schools.debug.crumb": "Debug",

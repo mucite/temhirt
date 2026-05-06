@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Subscription;
+use App\Services\ChapaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -117,5 +118,86 @@ class BillingPageTest extends TestCase
         // History row marks the sandbox sub so the principal can identify
         // which paid line was the test transaction.
         $response->assertSee(__('bill.history.sandboxPaid'));
+    }
+
+    public function test_paid_live_sub_renders_receipt_link_to_chapa_hosted_page(): void
+    {
+        // Chapa exposes no PDF / API for receipts — a public hosted page
+        // keyed on their reference ID is the only artifact. We capture
+        // that reference in subscriptions.provider_ref via the verify
+        // call. Test guards: link is wired with the right URL, opens in
+        // a new tab so the principal stays on the paid UI here.
+        $ctx = $this->actingAsPrincipal([
+            'school' => [
+                'plan' => 'school',
+                'current_period_end' => now()->addMonths(2),
+            ],
+        ]);
+
+        $providerRef = 'APQ1kcaiCZi2';
+        Subscription::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $ctx['school']->id,
+            'plan' => 'school',
+            'amount' => 11800,
+            'currency' => 'ETB',
+            'status' => 'paid',
+            'provider_ref' => $providerRef,
+            'paid_at' => now()->subDays(1),
+            'period_end' => now()->addMonths(2),
+            'created_at' => now()->subDays(1),
+        ]);
+
+        $expectedUrl = ChapaService::receiptUrlFor($providerRef);
+        $this->assertSame('https://chapa.link/payment-receipt/'.$providerRef, $expectedUrl);
+
+        $this->get('/settings/billing')
+            ->assertOk()
+            ->assertSee(__('bill.history.viewReceipt'))
+            ->assertSee($expectedUrl, false)         // raw URL must render in href
+            ->assertSee('target="_blank"', false);   // opens in new tab — never replaces the paid UI
+    }
+
+    public function test_no_receipt_link_for_sandbox_or_pending_subs(): void
+    {
+        // Sandbox refs point at Chapa test data — linking would either
+        // 404 or surface a test receipt; either way the principal would
+        // see something misleading. Pending/failed rows haven't yet been
+        // verified so there's no Chapa reference to link to.
+        $ctx = $this->actingAsPrincipal([
+            'school' => [
+                'plan' => 'trial',
+                'chapa_sandbox' => true,
+                'trial_ends_at' => now()->addDays(12),
+            ],
+        ]);
+
+        Subscription::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $ctx['school']->id,
+            'plan' => 'school',
+            'amount' => 11800,
+            'currency' => 'ETB',
+            'status' => 'paid',
+            'is_sandbox' => true,
+            'provider_ref' => 'TEST-REF-XYZ',
+            'paid_at' => now()->subMinutes(15),
+            'created_at' => now()->subMinutes(15),
+        ]);
+
+        Subscription::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $ctx['school']->id,
+            'plan' => 'school',
+            'amount' => 11800,
+            'currency' => 'ETB',
+            'status' => 'pending',
+            'created_at' => now()->subMinutes(2),
+        ]);
+
+        $this->get('/settings/billing')
+            ->assertOk()
+            ->assertDontSee(__('bill.history.viewReceipt'))
+            ->assertDontSee('chapa.link/payment-receipt');
     }
 }
