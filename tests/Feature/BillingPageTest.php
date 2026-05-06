@@ -75,16 +75,15 @@ class BillingPageTest extends TestCase
         $this->get('/settings/billing')->assertForbidden();
     }
 
-    public function test_sandbox_paid_sub_persists_warning_after_redirect_flow_ends(): void
+    public function test_sandbox_school_shows_one_banner_and_marks_paid_row_in_history(): void
     {
-        // The bug this guards: a school in sandbox mode pays via Chapa test
+        // Bug this guards: a school in sandbox mode pays via Chapa test
         // cards → ChapaService::activate() correctly skips entitlement
-        // (security guard, see ChapaService.php:242-263). The view's
-        // $justPaidSandbox banner only fires on the ?tx_ref= redirect;
-        // navigating away and back left the principal staring at
-        // "Paid 11,800" in history + "Trial · X days left" in the status
-        // card with no on-screen explanation. Banner now persists for as
-        // long as a paid sandbox sub exists for the school.
+        // (security guard, see ChapaService.php:242-263). Without this
+        // coverage the principal saw "Paid 11,800" in history alongside
+        // "Trial · X days left" in the status card with nothing tying
+        // the two together. Now: one sandbox banner + a per-row badge
+        // on the matching history line.
         $ctx = $this->actingAsPrincipal([
             'school' => [
                 'plan' => 'trial',
@@ -106,11 +105,17 @@ class BillingPageTest extends TestCase
             'created_at' => now()->subMinutes(30),
         ]);
 
-        // No ?tx_ref= → $justPaidSandbox is false. Persistent banner must
-        // still surface because the sandbox-paid sub is on file.
-        $this->get('/settings/billing')
-            ->assertOk()
-            ->assertSee(__('bill.sandbox.justPaid'))
-            ->assertSee(__('bill.history.sandboxPaid'));
+        $response = $this->get('/settings/billing')->assertOk();
+
+        // Single banner — the user-visible bug was two stacked warnings
+        // saying overlapping things. The body of the banner appears
+        // exactly once on the page.
+        $banner = __('bill.sandbox.banner');
+        $this->assertSame(1, substr_count($response->getContent(), $banner),
+            'sandbox warning must render as one banner, not duplicated');
+
+        // History row marks the sandbox sub so the principal can identify
+        // which paid line was the test transaction.
+        $response->assertSee(__('bill.history.sandboxPaid'));
     }
 }

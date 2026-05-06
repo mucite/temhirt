@@ -18,15 +18,14 @@
   </x-card>
 @endif
 
-@if (($justPaidSandbox ?? false) || ($hasSandboxPaid ?? false))
-  {{-- Sandbox transaction in history. ChapaService::activate short-circuits
-       on is_sandbox so no real period was extended; the banner persists for
-       as long as a paid sandbox sub exists, otherwise the principal sees
-       "Paid 11,800" in history + "Trial · X days left" in the status card
-       with no on-screen reason for the contradiction. --}}
+{{-- One sandbox banner covers every state: pre-payment, just-paid, and
+     post-navigation. The history list marks each sandbox row with its own
+     badge, so the principal can still spot the specific test transaction
+     without a second warning card. --}}
+@if ($schoolInSandbox ?? false)
   <x-card class="mb-4 border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)]">
     <div class="text-sm text-[var(--color-warning)]">
-      {{ __('bill.sandbox.justPaid') }}
+      {{ __('bill.sandbox.banner') }}
     </div>
   </x-card>
 @elseif ($justPaid && $justPaid->status === 'paid' && $justPaid->plan === 'topup_1k')
@@ -52,19 +51,6 @@
 @elseif ($justPaid && $justPaid->status === 'pending')
   <x-card class="mb-4">
     <div class="text-sm text-[var(--color-ink-muted)]">Payment is processing — refresh in a minute.</div>
-  </x-card>
-@endif
-
-@if ($schoolInSandbox ?? false)
-  {{-- School is in sandbox mode — every checkout will run on Chapa's
-       TEST keys and will NOT extend the live entitlement. Surfaced to
-       the principal so they don't pay (or think they paid) and find
-       no period extension. Operator clears the flag from the admin
-       panel; only super-admin can flip it. --}}
-  <x-card class="mb-4 border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)]">
-    <div class="text-sm text-[var(--color-warning)]">
-      {{ __('bill.sandbox.schoolMode') }}
-    </div>
   </x-card>
 @endif
 
