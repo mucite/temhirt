@@ -80,6 +80,7 @@ class ChapaActivateTest extends TestCase
             'amount' => 11800,
             'currency' => 'ETB',
             'status' => 'paid',
+            'provider_ref' => 'chapa-ref-original',
             'paid_at' => now()->subDay(),
             'period_end' => now()->addMonths(2),
             'created_at' => now()->subDay(),
@@ -96,6 +97,8 @@ class ChapaActivateTest extends TestCase
             $ctx['school']->fresh()->current_period_end?->toDateTimeString(),
             'webhook retry must not push current_period_end forward'
         );
+        $this->assertSame('chapa-ref-original', $sub->fresh()->provider_ref,
+            'idempotent re-call must not overwrite an existing reference');
     }
 
     /**

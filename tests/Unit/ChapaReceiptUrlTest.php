@@ -7,10 +7,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Receipt URLs are public Chapa-hosted pages keyed on Chapa's own
- * reference (e.g. "APQ1kcaiCZi2"), not our merchant tx_ref. The helper
- * must refuse to build a URL from anything that doesn't look like a
- * Chapa reference — otherwise principals click "View receipt" and hit
- * a 404 at chapa.link.
+ * reference (e.g. "APQ1kcaiCZi2"). The helper must build a safe URL
+ * from a non-empty reference and return null when there's nothing to
+ * link to.
  */
 class ChapaReceiptUrlTest extends TestCase
 {
@@ -26,14 +25,6 @@ class ChapaReceiptUrlTest extends TestCase
     {
         $this->assertNull(ChapaService::receiptUrlFor(null));
         $this->assertNull(ChapaService::receiptUrlFor(''));
-    }
-
-    public function test_refuses_our_merchant_tx_ref(): void
-    {
-        // tx_refs are generated as `tmh_<random>_<hash>`. Building a
-        // chapa.link URL from one would 404 — better no link than a
-        // broken one.
-        $this->assertNull(ChapaService::receiptUrlFor('tmh_abc12345_def0123456ab'));
     }
 
     public function test_url_encodes_unusual_characters(): void

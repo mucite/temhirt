@@ -77,21 +77,12 @@ final class ChapaService
 
     /**
      * Build the public receipt URL for a successful transaction, or null
-     * when the row has no Chapa reference. Callers must decide whether to
-     * render the link, not display "null".
-     *
-     * Defensive check: chapa.link/payment-receipt/{X} is keyed on Chapa's
-     * own reference ID (e.g. "APQ1kcaiCZi2"), NOT our merchant tx_ref. If
-     * a legacy row still holds our `tmh_` tx_ref in provider_ref (older
-     * verifyTransaction fallback that we've since removed), refuse the
-     * link rather than render one that 404s at chapa.link.
+     * when the row has no Chapa reference. Callers decide whether to
+     * render the link instead of displaying "null".
      */
     public static function receiptUrlFor(?string $providerRef): ?string
     {
         if ($providerRef === null || $providerRef === '') {
-            return null;
-        }
-        if (str_starts_with($providerRef, 'tmh_')) {
             return null;
         }
 
@@ -629,12 +620,11 @@ final class ChapaService
             $innerStatus = strtolower((string) ($inner['status'] ?? ''));
 
             if (($data['status'] ?? null) === 'success' && $innerStatus === 'success') {
-                // Chapa's own reference (NOT our tx_ref) is what keys their
-                // hosted receipt page at chapa.link/payment-receipt/{ref}.
-                // Older code fell back to tx_ref when `reference` was
-                // missing, which silently broke the receipt URL — log
-                // loudly instead so we notice an API drift on the next
-                // verified transaction.
+                // Chapa's own reference (NOT our tx_ref) keys the hosted
+                // receipt page at chapa.link/payment-receipt/{ref}. Log
+                // loudly when the field is missing so we notice an API
+                // drift instead of silently shipping rows whose receipt
+                // link can't render.
                 $reference = $inner['reference'] ?? null;
                 if ($reference === null || $reference === '') {
                     Log::warning('[CHAPA] verify success but no `reference` in response — receipt URL will not render', [

@@ -19,6 +19,11 @@ class BillingController extends Controller
         // the webhook may not have arrived yet (or the user is testing).
         // Verify directly with Chapa and activate, so the page reflects the
         // paid state immediately. Scoped to this school's subs only.
+        //
+        // We pass $verify['reference'] first (the canonical Chapa-side
+        // reference) and fall back to ?reference= if Chapa's hosted
+        // checkout appended it on the return URL — that path catches the
+        // rare case where verify returns success but omits `reference`.
         if ($txRef = $request->query('tx_ref')) {
             $sub = Subscription::where('id', $txRef)
                 ->where('school_id', $me->school_id)
@@ -26,7 +31,7 @@ class BillingController extends Controller
             if ($sub && $sub->status === 'pending') {
                 $verify = $chapa->verifyTransaction($txRef);
                 if ($verify['ok'] && ($verify['status'] ?? null) === 'success') {
-                    $chapa->activate($txRef, $verify['reference'] ?? null);
+                    $chapa->activate($txRef, $verify['reference'] ?? $request->query('reference'));
                 }
             }
         }
