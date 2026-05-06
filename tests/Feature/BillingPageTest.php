@@ -74,4 +74,43 @@ class BillingPageTest extends TestCase
 
         $this->get('/settings/billing')->assertForbidden();
     }
+
+    public function test_sandbox_paid_sub_persists_warning_after_redirect_flow_ends(): void
+    {
+        // The bug this guards: a school in sandbox mode pays via Chapa test
+        // cards → ChapaService::activate() correctly skips entitlement
+        // (security guard, see ChapaService.php:242-263). The view's
+        // $justPaidSandbox banner only fires on the ?tx_ref= redirect;
+        // navigating away and back left the principal staring at
+        // "Paid 11,800" in history + "Trial · X days left" in the status
+        // card with no on-screen explanation. Banner now persists for as
+        // long as a paid sandbox sub exists for the school.
+        $ctx = $this->actingAsPrincipal([
+            'school' => [
+                'plan' => 'trial',
+                'chapa_sandbox' => true,
+                'trial_ends_at' => now()->addDays(12),
+            ],
+        ]);
+
+        Subscription::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $ctx['school']->id,
+            'plan' => 'school',
+            'amount' => 11800,
+            'currency' => 'ETB',
+            'status' => 'paid',
+            'is_sandbox' => true,
+            'paid_at' => now()->subMinutes(30),
+            'period_end' => null, // sandbox activate() never sets this
+            'created_at' => now()->subMinutes(30),
+        ]);
+
+        // No ?tx_ref= → $justPaidSandbox is false. Persistent banner must
+        // still surface because the sandbox-paid sub is on file.
+        $this->get('/settings/billing')
+            ->assertOk()
+            ->assertSee(__('bill.sandbox.justPaid'))
+            ->assertSee(__('bill.history.sandboxPaid'));
+    }
 }

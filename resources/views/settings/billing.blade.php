@@ -18,10 +18,12 @@
   </x-card>
 @endif
 
-@if ($justPaidSandbox ?? false)
-  {{-- Sandbox transaction landed. ChapaService::activate short-circuits
-       on is_sandbox so no real period was extended; tell the principal
-       why their "payment" didn't move the expiry date. --}}
+@if (($justPaidSandbox ?? false) || ($hasSandboxPaid ?? false))
+  {{-- Sandbox transaction in history. ChapaService::activate short-circuits
+       on is_sandbox so no real period was extended; the banner persists for
+       as long as a paid sandbox sub exists, otherwise the principal sees
+       "Paid 11,800" in history + "Trial · X days left" in the status card
+       with no on-screen reason for the contradiction. --}}
   <x-card class="mb-4 border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)]">
     <div class="text-sm text-[var(--color-warning)]">
       {{ __('bill.sandbox.justPaid') }}
@@ -274,9 +276,16 @@
           </div>
         </div>
         @php
+          // Sandbox subs took payment-shaped data through the sandbox keys
+          // but never extended entitlement (see ChapaService::activate).
+          // Showing them as plain "Paid" without a marker is what made the
+          // status card / history contradiction confusing in the first place.
           $vmap = ['paid'=>'success','pending'=>'neutral','failed'=>'danger','cancelled'=>'neutral'];
+          $isSandboxRow = (bool) $s->is_sandbox;
+          $variant = $isSandboxRow ? 'warning' : $vmap[$s->status];
+          $label = $isSandboxRow && $s->status === 'paid' ? __('bill.history.sandboxPaid') : ucfirst($s->status);
         @endphp
-        <x-badge :variant="$vmap[$s->status]">{{ ucfirst($s->status) }}</x-badge>
+        <x-badge :variant="$variant">{{ $label }}</x-badge>
       </div>
     @endforeach
   </x-card>

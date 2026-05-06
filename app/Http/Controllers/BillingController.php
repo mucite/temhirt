@@ -48,7 +48,7 @@ class BillingController extends Controller
         $plan = ChapaService::plans()['school'];
         $topupPlan = ChapaService::plans()['topup_1k'] ?? null;
 
-        // Surface sandbox state to the view. Two distinct signals:
+        // Surface sandbox state to the view. Three distinct signals:
         //   - schoolInSandbox: the school's chapa_sandbox flag is set, so
         //     EVERY new checkout will run on TEST keys and won't extend
         //     entitlement (see ChapaService::activate). The principal
@@ -56,8 +56,17 @@ class BillingController extends Controller
         //   - justPaidSandbox: the row we just verified back from Chapa
         //     was a sandbox transaction. Tell them their period was NOT
         //     extended so they don't think the payment "took".
+        //   - hasSandboxPaid: any prior sandbox-paid sub exists. Without
+        //     this, the redirect-time banner disappears on next navigation
+        //     and the principal is left looking at "Paid 11,800" in history
+        //     while the status card still reads "Trial · 12 days left" —
+        //     a contradiction with no on-screen explanation.
         $schoolInSandbox = (bool) ($me->school->chapa_sandbox ?? false);
         $justPaidSandbox = $justPaid && (bool) $justPaid->is_sandbox;
+        $hasSandboxPaid = Subscription::where('school_id', $me->school_id)
+            ->where('is_sandbox', true)
+            ->where('status', 'paid')
+            ->exists();
 
         return view('settings.billing', [
             'status' => $status,
@@ -68,6 +77,7 @@ class BillingController extends Controller
             'topupPlan' => $topupPlan,
             'schoolInSandbox' => $schoolInSandbox,
             'justPaidSandbox' => $justPaidSandbox,
+            'hasSandboxPaid' => $hasSandboxPaid,
         ]);
     }
 
