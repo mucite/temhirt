@@ -76,13 +76,22 @@ final class ChapaService
     public const RECEIPT_URL_BASE = 'https://chapa.link/payment-receipt/';
 
     /**
-     * Build the public receipt URL for a successful live transaction, or
-     * null when the row has no Chapa reference (pre-verify or sandbox-only)
-     * — callers must decide whether to render the link, not display "null".
+     * Build the public receipt URL for a successful transaction, or null
+     * when the row has no Chapa reference. Callers must decide whether to
+     * render the link, not display "null".
+     *
+     * Defensive check: chapa.link/payment-receipt/{X} is keyed on Chapa's
+     * own reference ID (e.g. "APQ1kcaiCZi2"), NOT our merchant tx_ref. If
+     * a legacy row still holds our `tmh_` tx_ref in provider_ref (older
+     * verifyTransaction fallback that we've since removed), refuse the
+     * link rather than render one that 404s at chapa.link.
      */
     public static function receiptUrlFor(?string $providerRef): ?string
     {
         if ($providerRef === null || $providerRef === '') {
+            return null;
+        }
+        if (str_starts_with($providerRef, 'tmh_')) {
             return null;
         }
 
@@ -620,11 +629,25 @@ final class ChapaService
             $innerStatus = strtolower((string) ($inner['status'] ?? ''));
 
             if (($data['status'] ?? null) === 'success' && $innerStatus === 'success') {
+                // Chapa's own reference (NOT our tx_ref) is what keys their
+                // hosted receipt page at chapa.link/payment-receipt/{ref}.
+                // Older code fell back to tx_ref when `reference` was
+                // missing, which silently broke the receipt URL — log
+                // loudly instead so we notice an API drift on the next
+                // verified transaction.
+                $reference = $inner['reference'] ?? null;
+                if ($reference === null || $reference === '') {
+                    Log::warning('[CHAPA] verify success but no `reference` in response — receipt URL will not render', [
+                        'tx_ref' => $txRef,
+                        'inner_keys' => array_keys($inner),
+                    ]);
+                }
+
                 return [
                     'ok' => true,
                     'status' => 'success',
                     'amount' => (float) ($inner['amount'] ?? 0),
-                    'reference' => $inner['reference'] ?? $inner['tx_ref'] ?? null,
+                    'reference' => $reference,
                 ];
             }
             if (in_array($innerStatus, ['pending', 'processing'], true)) {

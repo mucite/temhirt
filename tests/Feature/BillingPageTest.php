@@ -213,4 +213,38 @@ class BillingPageTest extends TestCase
             ->assertDontSee(__('bill.history.viewReceipt'))
             ->assertDontSee('chapa.link/payment-receipt');
     }
+
+    public function test_no_receipt_link_when_provider_ref_is_a_legacy_tx_ref(): void
+    {
+        // Older verifyTransaction() fell back to our merchant tx_ref when
+        // Chapa's `reference` field was absent. Those rows still exist in
+        // production data — they must NOT render a receipt link, because
+        // chapa.link/payment-receipt/tmh_xxx 404s. The defensive check in
+        // ChapaService::receiptUrlFor must catch the `tmh_` prefix even
+        // though the row is otherwise shaped like a successful payment.
+        $ctx = $this->actingAsPrincipal([
+            'school' => [
+                'plan' => 'school',
+                'current_period_end' => now()->addMonths(2),
+            ],
+        ]);
+
+        Subscription::create([
+            'id' => 'tmh_legacy01_abcdef012345',  // also the provider_ref
+            'school_id' => $ctx['school']->id,
+            'plan' => 'school',
+            'amount' => 11800,
+            'currency' => 'ETB',
+            'status' => 'paid',
+            'provider_ref' => 'tmh_legacy01_abcdef012345',
+            'paid_at' => now()->subDays(7),
+            'period_end' => now()->addMonths(2),
+            'created_at' => now()->subDays(7),
+        ]);
+
+        $this->get('/settings/billing')
+            ->assertOk()
+            ->assertDontSee(__('bill.history.viewReceipt'))
+            ->assertDontSee('chapa.link/payment-receipt');
+    }
 }
