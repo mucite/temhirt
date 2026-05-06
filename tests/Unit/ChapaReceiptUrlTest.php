@@ -15,6 +15,9 @@ class ChapaReceiptUrlTest extends TestCase
 {
     public function test_builds_url_for_a_chapa_reference(): void
     {
+        // Per https://developer.chapa.co/integrations/chapa-receipt — same
+        // URL pattern handles live and test references; Chapa routes them
+        // on their side.
         $this->assertSame(
             'https://chapa.link/payment-receipt/APQ1kcaiCZi2',
             ChapaService::receiptUrlFor('APQ1kcaiCZi2'),

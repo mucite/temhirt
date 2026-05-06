@@ -127,7 +127,8 @@ class BillingPageTest extends TestCase
         // Single sandbox banner up top.
         $this->assertSame(1, substr_count($response->getContent(), __('bill.sandbox.banner')));
 
-        // Sandbox row's receipt link is rendered.
+        // Sandbox row's receipt link is rendered — Chapa routes test refs
+        // on their side using the same canonical URL.
         $response->assertSee(__('bill.history.viewReceipt'))
             ->assertSee(ChapaService::receiptUrlFor($sandboxRef), false);
 

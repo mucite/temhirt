@@ -263,11 +263,11 @@
           // is_sandbox=$schoolInSandbox), so every row here is in the same
           // mode as the page banner. No per-row sandbox marker needed.
           $vmap = ['paid'=>'success','pending'=>'neutral','failed'=>'danger','cancelled'=>'neutral'];
-          // Receipts are Chapa-hosted (no PDF / API). Link any paid row that
-          // has a Chapa reference. Sandbox rows in sandbox mode get linked
-          // too — the test receipt is part of the demo experience and lets
-          // sales walk a principal through the full flow. Opens in a new tab
-          // so the principal returns to the paid UI here.
+          // Receipts are Chapa-hosted (no PDF / API). Link any paid row
+          // that has a Chapa reference. The URL pattern is the same for
+          // live and test transactions — Chapa routes by reference on
+          // their side. Opens in a new tab so the principal returns to
+          // the paid UI here.
           $receiptUrl = $s->status === 'paid'
               ? ChapaService::receiptUrlFor($s->provider_ref)
               : null;

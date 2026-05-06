@@ -66,11 +66,11 @@ final class ChapaService
     public const CHECKOUT_TTL_MINUTES = 50;
 
     /**
-     * Public hosted receipt page. Chapa exposes no API for receipts —
-     * this is the canonical URL principals (and the tax inspector) view.
-     * Path is keyed on Chapa's own reference ID, which we capture in
-     * subscriptions.provider_ref via verifyTransaction(). Sandbox refs
-     * point at test data and shouldn't be linked from the principal UI.
+     * Public hosted receipt page. Chapa exposes no API or PDF — this is
+     * the canonical URL principals (and the tax inspector) view, keyed
+     * on Chapa's own reference ID captured into subscriptions.provider_ref
+     * by verifyTransaction(). Same URL handles live and test references;
+     * Chapa routes them on their side.
      * https://developer.chapa.co/integrations/chapa-receipt
      */
     public const RECEIPT_URL_BASE = 'https://chapa.link/payment-receipt/';
