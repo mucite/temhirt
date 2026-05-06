@@ -181,6 +181,15 @@ final class ChapaService
                 'title' => mb_substr('Temhirt', 0, 16),
                 'description' => mb_substr($cleanDesc, 0, 50),
             ],
+            // Skip Chapa's in-flight receipt page so the principal lands
+            // straight back on /settings/billing after payment instead of
+            // sitting on a Chapa-hosted confirmation screen first. Our own
+            // post-payment UI shows the success banner + a receipt link to
+            // chapa.link/payment-receipt/{ref}, so the intermediate page
+            // is duplicate UX.
+            'meta' => [
+                'hide_receipt' => true,
+            ],
         ];
         if ($phone) {
             $payload['phone_number'] = $phone;

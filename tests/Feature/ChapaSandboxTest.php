@@ -215,6 +215,42 @@ class ChapaSandboxTest extends TestCase
         $this->assertFalse($chapa->verifyWebhookSignature($body, 'bogus'));
     }
 
+    public function test_initialize_payload_sets_hide_receipt_so_chapa_skips_in_flight_page(): void
+    {
+        // Without meta.hide_receipt, Chapa shows their own confirmation
+        // screen on checkout.chapa.co/checkout/(test-)payment-receipt/<ref>
+        // for several seconds before redirecting to our return_url. We
+        // already render the post-payment success banner + receipt link
+        // ourselves on /settings/billing, so the Chapa-hosted page is
+        // duplicate UX — the flag tells Chapa to skip it.
+        config(['services.chapa.secret_key' => 'CHASECK-LIVE-real']);
+
+        $ctx = $this->actingAsPrincipal();
+
+        $payload = null;
+        Http::fake([
+            'api.chapa.co/*' => function ($request) use (&$payload) {
+                $payload = $request->data();
+
+                return Http::response([
+                    'status' => 'success',
+                    'data' => ['checkout_url' => 'https://checkout.chapa.co/demo'],
+                ], 200);
+            },
+        ]);
+
+        app(ChapaService::class)->initialize(
+            $ctx['school']->id,
+            $ctx['user']->id,
+            'school',
+            'https://temhirt.test',
+        );
+
+        $this->assertNotNull($payload, 'initialize must POST to Chapa');
+        $this->assertSame(true, $payload['meta']['hide_receipt'] ?? null,
+            'meta.hide_receipt must be true so Chapa skips the in-flight receipt page');
+    }
+
     public function test_initialize_refuses_when_sandbox_key_missing(): void
     {
         config([
