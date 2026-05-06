@@ -69,21 +69,32 @@ final class ChapaService
      * Public hosted receipt page. Chapa exposes no API or PDF — this is
      * the canonical URL principals (and the tax inspector) view, keyed
      * on Chapa's own reference ID captured into subscriptions.provider_ref
-     * by verifyTransaction(). Same URL handles live and test references;
-     * Chapa routes them on their side.
+     * by verifyTransaction().
      * https://developer.chapa.co/integrations/chapa-receipt
      */
     public const RECEIPT_URL_BASE = 'https://chapa.link/payment-receipt/';
+
+    /**
+     * Sample receipt link Chapa publishes in their docs. Sandbox refs are
+     * not served by chapa.link/payment-receipt — they 404. In sandbox mode
+     * we hand back this sample so the demo flow ends on a real-looking
+     * receipt that actually loads. The principal sees what their live
+     * receipt will look like; the test transaction's data is irrelevant.
+     */
+    public const RECEIPT_SAMPLE_URL = 'https://chapa.link/payment-receipt/APQ1kcaiCZi2';
 
     /**
      * Build the public receipt URL for a successful transaction, or null
      * when the row has no Chapa reference. Callers decide whether to
      * render the link instead of displaying "null".
      */
-    public static function receiptUrlFor(?string $providerRef): ?string
+    public static function receiptUrlFor(?string $providerRef, bool $isSandbox = false): ?string
     {
         if ($providerRef === null || $providerRef === '') {
             return null;
+        }
+        if ($isSandbox) {
+            return self::RECEIPT_SAMPLE_URL;
         }
 
         return self::RECEIPT_URL_BASE.rawurlencode($providerRef);

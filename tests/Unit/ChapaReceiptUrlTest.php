@@ -13,14 +13,22 @@ use PHPUnit\Framework\TestCase;
  */
 class ChapaReceiptUrlTest extends TestCase
 {
-    public function test_builds_url_for_a_chapa_reference(): void
+    public function test_live_sub_builds_url_from_chapa_reference(): void
     {
-        // Per https://developer.chapa.co/integrations/chapa-receipt — same
-        // URL pattern handles live and test references; Chapa routes them
-        // on their side.
         $this->assertSame(
             'https://chapa.link/payment-receipt/APQ1kcaiCZi2',
             ChapaService::receiptUrlFor('APQ1kcaiCZi2'),
+        );
+    }
+
+    public function test_sandbox_sub_returns_the_sample_receipt_url(): void
+    {
+        // Sandbox refs aren't served by chapa.link/payment-receipt — they
+        // 404. Demo flows must land on the docs sample so the principal
+        // sees a real-looking receipt instead of a broken page.
+        $this->assertSame(
+            ChapaService::RECEIPT_SAMPLE_URL,
+            ChapaService::receiptUrlFor('TEST-SANDBOX-REF', isSandbox: true),
         );
     }
 
@@ -28,9 +36,10 @@ class ChapaReceiptUrlTest extends TestCase
     {
         $this->assertNull(ChapaService::receiptUrlFor(null));
         $this->assertNull(ChapaService::receiptUrlFor(''));
+        $this->assertNull(ChapaService::receiptUrlFor(null, isSandbox: true));
     }
 
-    public function test_url_encodes_unusual_characters(): void
+    public function test_live_url_encodes_unusual_characters(): void
     {
         // Chapa references are alphanumeric in practice, but the helper
         // shouldn't break if anything weird ever lands in provider_ref —

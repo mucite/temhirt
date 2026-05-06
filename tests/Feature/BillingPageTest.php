@@ -127,10 +127,11 @@ class BillingPageTest extends TestCase
         // Single sandbox banner up top.
         $this->assertSame(1, substr_count($response->getContent(), __('bill.sandbox.banner')));
 
-        // Sandbox row's receipt link is rendered — Chapa routes test refs
-        // on their side using the same canonical URL.
+        // Sandbox row links to the docs sample receipt — chapa.link doesn't
+        // serve sandbox refs, so a link built from $sandboxRef would 404.
         $response->assertSee(__('bill.history.viewReceipt'))
-            ->assertSee(ChapaService::receiptUrlFor($sandboxRef), false);
+            ->assertSee(ChapaService::RECEIPT_SAMPLE_URL, false)
+            ->assertDontSee('chapa.link/payment-receipt/'.$sandboxRef, false);
 
         // Live row from the prior period is hidden — no leakage.
         $response->assertDontSee(ChapaService::receiptUrlFor($liveRef), false);
