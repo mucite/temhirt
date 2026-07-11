@@ -33,6 +33,20 @@ class AuthSchool
 
     public const LANG_COOKIE = 'tmh_ui_lang';
 
+    public const SUPPORTED_UI_LANGS = ['am', 'en'];
+
+    /**
+     * Default UI language when no cookie is set. Driven by APP_LOCALE
+     * (config/app.php → locale). Falls back to 'en' if APP_LOCALE is
+     * set to something we don't ship translations for.
+     */
+    public static function defaultUiLang(): string
+    {
+        $locale = config('app.locale');
+
+        return in_array($locale, self::SUPPORTED_UI_LANGS, true) ? $locale : 'en';
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         $sessionId = $request->cookie(self::SESSION_COOKIE);
@@ -142,10 +156,10 @@ class AuthSchool
             $active = $available->firstWhere('is_primary', 1) ?? $available->first();
         }
 
-        // UI language — default Amharic.
-        $uiLang = in_array($request->cookie(self::LANG_COOKIE), ['am', 'en'], true)
+        // UI language — cookie override, else APP_LOCALE default.
+        $uiLang = in_array($request->cookie(self::LANG_COOKIE), self::SUPPORTED_UI_LANGS, true)
             ? $request->cookie(self::LANG_COOKIE)
-            : 'am';
+            : self::defaultUiLang();
         app()->setLocale($uiLang);
 
         // Share + attribute.

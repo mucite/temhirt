@@ -16,7 +16,7 @@ class GuestUiLang
     {
         $lang = in_array($request->cookie(AuthSchool::LANG_COOKIE), ['am', 'en'], true)
             ? $request->cookie(AuthSchool::LANG_COOKIE)
-            : 'am';
+            : AuthSchool::defaultUiLang();
         app()->setLocale($lang);
         view()->share('uiLang', $lang);
 
