@@ -89,12 +89,13 @@ Route::view('/dpa', 'legal.dpa')->name('legal.dpa');
 //   join/{token}    : 5/min  → token-guess + invite spam
 Route::middleware('guest')->group(function () {
     Route::view('/login', 'auth.login')->name('login');
-    // throttle:10,1 = 10 attempts/min per IP. Tight enough to slow a
-    // single-source brute force, loose enough that a real user
-    // mistyping their password twice then refreshing doesn't hit
-    // the 429 page. The hard security gate against credential
-    // stuffing is PasswordAttemptLimiter (per-email, 5/15min).
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    // throttle:login = named limiter (see AppServiceProvider), keyed by
+    // IP + submitted email at 20/min. Per-IP-alone was too tight for
+    // schools behind one shared NAT IP — the morning login rush tripped
+    // a single 10/min bucket for the whole staff. The hard security gate
+    // against credential stuffing is PasswordAttemptLimiter (per-email,
+    // 5/15min).
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
     // Slug carries the high-intent keywords ("school SMS", "Ethiopia") for
     // Bing/Google ranking. The legacy /signup path 301s here so existing

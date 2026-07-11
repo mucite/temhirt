@@ -7,7 +7,10 @@ use App\Services\Sms\AfroGateway;
 use App\Services\Sms\NullGateway;
 use App\Services\Sms\SmsGateway;
 use App\Services\SmsService;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -69,6 +72,20 @@ class AppServiceProvider extends ServiceProvider
                 'tmh_ui_lang',
                 'tmh-theme',     // client-side localStorage mirror, not sensitive
             ]);
+        });
+
+        // Login throttle, keyed by IP *and* submitted email — not IP alone.
+        // A whole school shares one NAT public IP; a bare per-IP cap turns
+        // the 8am login rush (many teachers on one office router) into a
+        // 429 for everyone once ~10 requests land in a minute. Folding the
+        // email into the key means one person's retries never eat another
+        // colleague's budget, so the ceiling can be generous. The real
+        // per-account brute-force gate is PasswordAttemptLimiter (5/15min
+        // per email); this limiter only exists to blunt raw request floods.
+        RateLimiter::for('login', function (Request $request) {
+            $email = strtolower((string) $request->input('email', ''));
+
+            return Limit::perMinute(20)->by($request->ip().'|'.$email);
         });
 
         // Force HTTPS URL generation when behind a TLS-terminating proxy
