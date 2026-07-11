@@ -1,65 +1,57 @@
-# Temhirt — production deployment runbook
+# Temhirt — production deployment runbook (Laravel Cloud)
 
-This is the human-readable companion to `deploy.sh`. The script handles
-re-deploys (pull, composer, migrate, clear caches, restart workers).
-This file walks through the *first* deploy on a fresh host.
+This walks through deploying Temhirt on **Laravel Cloud**. The platform
+owns the host mechanics that used to live here — PHP runtime, MySQL,
+nginx/SSL, the queue worker, the scheduler, and deploys. You configure
+them in the Cloud dashboard, not on a box you SSH into.
 
----
-
-## 0. Prereqs (one-time on the host)
-
-- PHP 8.3+ with extensions: `pdo_mysql`, `mbstring`, `intl`, `bcmath`, `xml`, `curl`, `zip`, `openssl`, `tokenizer`, `fileinfo`
-- MySQL 8 or MariaDB 10.6+
-- Composer 2
-- Node 20 + npm
-- nginx (or Apache) + Certbot for SSL
-- Supervisor (queue worker) + cron (scheduler)
-
-The app does no image processing, so `gd`/`imagick` aren't required.
-
-```bash
-php -v          # 8.3.x or higher
-composer -V     # 2.x
-mysql --version # 8.x or MariaDB 10.6+
-node -v         # 20.x or higher
-```
+> **Migrating off the old Plesk/self-host runbook?** The self-hosted
+> setup (nginx vhost, certbot, supervisor, crontab, `deploy.sh`,
+> cron-job.org tick) is fully superseded on Cloud — see §9. `deploy.sh`
+> and the `/internal/cron-tick` route stay in the repo only as a
+> self-host fallback; neither runs on Cloud.
 
 ---
 
-## 1. Database
+## 0. Prereqs
 
-```sql
-CREATE DATABASE temhirt CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'temhirt'@'%' IDENTIFIED BY 'STRONG_PASSWORD_HERE';
-GRANT ALL PRIVILEGES ON temhirt.* TO 'temhirt'@'%';
-FLUSH PRIVILEGES;
-```
-
-Note the host, port, username, password — you'll paste them into `.env` next.
+None on your machine beyond a Laravel Cloud account with the repo
+connected. Cloud provisions PHP 8.3+, MySQL 8, Node, and the web server.
+The app does no image processing, so no `gd`/`imagick` extension work.
 
 ---
 
-## 2. Code + .env
+## 1. Create the project + environment
 
-```bash
-git clone <repo-url> /var/www/temhirt
-cd /var/www/temhirt
-cp .env.example .env
-nano .env
-```
+1. Cloud dashboard → **New Project** → connect the GitHub repo.
+2. Create a **production** environment on the branch you deploy from
+   (`main`).
+3. Add a **MySQL** database resource to the environment. Cloud injects
+   `DB_*` automatically — do **not** set those by hand.
 
-In `.env`, change every line marked `# PROD:` to its production value.
-Critical ones:
+No Redis needed today — cache runs on the database, framework session on
+the `cookie` driver (see §3). Redis is the eventual upgrade, not a launch
+requirement.
+
+---
+
+## 2. Environment variables
+
+Set these in the Cloud dashboard (**Environment → Variables**), not in a
+`.env` file. `DB_*` are injected by the managed database; everything
+below is yours to fill. Every value marked below is required for prod.
 
 | Var | Value |
 |---|---|
 | `APP_ENV` | `production` |
 | `APP_DEBUG` | `false` (NEVER `true` in prod — leaks stack traces + secrets) |
 | `APP_URL` | `https://your-domain.com` |
-| `APP_KEY` | run `php artisan key:generate` |
+| `APP_KEY` | generate once (`php artisan key:generate --show`) and paste the `base64:…` value |
+| `LOG_CHANNEL` | `stderr` (Cloud captures stdout/stderr as logs — see §8) |
 | `LOG_LEVEL` | `error` (or `warning`) |
-| `LOG_CHANNEL` | `daily` (rotates files) |
-| `DB_HOST` / `DB_PORT` / `DB_DATABASE` / `DB_USERNAME` / `DB_PASSWORD` | from step 1 |
+| `QUEUE_CONNECTION` | **`cloud`** — the managed queue. See §4 |
+| `CACHE_STORE` | `database` (NOT `file` — see §3) |
+| `SESSION_DRIVER` | `cookie` (NOT `file` — see §3) |
 | `SMS_DRIVER` | `afromessage` |
 | `SMS_API_KEY` | live AfroMessage API key (JWT — identifier is embedded) |
 | `SMS_SENDER` | your registered sender ID (e.g., `TEMHIRT`) |
@@ -76,326 +68,272 @@ Critical ones:
 | `SMS_SEND_START_TIME` | `06:00` — daily SMS window start (Addis Ababa) |
 | `SMS_SEND_END_TIME` | `21:00` — daily SMS window end |
 | `SMS_EVENING_PUSH_TIME` | `17:00` — grade + teacher-note SMS hold until this hour so parents read them when the student is home |
-| `SMS_RETENTION_DAYS` | `90` — how long the SMS audit log keeps each row |
+| `SMS_RETENTION_DAYS` | `365` — how long the SMS audit log keeps each row |
+| `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` | first-seed super-admin (see §5); set before the first deploy or you get the `info@easymaz.com / changeme123` default |
 
-Then:
-
-```bash
-chmod 600 .env
-chown www-data:www-data .env
-```
-
-`.env` should be **owner-only** (`600`). On hosts where PHP-FPM runs as
-a different user than the file owner (some shared/Plesk setups), fall
-back to `chmod 640 .env` with the FPM group as group-owner. Never
-commit `.env` and never make it world-readable (`644`).
+Leave `CRON_TICK_TOKEN` **unset** — the `/internal/cron-tick` HTTP route
+is a self-host fallback and self-disables when the token is empty. Cloud
+runs the scheduler natively (§6).
 
 ---
 
-## 3. Build
+## 3. Cache & session — do NOT use the `file` driver on Cloud
+
+Cloud runs the app across **multiple ephemeral instances**. Local disk
+is per-instance and wiped on every deploy, so `file` cache/session is
+actively wrong here — two failure modes:
+
+- **`CACHE_STORE=file`** → the billing-reminder idempotency guard
+  (`Cache::has(...)` in `routes/console.php`) can't see a key another
+  instance wrote, so a school can get the **same reminder SMS twice**.
+  Rate-limit buckets and other cache keys also fragment per instance.
+- **`SESSION_DRIVER=file`** → framework sessions (CSRF tokens, flash
+  messages) live on one instance; a follow-up request routed to another
+  instance fails CSRF validation and form POSTs 419 intermittently.
+
+  > Login itself is unaffected — Temhirt's auth is a **custom** DB-backed
+  > session (the `sessions` table + `AuthSchool` middleware), not the
+  > framework session store. Only CSRF/flash ride `SESSION_DRIVER`.
+
+Fix — no Redis required:
+
+- **`CACHE_STORE=database`.** Every instance shares one atomic view via
+  the `cache` + `cache_locks` tables (migration
+  `2026_07_11_000001_create_cache_table.php`). This also backs the
+  `->onOneServer()` scheduler locks. Redis is the eventual upgrade for
+  throughput, but the database store is correct and needs no new infra.
+- **`SESSION_DRIVER=cookie`.** Stateless, instance-safe, no store —
+  framework CSRF/flash ride an encrypted client cookie.
+
+  > **Do not** use `SESSION_DRIVER=database`. Its default table is
+  > `sessions`, which collides with this app's **custom** `sessions`
+  > table (columns `chapa_checkout_until`, `last_activity_at`, …). The
+  > `cookie` driver avoids the table entirely.
+
+The `prune-file-cache` / `prune-file-sessions` scheduled tasks in
+`routes/console.php` become no-ops off the file driver (they check
+`is_dir` and return) — harmless, no change needed.
+
+---
+
+## 4. Queue worker (managed)
+
+The queue handles `BroadcastAnnouncementSms`, `SendPerRecipientSms`, the
+urgent per-student note path, deferred after-hours SMS, and a few
+cron-driven sweeps. Without a worker draining it, every queued SMS sits
+indefinitely.
+
+On Cloud this is a **managed background process**, not a cron tick and
+not an in-process drain. In the dashboard (**Compute → Worker / Process**)
+add:
+
+```
+php artisan queue:work cloud --queue=default --tries=3 --backoff=10
+```
+
+- `cloud` is the connection Cloud provisions (SQS-backed) — this is why
+  `aws/aws-sdk-php` is a dependency and why Laravel ≥ 12.60.2 is required.
+- **Dispatch and worker must agree on `cloud`.** Jobs are dispatched with
+  the default connection, so `QUEUE_CONNECTION=cloud` (§2) is what routes
+  them onto the queue this worker watches. If prod stays on `database`,
+  the worker polls an empty SQS queue and SMS never sends.
+- Cloud keeps the process alive, restarts it on crash, and cycles it on
+  every deploy — no `queue:restart`, no supervisor, no cron tick.
+
+> There is **no** in-process `queue:work` drain in `routes/console.php`
+> anymore. The old Plesk model forked one on each cron tick because the
+> host had no shell; under a managed worker that would be a second
+> consumer racing for the same jobs. Exactly one worker — the managed
+> one.
+
+For local dev (`QUEUE_CONNECTION=database`), run a worker yourself:
+`php artisan queue:work` alongside `php artisan serve`.
+
+---
+
+## 5. Build, deploy & seed
+
+Configure **Deploy commands** in the environment (dashboard → Deploy).
+Cloud runs them on every push to the environment's branch:
 
 ```bash
 composer install --no-dev --optimize-autoloader --no-interaction
-npm ci --prefer-offline --no-audit
-npm run build
 php artisan migrate --force
-
-# Seed ONLY the platform super-admin in production. The demo school
-# (Bole Primary) is auto-skipped when APP_ENV=production. Set
-# INITIAL_ADMIN_EMAIL + INITIAL_ADMIN_PASSWORD in .env first if you
-# don't want the default "info@easymaz.com / changeme123" credential
-# baked in.
-php artisan db:seed --force
+php artisan db:seed --force        # first deploy only — see note
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
-chown -R www-data:www-data storage bootstrap/cache
-chmod -R 775 storage bootstrap/cache
 ```
 
----
+Front-end assets build automatically from `package.json` (Cloud runs
+`npm ci && npm run build`); no manual step.
 
-## 4. nginx + SSL
+**Seeding**: `db:seed --force` runs `PlatformAdminSeeder`, which is
+idempotent — it seeds the platform super-admin once and never overwrites
+an existing password on re-run. The demo school (Bole Primary) is
+auto-skipped when `APP_ENV=production`. Set `INITIAL_ADMIN_EMAIL` +
+`INITIAL_ADMIN_PASSWORD` (§2) **before** the first deploy so the default
+`info@easymaz.com / changeme123` credential isn't baked in. Safe to leave
+`db:seed --force` in the deploy command permanently (idempotent), or drop
+it after the first successful deploy.
 
-`/etc/nginx/sites-available/temhirt`:
-
-```nginx
-server {
-    listen 80;
-    server_name your-domain.com www.your-domain.com;
-    return 301 https://your-domain.com$request_uri;
-}
-
-server {
-    listen 443 ssl http2;
-    server_name your-domain.com;
-    root /var/www/temhirt/public;
-    index index.php;
-
-    # SSL — issued by certbot below
-    ssl_certificate     /etc/letsencrypt/live/your-domain.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/your-domain.com/privkey.pem;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_ciphers HIGH:!aNULL:!MD5;
-    ssl_prefer_server_ciphers on;
-
-    client_max_body_size 16M;    # matches post_max_size in php.ini; CSV uploads ≤ 8M, headroom for headers
-
-    add_header X-Robots-Tag "noindex" always;     # remove once you want public SEO
-    location / { try_files $uri $uri/ /index.php?$query_string; }
-    location ~ \.php$ {
-        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
-        fastcgi_index index.php;
-        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
-        include fastcgi_params;
-    }
-    location ~ /\.(?!well-known) { deny all; }
-}
-```
+Add more admin users any time from a Cloud shell / one-off command:
 
 ```bash
-ln -s /etc/nginx/sites-available/temhirt /etc/nginx/sites-enabled/
-nginx -t && systemctl reload nginx
-certbot --nginx -d your-domain.com -d www.your-domain.com
+php artisan admin:create sales@temhirt.et --name="Name" --phone=0961012166
+php artisan admin:create founder@temhirt.et --super --name="Name" --phone=0911000000
 ```
+
+Defaults to the `sales` role; `--super` for super-admin. First login
+forces 2FA enrollment at `/admin/security`.
 
 ---
 
-## 5. Queue worker
+## 6. Scheduler (managed)
 
-The queue handles `BroadcastAnnouncementSms`, `SendPerRecipientSms`,
-the urgent per-student note path, and a few cron-driven sweeps.
-Without something draining it, every queued SMS sits indefinitely.
+Enable the **Scheduler** toggle on the environment. Cloud invokes
+`schedule:run` every minute for you — no crontab, no cron-job.org tick,
+no `/internal/cron-tick`.
 
-The default production model is the **cron-job.org HTTP-tick** — see
-section 6. The drain happens in-process inside `schedule:run`:
+This drives the daily/hourly tasks defined in `routes/console.php`:
+prune expired sessions / stale invites / reset tokens / stale drafts,
+SMS retention prune (03:00 Africa/Addis_Ababa), billing reminders (08:00),
+stale-Chapa-checkout cancel (hourly), deferred-SMS delivery (every 5 min
+in the send window), and `queue:prune-failed`.
 
-```php
-// routes/console.php — drain-queue
-Schedule::call(function () {
-    Artisan::call('queue:work', [
-        '--stop-when-empty' => true,
-        '--max-time' => 20,
-        '--tries' => 3,
-        '--backoff' => 10,
-    ]);
-})->everyMinute()->name('drain-queue')->withoutOverlapping(60);
-```
-
-That's why no separate `queue:work` daemon is needed on Plesk — every
-1-minute tick from cron-job.org runs `schedule:run`, which kicks
-this in-process worker for up to 20 seconds, then exits cleanly.
-After every deploy, `deploy.sh` runs `php artisan queue:restart` so
-the next in-process tick picks up new code.
-
-### 5a. Linux server with supervisor (alternative — only when you control the host)
-
-If you're NOT on Plesk and have shell + supervisor access, run a
-real long-lived worker. It's strictly faster than the cron-tick
-model because the worker doesn't tear down PHP between ticks.
-
-`/etc/supervisor/conf.d/temhirt-queue.conf`:
-
-```ini
-[program:temhirt-queue]
-process_name=%(program_name)s_%(process_num)02d
-command=php /var/www/temhirt/artisan queue:work --sleep=3 --tries=3 --max-time=3600
-autostart=true
-autorestart=true
-user=www-data
-numprocs=2
-redirect_stderr=true
-stdout_logfile=/var/www/temhirt/storage/logs/queue.log
-stopwaitsecs=3600
-```
-
-`numprocs=2` gives you two parallel workers — doubles bulk-SMS
-throughput on a 300-recipient broadcast for zero code change. When
-this mode is active, **comment out the `drain-queue` schedule in
-`routes/console.php`** so the supervisor workers and cron ticks
-don't both claim jobs.
-
-```bash
-supervisorctl reread
-supervisorctl update
-supervisorctl start temhirt-queue:*
-```
-
-### 5b. Plesk hosts (the actual production setup)
-
-Plesk doesn't give tenants `supervisord` and Plesk's own Scheduled
-Tasks are flaky on shared hosting (variable lag, surprise quotas).
-The reliable pattern is to make an off-host service tick the
-`/internal/cron-tick` HTTPS endpoint every minute. See section 6.
-
-**To increase queue throughput** on this model, the lever is the
-cron tick frequency, not parallel workers:
-
-| Need | Change |
-|---|---|
-| Default — covers <30 schools | cron-job.org every 1 min, `withoutOverlapping(60)` |
-| 30–80 schools, occasional backlog | cron-job.org every 30s, lower `withoutOverlapping(30)` |
-| 80+ schools, real-time SMS | move off Plesk to a host that allows supervisor (see 5a) |
-
-Don't run two cron-job.org pings to the same `cron-tick` URL hoping
-for parallelism — `withoutOverlapping` collapses the second to a
-no-op. Lower the `withoutOverlapping` window instead.
+`->onOneServer()` on each task keeps a single-run guarantee even if Cloud
+scales the scheduler across instances — leave it in place. It relies on a
+shared cache lock, which is another reason `CACHE_STORE` must be
+`database`, not `file` (§3).
 
 ---
 
-## 6. Scheduler (cron)
+## 7. Storage retention
 
-```bash
-sudo crontab -u www-data -e
-```
+**SMS log auto-prunes after 365 days by default.** `sms_messages` is the
+fastest-growing table (one row per recipient per send). At ~1,900
+SMS/school/month, 12 months × 10 schools is ~228K rows ≈ ~80 MB.
 
-Add:
+Configurable via `SMS_RETENTION_DAYS` (default 365). The prune runs daily
+at 03:00 Africa/Addis_Ababa and chunk-deletes (5,000 rows/pass) so a
+first run on a year of legacy data doesn't lock the table.
 
-```
-* * * * * cd /var/www/temhirt && php artisan schedule:run >> /dev/null 2>&1
-```
-
-This single line drives the daily tasks: prune expired sessions, prune
-stale invites, prune stale drafts, billing reminders (8am
-Africa/Addis_Ababa), and `queue:prune-failed`.
-
----
-
-## 6.5. Storage retention
-
-**SMS log auto-prunes after 90 days by default.** `sms_messages` is
-the fastest-growing table (one row per recipient per send). At 1,900
-SMS/school/month, 90 days × 10 schools is ~570K rows ≈ 200 MB.
-
-Configurable via `SMS_RETENTION_DAYS` in `.env` (default 90). Bump to
-365 if your privacy policy or contracts require it (and you have the
-disk to back it). The prune runs daily at 03:00 Africa/Addis_Ababa
-and chunk-deletes (5,000 rows per pass) so a first run on a year of
-legacy data doesn't lock the table.
-
-**Other tables auto-prune already**:
-- `sessions` — daily, expired or idle past `IDLE_MINUTES`
-- `password_reset_tokens` — daily, expired
-- `invites` — daily, stale + expired > 7 days
-- `announcements` (drafts only) — daily, > 24h old
-- `failed_jobs` — daily via Laravel's `queue:prune-failed`, > 30 days
+**Other tables auto-prune already** (daily, via the scheduler):
+- `sessions` — expired or idle past `IDLE_MINUTES`
+- `password_reset_tokens` — expired
+- `invites` — stale + expired > 7 days
+- `announcements` (drafts only) — > 24h old
+- `failed_jobs` — `queue:prune-failed`, > 30 days
 
 **Tables that DON'T auto-prune** (they're the school's record):
-- `students`, `attendance`, `grades`, `subscriptions`, `schools`, `users`
+`students`, `attendance`, `grades`, `subscriptions`, `schools`, `users`.
+Shed academic-record rows only manually, after checking with the school.
 
-If you ever need to shed academic-record rows (e.g., 5-year-old
-attendance for a graduated student), do it manually in tinker after
-checking with the school. Don't auto-delete student data.
-
-**Inspect storage at any time:**
-```bash
-php artisan db:size
-```
-Shows each table's row count + on-disk size + total. Run before/after
-deploys to spot unexpected growth.
-
-## 7. Backups
-
-`/usr/local/bin/temhirt-backup.sh` — runs nightly via cron:
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-DEST=/var/backups/temhirt
-DATE=$(date +%F)
-mkdir -p "$DEST"
-
-# Read DB creds from .env without exposing them in the cron log.
-source <(grep -E '^DB_(DATABASE|USERNAME|PASSWORD|HOST|PORT)=' /var/www/temhirt/.env | sed 's/^/export /')
-mysqldump \
-  --host="$DB_HOST" --port="${DB_PORT:-3306}" \
-  --user="$DB_USERNAME" --password="$DB_PASSWORD" \
-  --single-transaction --routines --triggers \
-  "$DB_DATABASE" | gzip > "$DEST/${DB_DATABASE}-${DATE}.sql.gz"
-
-# Keep 14 daily backups, delete older.
-find "$DEST" -name "*.sql.gz" -mtime +14 -delete
-```
-
-```bash
-chmod 750 /usr/local/bin/temhirt-backup.sh
-```
-
-Cron line:
-
-```
-30 2 * * * /usr/local/bin/temhirt-backup.sh
-```
-
-If the host has rsync/rclone access to off-site storage (Backblaze B2,
-S3, even a second VPS), tail this with an `rclone copy "$DEST"
-remote:temhirt-backups/` line so a host failure doesn't lose the data.
+**Inspect storage:** `php artisan db:size` (from a Cloud shell) shows each
+table's row count + on-disk size + total.
 
 ---
 
-## 8. Smoke test
+## 8. Domains, SSL, logs & backups (managed)
 
-After everything's up:
+- **Domain + SSL**: add the domain under the environment; Cloud issues
+  and renews the certificate. Point your DNS at the target Cloud gives
+  you. No nginx vhost, no certbot.
+- **Logs**: `LOG_CHANNEL=stderr` streams into Cloud's log viewer. No
+  file rotation to manage; there's no persistent `storage/logs` on an
+  ephemeral instance.
+- **Backups**: the managed MySQL resource is backed up by Cloud — set the
+  retention/schedule on the database resource. No `mysqldump` cron.
+
+---
+
+## 9. What the old self-host runbook did — and its Cloud equivalent
+
+| Old (Plesk / self-host) | Cloud |
+|---|---|
+| nginx vhost + certbot SSL | Domain + auto SSL on the environment (§8) |
+| Supervisor `queue:work` daemon | Managed worker process (§4) |
+| cron-job.org → `/internal/cron-tick` → `schedule:run` | Scheduler toggle (§6) |
+| In-process `drain-queue` schedule | **Removed** — managed worker drains (§4) |
+| `deploy.sh` (down, composer, migrate, cache, `queue:restart`, up) | Deploy commands (§5); Cloud cycles workers itself |
+| `mysqldump` nightly cron | Managed DB backups (§8) |
+| `CACHE_STORE=file` / `SESSION_DRIVER=file` | `database` / `cookie` (§3) |
+| `.env` on host (chmod 600) | Dashboard environment variables (§2) |
+
+`deploy.sh` and the `/internal/cron-tick` route remain in the repo for
+anyone running a self-hosted box; they are inert on Cloud.
+
+---
+
+## 10. Smoke test
+
+After the first deploy:
 
 1. `https://your-domain.com/` — landing page renders
 2. `https://your-domain.com/up` — Laravel health endpoint, returns 200
 3. `https://your-domain.com/login` — login form
-4. Sign in as super-admin (`info@easymaz.com / changeme123`) → land on `/admin` → set up 2FA → save recovery codes
+4. Sign in as super-admin (from §2/§5) → land on `/admin` → set up 2FA →
+   save recovery codes
 5. **Change the super-admin password immediately** in `/admin/account`
-6. `php artisan school:list-pending` from the host → should show 0
-7. `php artisan tinker --execute="echo BillingGate::status('demo-school')['state'];"` → `paid_active`
-8. Send a test SMS to your own phone via `php artisan tinker`:
+   (if you used the default credential)
+6. `php artisan school:list-pending` (Cloud shell) → should show 0
+7. `php artisan tinker --execute="echo BillingGate::status('demo-school')['state'];"`
+   → `paid_active` (only if a demo school exists; skipped in prod seed)
+8. Send a test SMS to your own phone:
    ```
    app(SmsService::class)->send('demo-school', 'Test', '0911000111', 'phone_otp', ['code'=>'000000','schoolName'=>'Demo'], 'am')
    ```
-   Confirm it arrives.
-9. Run a real Chapa **live** transaction at the lowest amount they allow (~10 ETB). Confirm webhook arrives + subscription marks paid.
+   Confirm it arrives — this exercises the whole dispatch → **managed
+   worker** → gateway path, so it also proves `QUEUE_CONNECTION=cloud`
+   and the worker are wired correctly.
+9. Run a real Chapa **live** transaction at the lowest amount allowed
+   (~10 ETB). Confirm the webhook arrives + subscription marks paid.
 
 ---
 
-## 9. After go-live
+## 11. After go-live
 
-- Watch `storage/logs/laravel-*.log` for the first hour
+- Watch the Cloud log viewer for the first hour
 - `php artisan queue:failed` should stay empty
-- `https://your-domain.com/admin` shows the SMS-volume readout — refresh occasionally, watch for unexpected spikes
-- If anything looks wrong: `php artisan down --render="errors::503"` to put up the maintenance page while you fix it
+- `https://your-domain.com/admin` shows the SMS-volume readout — watch
+  for unexpected spikes
+- If anything looks wrong: `php artisan down --render="errors::503"`
+  (or Cloud's maintenance toggle) while you fix it
 
-## 10. Rollback
+---
 
-A bad deploy can be rolled back by:
+## 12. Rollback
 
-```bash
-git reset --hard <previous-commit>
-./deploy.sh
-```
+Redeploy the previous commit from the Cloud dashboard (**Deployments →
+pick a green deploy → Redeploy**), or push a revert to the branch.
 
-Migrations are not rolled back automatically. If a migration was
-problem-causing, `php artisan migrate:rollback --step=1` will reverse
-the last batch — but **always restore from a backup if you're unsure**;
-data loss is worse than downtime.
+Migrations are **not** rolled back automatically. If a migration caused
+the problem, `php artisan migrate:rollback --step=1` reverses the last
+batch — but **restore from a DB backup if you're unsure**; data loss is
+worse than downtime.
 
 ---
 
 ## Common questions
 
 **A school says they didn't get an SMS.**
-Check `Settings → SMS Log` (as the principal) or `/admin/schools/{id}` (as
-super-admin) for the row. The `error_message` field tells you why
+Check `Settings → SMS Log` (as the principal) or `/admin/schools/{id}`
+(as super-admin) for the row. The `error_message` field tells you why
 (quiet hour, billing inactive, gateway error, invalid phone).
 
 **Chapa webhook keeps failing.**
-Verify `CHAPA_WEBHOOK_SECRET` in `.env` matches what's in the Chapa
-dashboard. The webhook URL in Chapa must be
-`https://your-domain.com/api/webhooks/chapa` (HTTPS, no trailing slash).
+Verify `CHAPA_WEBHOOK_SECRET` matches the Chapa dashboard. The webhook
+URL in Chapa must be `https://your-domain.com/api/webhooks/chapa`
+(HTTPS, no trailing slash).
 
-**Cron isn't running daily tasks.**
-Check `crontab -u www-data -l`. The line must be present and
-`schedule:run` must execute every minute. Run
-`php artisan schedule:list` to see what's scheduled and when each
-runs next.
+**Scheduled tasks aren't running.**
+Confirm the Scheduler toggle is on for the environment (§6). Run
+`php artisan schedule:list` from a Cloud shell to see what's scheduled
+and when each runs next.
 
-**Queue worker is dead.**
-`supervisorctl status temhirt-queue:*`. If FATAL, check
-`storage/logs/queue.log` for the cause — usually a missing env var or a
-bad migration. Restart with `supervisorctl restart temhirt-queue:*`.
+**Queued SMS is piling up / not sending.**
+Confirm the worker process is running (dashboard → Compute) with command
+`queue:work cloud …`, and that `QUEUE_CONNECTION=cloud`. A worker on
+`cloud` while dispatch is on `database` (or vice-versa) is the usual
+cause — the two must match (§4). Check `php artisan queue:failed` for
+jobs that erred out.

@@ -218,23 +218,16 @@ Schedule::call(function () {
     });
 })->hourly()->name('cancel-stale-checkouts')->onOneServer();
 
-// Drain the queue every minute. Runs IN-PROCESS via Artisan::call —
-// not Schedule::command — because the host (Plesk shared, no shell)
-// can't fork a child PHP process via Symfony\Process, which is what
-// Schedule::command would try to do (exit code 255). Artisan::call
-// stays inside the current PHP process, so no proc_open is needed.
+// The queue is drained by a dedicated long-lived worker, NOT by this
+// scheduler. On Laravel Cloud that's a managed background process
+// running `queue:work cloud --queue=default` (see DEPLOY.md §4); in
+// local dev, run `php artisan queue:work` alongside `serve`.
 //
-// We hit the same one-tick budget cron-job.org gives us via the public
-// /internal/cron-tick route, so --max-time stays comfortably under
-// PHP-FPM's default 30s execution cap with headroom.
-Schedule::call(function () {
-    Artisan::call('queue:work', [
-        '--stop-when-empty' => true,
-        '--max-time' => 20,
-        '--tries' => 3,
-        '--backoff' => 10,
-    ]);
-})->everyMinute()->name('drain-queue')->withoutOverlapping(60)->onOneServer();
+// There is deliberately NO in-process `queue:work` drain here anymore.
+// The old Plesk model forked one via Artisan::call on every cron tick
+// because the host had no shell/supervisor. Under a managed worker that
+// would be a SECOND consumer on the same queue — two workers racing for
+// the same jobs. Keep exactly one worker; let it be the managed one.
 
 // Deliver SMS rows that were deferred by the after-hours quiet gate.
 // SmsService::send() writes status='scheduled' + scheduled_for=next 06:00
