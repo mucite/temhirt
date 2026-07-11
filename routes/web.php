@@ -116,8 +116,13 @@ Route::middleware('guest')->group(function () {
     // 2FA challenge — accessible to logged-out users mid-login (the cached
     // pending-state proves they passed the password step).
     Route::get('/two-factor', [TwoFactorController::class, 'showChallenge'])->name('two-factor.challenge');
+    // throttle:two-factor = named limiter (see AppServiceProvider), keyed by
+    // the pending account (user_id) at 8/5min — not IP. Per-IP-alone was the
+    // same shared-NAT trap as login: a school on one router 429'd the whole
+    // staff. Keying on the account also keeps this as a real TOTP brute-force
+    // gate (it's the only one) across rotating source IPs.
     Route::post('/two-factor', [TwoFactorController::class, 'submitChallenge'])
-        ->middleware('throttle:8,5');
+        ->middleware('throttle:two-factor');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])

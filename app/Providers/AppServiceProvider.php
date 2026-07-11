@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\TwoFactorController;
 use App\Services\ChapaService;
 use App\Services\Sms\AfroGateway;
 use App\Services\Sms\NullGateway;
@@ -10,6 +11,7 @@ use App\Services\SmsService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -86,6 +88,26 @@ class AppServiceProvider extends ServiceProvider
             $email = strtolower((string) $request->input('email', ''));
 
             return Limit::perMinute(20)->by($request->ip().'|'.$email);
+        });
+
+        // 2FA challenge throttle, keyed by the *account being challenged* — not
+        // IP. Same shared-NAT trap as login: a whole school on one office
+        // router shares a public IP, so a bare per-IP cap (the old
+        // throttle:8,5) turned a couple of admins doing their morning 2FA into
+        // a 429 for the whole building. But unlike login, this limiter IS the
+        // TOTP brute-force gate — there's no separate PasswordAttemptLimiter
+        // behind it — so it must key on the account, not the source. The
+        // pending-login cache record (TwoFactorController::pendingKey, itself
+        // keyed by IP+UA) carries the user_id mid-challenge; fold that in so
+        // every admin gets their own 8-per-5-min budget while the per-account
+        // ceiling that stops code-guessing stays intact even across rotating
+        // IPs. Fall back to IP+UA when there's no pending record (expired /
+        // direct hit) rather than dumping everyone into one global bucket.
+        RateLimiter::for('two-factor', function (Request $request) {
+            $pending = Cache::get(TwoFactorController::pendingKey($request));
+            $who = $pending['user_id'] ?? 'anon:'.sha1($request->ip().'|'.$request->userAgent());
+
+            return Limit::perMinutes(5, 8)->by('tfa|'.$who);
         });
 
         // Force HTTPS URL generation when behind a TLS-terminating proxy
