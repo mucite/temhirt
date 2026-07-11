@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use PragmaRX\Google2FAQRCode\Google2FA;
@@ -26,6 +27,8 @@ use PragmaRX\Google2FAQRCode\Google2FA;
 class TwoFactorController extends Controller
 {
     private const PENDING_TTL = 300;   // 5 minutes to enter the code
+
+    private const PENDING_COOKIE = 'tfa_pending';   // holds the per-login nonce
 
     /** ── Login challenge (post-password) ───────────────── */
     public function showChallenge(Request $request)
@@ -205,21 +208,52 @@ class TwoFactorController extends Controller
     }
 
     /**
-     * Cache key for the pending-login state. Tied to the IP + UA fingerprint
-     * to prevent another browser from picking up the challenge.
+     * Cache key for the pending-login state, bound to a per-login nonce carried
+     * in an encrypted, httpOnly cookie (see startPending).
+     *
+     * The old key was sha1(ip|userAgent). Under a shared NAT public IP — a
+     * whole school on one office router — two admins on the same browser
+     * version produced the *same* fingerprint, so the second to log in
+     * silently clobbered the first's pending record. The nonce is random and
+     * unique per login attempt, so keys never collide; it's also a stronger
+     * cross-browser binding than the old fingerprint (another browser simply
+     * won't hold the cookie), which is what the fingerprint was for.
+     *
+     * No cookie (expired / direct hit / different browser) → a sentinel key
+     * that can't match a live record, so callers treat it as expired.
      */
     public static function pendingKey(Request $request): string
     {
-        return 'tfa.pending:'.sha1($request->ip().'|'.$request->userAgent());
+        $nonce = (string) $request->cookie(self::PENDING_COOKIE);
+
+        return $nonce === '' ? 'tfa.pending:none' : 'tfa.pending:'.$nonce;
     }
 
     public static function startPending(Request $request, User $user, string $next): void
     {
-        Cache::put(self::pendingKey($request), [
+        $nonce = Str::random(40);
+
+        Cache::put('tfa.pending:'.$nonce, [
             'user_id' => $user->id,
             'next' => $next,
             'started' => now()->toIso8601String(),
         ], self::PENDING_TTL);
+
+        // Queue the nonce onto the outgoing redirect. httpOnly (JS can't read
+        // it), SameSite=Lax so it survives the same-site redirect + POST back,
+        // and encrypted by the EncryptCookies middleware on the way out.
+        // Lifetime tracks the cache TTL so a stale cookie can't outlive its
+        // record. Cache::forget in submit/show clears the record; the cookie
+        // just expires.
+        Cookie::queue(Cookie::make(
+            self::PENDING_COOKIE,
+            $nonce,
+            (int) (self::PENDING_TTL / 60),
+            null, null, null,
+            true,   // httpOnly
+            false,
+            'lax',
+        ));
     }
 
     private static function makeRecoveryCode(): string
