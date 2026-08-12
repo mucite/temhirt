@@ -61,25 +61,25 @@ class SeoTest extends TestCase
      */
     public function test_canonical_urls_ignore_the_request_host(): void
     {
-        config(['app.url' => 'https://temhirt.et']);
+        config(['app.url' => 'https://temhirt.com']);
 
         foreach (['/', '/en', '/login', '/school-sms-ethiopia', '/terms'] as $path) {
             $response = $this->get('https://preview-abc123.laravel.app'.$path);
 
             $response->assertOk();
-            $response->assertSee('rel="canonical" href="https://temhirt.et', false);
-            $response->assertSee('property="og:url" content="https://temhirt.et', false);
+            $response->assertSee('rel="canonical" href="https://temhirt.com', false);
+            $response->assertSee('property="og:url" content="https://temhirt.com', false);
             $response->assertDontSee('rel="canonical" href="https://preview-abc123.laravel.app', false);
             $response->assertDontSee('property="og:url" content="https://preview-abc123.laravel.app', false);
         }
 
         // Same for the two machine-readable surfaces.
         $this->get('https://preview-abc123.laravel.app/sitemap.xml')
-            ->assertSee('<loc>https://temhirt.et/</loc>', false)
+            ->assertSee('<loc>https://temhirt.com/</loc>', false)
             ->assertDontSee('preview-abc123.laravel.app', false);
 
         $this->get('https://preview-abc123.laravel.app/robots.txt')
-            ->assertSee('Sitemap: https://temhirt.et/sitemap.xml', false)
+            ->assertSee('Sitemap: https://temhirt.com/sitemap.xml', false)
             ->assertDontSee('preview-abc123.laravel.app', false);
     }
 
@@ -177,7 +177,7 @@ class SeoTest extends TestCase
     public function test_seo_check_passes_on_a_fully_configured_prod_env(): void
     {
         config([
-            'app.url' => 'https://temhirt.et',
+            'app.url' => 'https://temhirt.com',
             'services.seo.google_verification' => 'test-verification-token',
             'services.seo.indexnow_key' => str_repeat('a', 32),
         ]);

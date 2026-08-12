@@ -659,7 +659,7 @@ class AuthController extends Controller
      *
      * Without this, /login?next=//evil.com redirects the just-authenticated
      * user off-site (Laravel's redirect() accepts absolute URLs). The
-     * landing page mimicking temhirt.et is then a clean phishing host —
+     * landing page mimicking temhirt.com is then a clean phishing host —
      * the user sees the real domain in the address bar before they're
      * bounced. Backslash variants (\\evil.com, /\evil.com) are also
      * rejected because some browsers normalise \ to / before parsing.

@@ -56,7 +56,7 @@ return [
     ],
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'no-reply@temhirt.et'),
+        'address' => env('MAIL_FROM_ADDRESS', 'no-reply@temhirt.com'),
         'name' => env('MAIL_FROM_NAME', 'Temhirt'),
     ],
 ];

@@ -130,7 +130,7 @@ class AuthTest extends TestCase
      * Open-redirect regression. /login accepts a `?next=` hint so a deep
      * link survives the auth detour, but the input must be sanitised
      * before redirect() consumes it. A protocol-relative or absolute URL
-     * lets an attacker phish via a temhirt.et link that bounces the user
+     * lets an attacker phish via a temhirt.com link that bounces the user
      * to evil.com after a successful login. AuthController::sanitizeRedirectPath
      * is the chokepoint.
      */
