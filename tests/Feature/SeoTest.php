@@ -178,7 +178,6 @@ class SeoTest extends TestCase
     {
         config([
             'app.url' => 'https://temhirt.com',
-            'services.seo.google_verification' => 'test-verification-token',
             'services.seo.indexnow_key' => str_repeat('a', 32),
         ]);
         $this->app['env'] = 'production';

@@ -19,7 +19,6 @@
   $imageUrl     = \App\Support\Seo::url('/og-image.png');
   $supportEmail = config('services.support.email');
   $supportPhone = config('services.support.phone');
-  $verification = config('services.seo.google_verification', '');
 @endphp
 <!doctype html>
 <html lang="{{ $locale }}">
@@ -53,9 +52,9 @@
   <link rel="alternate" hreflang="am" href="{{ $urlAm }}">
   <link rel="alternate" hreflang="en" href="{{ $urlEn }}">
   <link rel="alternate" hreflang="x-default" href="{{ $urlAm }}">
-  @if ($verification)
-    <meta name="google-site-verification" content="{{ $verification }}">
-  @endif
+  {{-- No google-site-verification tag: Search Console is verified by DNS
+       TXT record on the domain instead, which covers http/https/www and
+       every subdomain rather than this one URL. Bing still uses a tag. --}}
   <meta name="msvalidate.01" content="07AD2CD7977B3312B939F4E5D8B80090">
 
   {{-- Open Graph + Twitter ─────────────────────────────── --}}

@@ -634,10 +634,8 @@ Artisan::command('seo:check', function () {
         $blockers[] = 'public/og-image.png is missing — og:image and twitter:image both 404.';
     }
 
-    // Search Console / Bing verification + instant indexing.
-    if (! config('services.seo.google_verification')) {
-        $warnings[] = 'GOOGLE_VERIFICATION is unset — no Search Console coverage data, no manual URL submission.';
-    }
+    // Instant indexing. Search Console verification isn't checked here —
+    // it's a DNS TXT record on the domain, invisible to the app.
     if (! config('services.seo.indexnow_key')) {
         $warnings[] = 'INDEXNOW_KEY is unset — /{key}.txt route is not registered, so seo:indexnow cannot submit.';
     }
@@ -659,4 +657,4 @@ Artisan::command('seo:check', function () {
     $this->line(sprintf('%d blocker(s), %d warning(s).', count($blockers), count($warnings)));
 
     return $blockers ? 1 : 0;
-})->purpose('Verify the env-dependent SEO surface (APP_URL, og:image, verification keys)');
+})->purpose('Verify the env-dependent SEO surface (APP_URL, og:image, IndexNow key)');
