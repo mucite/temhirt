@@ -70,7 +70,6 @@ below is yours to fill. Every value marked below is required for prod.
 | `SMS_EVENING_PUSH_TIME` | `17:00` — grade + teacher-note SMS hold until this hour so parents read them when the student is home |
 | `SMS_RETENTION_DAYS` | `365` — how long the SMS audit log keeps each row |
 | `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` | first-seed super-admin (see §5); set before the first deploy or you get the `info@easymaz.com / changeme123` default |
-| `GOOGLE_VERIFICATION` | Search Console verification code — see §2.1 |
 | `INDEXNOW_KEY` | 32-char hex, see §2.1 (`f84766e3…` is the value generated for local dev; generate a fresh one for prod) |
 
 Leave `CRON_TICK_TOKEN` **unset** — the `/internal/cron-tick` HTTP route
@@ -86,12 +85,17 @@ valid-looking sitemap full of `http://localhost:8000` URLs — no error, no
 indexed pages. It must be the exact canonical origin, `https://`, no
 trailing slash.
 
-`GOOGLE_VERIFICATION` — add the domain at
-[search.google.com/search-console](https://search.google.com/search-console),
-pick the **HTML tag** method, and paste only the `content` value (not the
-whole tag). Without it there is no coverage data and no way to submit a
-URL by hand. Bing is already verified via a hardcoded `msvalidate.01`
-tag on the landing page.
+**Google Search Console** needs no app configuration. Add the site at
+[search.google.com/search-console](https://search.google.com/search-console)
+as a **Domain** property and verify it with the DNS TXT record it gives
+you. That property type covers `http`, `https`, `www` and every subdomain
+in one go, where a URL-prefix property covers only the exact prefix — and
+it's the only type Search Console offers a DNS method for, which is why
+there is no meta tag and no env var here. Leave the TXT record in place
+permanently; deleting it un-verifies the property.
+
+Bing is separate and does use a tag — a hardcoded `msvalidate.01` on the
+landing page, already in place.
 
 `INDEXNOW_KEY` — instant indexing for Bing / Yandex / Naver / Seznam.
 Generate with `php -r "echo bin2hex(random_bytes(16));"`. The value

@@ -112,12 +112,11 @@ return [
         'phone' => env('SUPPORT_PHONE', '+251911000000'),
     ],
 
-    // SEO meta. Google Search Console wants a verification meta tag on
-    // the page; once registered, drop the code into GOOGLE_VERIFICATION
-    // in `.env` and it'll render automatically.
+    // SEO. Google Search Console is verified by DNS TXT record on the
+    // domain, not by a meta tag — a Domain-type property covers
+    // http/https/www and every subdomain, and has no HTML-tag method. So
+    // there's nothing for the app to render and no env var to carry.
     'seo' => [
-        'google_verification' => env('GOOGLE_VERIFICATION', ''),
-
         // IndexNow — Bing/Yandex/etc. instant-indexing protocol. The key
         // doubles as the filename served at /{key}.txt; crawlers fetch
         // that to confirm we own the host before honouring URL pings.
