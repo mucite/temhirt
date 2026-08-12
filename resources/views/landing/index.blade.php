@@ -54,8 +54,13 @@
   <link rel="alternate" hreflang="x-default" href="{{ $urlAm }}">
   {{-- No google-site-verification tag: Search Console is verified by DNS
        TXT record on the domain instead, which covers http/https/www and
-       every subdomain rather than this one URL. Bing still uses a tag. --}}
-  <meta name="msvalidate.01" content="07AD2CD7977B3312B939F4E5D8B80090">
+       every subdomain rather than this one URL.
+
+       Bing has no DNS method, so its tag is load-bearing and stays. The
+       value is tied to the verified property, so it changes when the
+       domain does — this one is temhirt.com. Removing it un-verifies the
+       site, which costs the Bing/DuckDuckGo/Ecosia index. --}}
+  <meta name="msvalidate.01" content="7A8DF2E1DFE283D47DC0786ECE797E92">
 
   {{-- Open Graph + Twitter ─────────────────────────────── --}}
   @include('layouts.partials.social-meta', [
