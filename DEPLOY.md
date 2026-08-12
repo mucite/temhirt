@@ -215,8 +215,8 @@ it after the first successful deploy.
 Add more admin users any time from a Cloud shell / one-off command:
 
 ```bash
-php artisan admin:create sales@temhirt.et --name="Name" --phone=0961012166
-php artisan admin:create founder@temhirt.et --super --name="Name" --phone=0911000000
+php artisan admin:create sales@temhirt.com --name="Name" --phone=0961012166
+php artisan admin:create founder@temhirt.com --super --name="Name" --phone=0911000000
 ```
 
 Defaults to the `sales` role; `--super` for super-admin. First login

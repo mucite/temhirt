@@ -26,7 +26,7 @@ namespace App\Support;
 class Seo
 {
     /**
-     * Canonical origin, no trailing slash. E.g. `https://temhirt.et`.
+     * Canonical origin, no trailing slash. E.g. `https://temhirt.com`.
      */
     public static function base(): string
     {
@@ -36,7 +36,7 @@ class Seo
     /**
      * Absolute canonical URL for a path.
      *
-     * The site root keeps its trailing slash (`https://temhirt.et/`) since
+     * The site root keeps its trailing slash (`https://temhirt.com/`) since
      * that's the form already published in hreflang and the sitemap; `/` and
      * `''` would be distinct URLs to a crawler.
      */

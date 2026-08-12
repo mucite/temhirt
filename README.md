@@ -43,7 +43,7 @@ php artisan serve                # http://localhost:8000
 
 ```bash
 # Sales role — narrow access (list/create/approve schools + Chapa sandbox toggle)
-php artisan admin:create sales@temhirt.et --name='Edelawit Ashagre' --phone=0961012166
+php artisan admin:create sales@temhirt.com --name='Edelawit Ashagre' --phone=0961012166
 
 # Super-admin — full platform access (sender writes, suspension, top-ups, queue dashboard)
 php artisan admin:create founder@easymaz.com --super --name='Founder' --phone=0911555444
@@ -81,7 +81,7 @@ Without one of these, scheduled SMS never delivers, queued broadcasts never run,
 
 | Mechanism | When to use | Setup |
 |---|---|---|
-| **External webhook (production default on Plesk)** | Plesk shared / any host that won't run system cron reliably | Set `CRON_TICK_TOKEN=<random>` in `.env`, then [cron-job.org](https://cron-job.org) every 1 min → `https://temhirt.et/internal/cron-tick?token=<token>`. The endpoint runs `schedule:run` in-process so the queue drains without a separate worker daemon. |
+| **External webhook (production default on Plesk)** | Plesk shared / any host that won't run system cron reliably | Set `CRON_TICK_TOKEN=<random>` in `.env`, then [cron-job.org](https://cron-job.org) every 1 min → `https://temhirt.com/internal/cron-tick?token=<token>`. The endpoint runs `schedule:run` in-process so the queue drains without a separate worker daemon. |
 | **System cron (SSH)** | Self-managed VPS, real Linux server | `* * * * * cd /var/www/temhirt && php artisan schedule:run >> /dev/null 2>&1` |
 | **Plesk Scheduled Task** | Only if cron-job.org isn't an option — Plesk's built-in cron is variable on shared tiers | Tools & Settings → Scheduled Tasks → `php /var/www/temhirt/artisan schedule:run`, every minute |
 

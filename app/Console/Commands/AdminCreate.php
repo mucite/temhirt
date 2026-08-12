@@ -20,8 +20,8 @@ use Illuminate\Support\Str;
  * First login forces TOTP enrollment via the admin middleware — the
  * password set here is only valid until /admin/security is completed.
  *
- *   php artisan admin:create sales@temhirt.et --name="Edelawit Ashagre" --phone=0961012166
- *   php artisan admin:create founder@temhirt.et --super --name="Founder Name" --phone=0911000000
+ *   php artisan admin:create sales@temhirt.com --name="Edelawit Ashagre" --phone=0961012166
+ *   php artisan admin:create founder@temhirt.com --super --name="Founder Name" --phone=0911000000
  *
  * Idempotent on email: re-running with an existing email refuses rather
  * than silently overwriting (avoids accidental password resets).
