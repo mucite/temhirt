@@ -1,5 +1,6 @@
 {
   "common.appName": "Temhirt",
+  "common.ogImageAlt": "Temhirt by Easymaz — school-to-parent SMS for Ethiopian schools",
   "common.unknown": "no reason recorded",
   "btn.viewDetails": "View details",
   "set.billing.statusLabel.trial_active": "Trial",
@@ -159,6 +160,7 @@
   "menu.language": "Language",
   "menu.signOut": "Sign out",
   "auth.login.title": "Sign in to Temhirt",
+  "auth.login.meta.description": "Sign in to Temhirt — school-to-parent SMS for Ethiopian schools. Send attendance, grades, and announcements to parents in Amharic or English.",
   "auth.login.subtitle": "Enter the email and password your school set up.",
   "auth.login.email": "Email",
   "auth.login.password": "Password",
@@ -167,6 +169,7 @@
   "auth.login.invalid": "Wrong email or password.",
   "auth.login.lockedOut": "Too many failed attempts. Try again in :minutes minute(s).",
   "auth.signup.title": "Create your school",
+  "auth.signup.meta.description": "Register your school on Temhirt and reach every parent in Amharic over SMS. Free for 14 days, up to 300 messages, no payment up front.",
   "auth.signup.subtitle": "Try free for 14 days, up to 300 SMS. No payment up front.",
   "auth.signup.schoolName": "School name",
   "auth.signup.schoolPhone": "School phone number",

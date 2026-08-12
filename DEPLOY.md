@@ -70,10 +70,45 @@ below is yours to fill. Every value marked below is required for prod.
 | `SMS_EVENING_PUSH_TIME` | `17:00` — grade + teacher-note SMS hold until this hour so parents read them when the student is home |
 | `SMS_RETENTION_DAYS` | `365` — how long the SMS audit log keeps each row |
 | `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` | first-seed super-admin (see §5); set before the first deploy or you get the `info@easymaz.com / changeme123` default |
+| `GOOGLE_VERIFICATION` | Search Console verification code — see §2.1 |
+| `INDEXNOW_KEY` | 32-char hex, see §2.1 (`f84766e3…` is the value generated for local dev; generate a fresh one for prod) |
 
 Leave `CRON_TICK_TOKEN` **unset** — the `/internal/cron-tick` HTTP route
 is a self-host fallback and self-disables when the token is empty. Cloud
 runs the scheduler natively (§6).
+
+### 2.1 SEO variables
+
+`APP_URL` is load-bearing beyond routing. Canonical tags, `hreflang`,
+`og:url`, and every `<loc>` in `/sitemap.xml` are built from it, and so is
+the `Sitemap:` line in `/robots.txt`. Ship the dev default and you get a
+valid-looking sitemap full of `http://localhost:8000` URLs — no error, no
+indexed pages. It must be the exact canonical origin, `https://`, no
+trailing slash.
+
+`GOOGLE_VERIFICATION` — add the domain at
+[search.google.com/search-console](https://search.google.com/search-console),
+pick the **HTML tag** method, and paste only the `content` value (not the
+whole tag). Without it there is no coverage data and no way to submit a
+URL by hand. Bing is already verified via a hardcoded `msvalidate.01`
+tag on the landing page.
+
+`INDEXNOW_KEY` — instant indexing for Bing / Yandex / Naver / Seznam.
+Generate with `php -r "echo bin2hex(random_bytes(16));"`. The value
+doubles as the filename served at `/{key}.txt`, which those crawlers fetch
+to confirm host ownership, so the route only registers when the key is
+set. After a landing-content deploy, push the URL list:
+
+```
+php artisan seo:indexnow          # or --dry to inspect the payload
+```
+
+Verify the whole env-dependent surface in one shot after any variable
+change — it exits non-zero on a blocker, so it works as a release gate:
+
+```
+php artisan seo:check
+```
 
 ---
 

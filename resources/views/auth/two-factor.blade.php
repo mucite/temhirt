@@ -2,7 +2,7 @@
 <html lang="{{ app()->getLocale() }}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ __('auth.tfa.title') }} · Temhirt by Easymaz</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   @vite(['resources/css/app.css', 'resources/js/app.js'])

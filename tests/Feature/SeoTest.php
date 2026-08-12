@@ -1,0 +1,188 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Support\Seo;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Coverage for the public crawlable surface.
+ *
+ * Every assertion here guards a failure that produces no error at
+ * runtime. A 404 og:image still renders a valid <meta> tag; a sitemap
+ * built from a localhost APP_URL is still well-formed XML; a robots.txt
+ * pointing at the wrong host still returns 200. Nothing in the app
+ * notices — the only symptom is traffic that never arrives, months later.
+ */
+class SeoTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** The card every share preview on Telegram/WhatsApp/Facebook loads. */
+    public function test_og_image_exists_at_the_advertised_path(): void
+    {
+        $path = public_path('og-image.png');
+
+        $this->assertFileExists($path, 'og:image and twitter:image both point here.');
+
+        // Facebook rejects anything under 200x200 and crops off-ratio
+        // images; 1200x630 is the documented 1.91:1 target.
+        [$width, $height] = getimagesize($path);
+        $this->assertSame(1200, $width);
+        $this->assertSame(630, $height);
+    }
+
+    public function test_landing_page_carries_the_core_seo_tags(): void
+    {
+        $response = $this->get('/');
+
+        $response->assertOk();
+        $response->assertSee('<link rel="canonical" href="'.Seo::url('/').'">', false);
+        $response->assertSee('hreflang="am"', false);
+        $response->assertSee('hreflang="en"', false);
+        $response->assertSee('hreflang="x-default"', false);
+        $response->assertSee('name="robots" content="index,follow', false);
+        // Large card, not the square 'summary' variant that crops a
+        // 1.91:1 banner down to an illegible centre slice.
+        $response->assertSee('name="twitter:card" content="summary_large_image"', false);
+        $response->assertSee('property="og:image" content="'.Seo::url('/og-image.png').'"', false);
+        $response->assertSee('application/ld+json', false);
+    }
+
+    /**
+     * The app answers on more than one hostname in production — the custom
+     * domain plus the platform's `*.laravel.app` deploy domain. Laravel's
+     * url()/route() helpers echo whichever host the request arrived on, so
+     * without App\Support\Seo the deploy domain would serve pages declaring
+     * *themselves* canonical: a second full copy of the site competing with
+     * the real one. Every crawler-facing URL must name the real origin no
+     * matter who served the request.
+     */
+    public function test_canonical_urls_ignore_the_request_host(): void
+    {
+        config(['app.url' => 'https://temhirt.et']);
+
+        foreach (['/', '/en', '/login', '/school-sms-ethiopia', '/terms'] as $path) {
+            $response = $this->get('https://preview-abc123.laravel.app'.$path);
+
+            $response->assertOk();
+            $response->assertSee('rel="canonical" href="https://temhirt.et', false);
+            $response->assertSee('property="og:url" content="https://temhirt.et', false);
+            $response->assertDontSee('rel="canonical" href="https://preview-abc123.laravel.app', false);
+            $response->assertDontSee('property="og:url" content="https://preview-abc123.laravel.app', false);
+        }
+
+        // Same for the two machine-readable surfaces.
+        $this->get('https://preview-abc123.laravel.app/sitemap.xml')
+            ->assertSee('<loc>https://temhirt.et/</loc>', false)
+            ->assertDontSee('preview-abc123.laravel.app', false);
+
+        $this->get('https://preview-abc123.laravel.app/robots.txt')
+            ->assertSee('Sitemap: https://temhirt.et/sitemap.xml', false)
+            ->assertDontSee('preview-abc123.laravel.app', false);
+    }
+
+    public function test_landing_pages_declare_their_own_language(): void
+    {
+        $this->get('/')->assertSee('<html lang="am">', false);
+        $this->get('/en')->assertSee('<html lang="en">', false);
+    }
+
+    /**
+     * Regression guard: signup and login used to ship hardcoded English
+     * descriptions on an Amharic-first site, and no social tags at all.
+     */
+    public function test_auth_pages_carry_localized_meta_and_social_tags(): void
+    {
+        foreach (['/school-sms-ethiopia' => 'register', '/login' => 'login'] as $path => $route) {
+            $response = $this->get($path);
+
+            $response->assertOk();
+            $response->assertSee('<link rel="canonical" href="'.Seo::route($route).'">', false);
+            $response->assertSee('property="og:image"', false);
+            $response->assertSee('name="twitter:card" content="summary_large_image"', false);
+            // Amharic is the default locale, so the description must be too.
+            $response->assertSee('name="description" content="'.e(__($route === 'register'
+                ? 'auth.signup.meta.description'
+                : 'auth.login.meta.description')).'"', false);
+        }
+    }
+
+    public function test_legal_pages_get_descriptions_and_a_single_x_default(): void
+    {
+        foreach (['/terms' => 'legal.terms', '/privacy' => 'legal.privacy', '/dpa' => 'legal.dpa'] as $path => $key) {
+            $response = $this->get($path);
+
+            $response->assertOk();
+            // One URL serves both languages, so x-default is the only
+            // honest hreflang — a per-language pair on one href would be
+            // a contradiction Google discards.
+            $response->assertSee('hreflang="x-default"', false);
+            $response->assertDontSee('hreflang="am"', false);
+            $response->assertDontSee('hreflang="en"', false);
+            // Description must be real prose, not the title echoed back.
+            $response->assertDontSee('name="description" content="'.e(__($key.'.title')).' — ', false);
+        }
+    }
+
+    public function test_robots_txt_comes_from_the_route_and_uses_app_url(): void
+    {
+        $this->assertFileDoesNotExist(
+            public_path('robots.txt'),
+            'A static file in public/ is served by the web server before Laravel routing and would shadow the route.'
+        );
+
+        $response = $this->get('/robots.txt');
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'text/plain; charset=UTF-8');
+        $response->assertSee('Sitemap: '.Seo::url('/sitemap.xml'), false);
+        $response->assertSee('Disallow: /dashboard', false);
+        $response->assertSee('Disallow: /settings', false);
+        $response->assertSee('Disallow: /api/', false);
+    }
+
+    public function test_sitemap_lists_every_public_url_and_nothing_authed(): void
+    {
+        $response = $this->get('/sitemap.xml');
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
+
+        // Root keeps its trailing slash — the bare origin and the origin
+        // plus '/' would be separate URLs to a crawler.
+        $response->assertSee('<loc>'.Seo::url('/').'</loc>', false);
+
+        foreach (['/en', '/school-sms-ethiopia', '/terms', '/privacy', '/dpa'] as $path) {
+            $response->assertSee('<loc>'.Seo::url($path).'</loc>', false);
+        }
+
+        $response->assertDontSee('/dashboard', false);
+        $response->assertDontSee('/two-factor', false);
+
+        // Well-formed, not just string-matched.
+        $xml = simplexml_load_string($response->getContent());
+        $this->assertNotFalse($xml, 'sitemap.xml must parse as XML.');
+    }
+
+    public function test_seo_check_flags_a_localhost_app_url_in_production(): void
+    {
+        config(['app.url' => 'http://localhost:8000', 'app.env' => 'production']);
+        $this->app['env'] = 'production';
+
+        $this->artisan('seo:check')->assertExitCode(1);
+    }
+
+    public function test_seo_check_passes_on_a_fully_configured_prod_env(): void
+    {
+        config([
+            'app.url' => 'https://temhirt.et',
+            'services.seo.google_verification' => 'test-verification-token',
+            'services.seo.indexnow_key' => str_repeat('a', 32),
+        ]);
+        $this->app['env'] = 'production';
+
+        $this->artisan('seo:check')->assertExitCode(0);
+    }
+}

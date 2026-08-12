@@ -3,10 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ __('legal.dpa.title') }} · {{ __('common.appName') }}</title>
-  <meta name="description" content="{{ __('legal.dpa.title') }} — {{ __('common.appName') }}">
+  @php
+    $pageTitle = __('legal.dpa.title').' · '.__('common.appName');
+    // Opening paragraph, trimmed to snippet length. The old description was
+    // the title again, which is a duplicate Google discards outright.
+    $pageDescription = Str::limit(__('legal.dpa.intro'), 155);
+  @endphp
+  <title>{{ $pageTitle }}</title>
+  <meta name="description" content="{{ $pageDescription }}">
   {{-- See auth/signup.blade.php for the rationale on route() over url()->current(). --}}
-  <link rel="canonical" href="{{ route('legal.dpa') }}">
+  <link rel="canonical" href="{{ \App\Support\Seo::route('legal.dpa') }}">
+  @include('layouts.partials.legal-hreflang', ['url' => \App\Support\Seo::route('legal.dpa')])
+  @include('layouts.partials.social-meta', [
+    'title'       => $pageTitle,
+    'description' => $pageDescription,
+    'url'         => \App\Support\Seo::route('legal.dpa'),
+    'ogType'      => 'article',
+  ])
   @vite(['resources/css/app.css'])
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
