@@ -42,6 +42,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [LandingController::class, 'index'])->name('home');
 Route::get('/en', [LandingController::class, 'indexEn'])->name('home.en');
 Route::get('/sitemap.xml', [LandingController::class, 'sitemap']);
+Route::get('/robots.txt', [LandingController::class, 'robots']);
 
 // IndexNow host-ownership probe. Bing/Yandex/etc. fetch /{key}.txt and
 // only honour our URL submissions if the body matches the key. We only

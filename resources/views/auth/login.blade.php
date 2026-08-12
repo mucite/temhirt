@@ -3,15 +3,24 @@
 <html lang="{{ app()->getLocale() }}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F7F9FC" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="Sign in to Temhirt — the school-parent SMS bridge for Ethiopian schools. Send attendance, grades, and announcements to parents in Amharic or English.">
-  <title>{{ __('auth.login.title') }} · Temhirt by Easymaz</title>
+  @php
+    $pageTitle = __('auth.login.title').' · Temhirt by Easymaz';
+    $pageDescription = __('auth.login.meta.description');
+  @endphp
+  <meta name="description" content="{{ $pageDescription }}">
+  <title>{{ $pageTitle }}</title>
   {{-- Canonical via named route, NOT url()->current() — the latter echoes
        the request (scheme/host/trailing-slash) and Google flagged it as
        "Duplicate without user-selected canonical" against the landing page. --}}
-  <link rel="canonical" href="{{ route('login') }}">
+  <link rel="canonical" href="{{ \App\Support\Seo::route('login') }}">
+  @include('layouts.partials.social-meta', [
+    'title'       => $pageTitle,
+    'description' => $pageDescription,
+    'url'         => \App\Support\Seo::route('login'),
+  ])
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">

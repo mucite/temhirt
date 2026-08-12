@@ -1,5 +1,6 @@
 {
   "common.appName": "ትምህርት",
+  "common.ogImageAlt": "ትምህርት በ Easymaz — ለኢትዮጵያ ትምህርት ቤቶች የወላጅ-ት/ቤት SMS",
   "common.unknown": "ምክንያት አልተመዘገበም",
   "btn.viewDetails": "ዝርዝር ይመልከቱ",
   "set.billing.statusLabel.trial_active": "ሙከራ ላይ",
@@ -159,6 +160,7 @@
   "menu.language": "ቋንቋ",
   "menu.signOut": "ዘግተው ይውጡ",
   "auth.login.title": "ወደ ትምህርት ይግቡ",
+  "auth.login.meta.description": "ወደ ትምህርት ይግቡ — ለኢትዮጵያ ትምህርት ቤቶች የወላጅ-ት/ቤት SMS መድረክ። መገኘት፣ ውጤቶች እና ማስታወቂያ በአማርኛ ወይም በእንግሊዝኛ ለወላጆች ይላኩ።",
   "auth.login.subtitle": "ትምህርት ቤትዎ ያዘጋጀውን ኢሜል እና የይለፍ ቃል ያስገቡ።",
   "auth.login.email": "ኢሜል",
   "auth.login.password": "የይለፍ ቃል",
@@ -167,6 +169,7 @@
   "auth.login.invalid": "ኢሜል ወይም የይለፍ ቃል ትክክል አይደለም።",
   "auth.login.lockedOut": "ብዙ ስህተት ሙከራዎች ተደርገዋል። ከ:minutes ደቂቃ በኋላ ድጋሚ ይሞክሩ።",
   "auth.signup.title": "ትምህርት ቤትዎን ይፍጠሩ",
+  "auth.signup.meta.description": "ትምህርት ቤትዎን በትምህርት ላይ ይመዝግቡ እና ለሁሉም ወላጆች በአማርኛ በSMS ይድረሱ። ለ14 ቀን ነጻ — እስከ 300 መልእክት፣ አስቀድሞ ክፍያ አያስፈልግም።",
   "auth.signup.subtitle": "ለ14 ቀን ነጻ ሙከራ — እስከ 300 SMS። አስቀድሞ ክፍያ አያስፈልግም።",
   "auth.signup.schoolName": "የትምህርት ቤት ስም",
   "auth.signup.schoolPhone": "የትምህርት ቤት ስልክ ቁጥር",

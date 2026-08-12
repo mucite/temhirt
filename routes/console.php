@@ -591,3 +591,72 @@ Artisan::command('seo:indexnow {urls?*} {--dry}', function () {
 
     return 1;
 })->purpose('Ping IndexNow (Bing/Yandex/etc.) with the public URL list');
+
+/*
+|--------------------------------------------------------------------------
+| SEO — pre-flight check
+|--------------------------------------------------------------------------
+| Everything the markup can't guarantee on its own. Canonical URLs,
+| hreflang, og:url and the whole sitemap are built from APP_URL, so a
+| production deploy carrying the dev default silently ships a sitemap full
+| of localhost links — valid XML, zero indexable pages, and no error
+| anywhere to notice it by.
+|
+|   php artisan seo:check
+|
+| Run it after any env change on the deploy host. Exits non-zero on a
+| blocker so it can gate a release step.
+*/
+Artisan::command('seo:check', function () {
+    $blockers = [];
+    $warnings = [];
+
+    // APP_URL — the root of every absolute URL we emit.
+    $appUrl = (string) config('app.url');
+    $host = parse_url($appUrl, PHP_URL_HOST);
+    $scheme = parse_url($appUrl, PHP_URL_SCHEME);
+    $isProd = app()->environment('production');
+
+    if (! $host) {
+        $blockers[] = "APP_URL has no host: {$appUrl}";
+    } elseif (in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
+        $msg = "APP_URL points at {$host} — canonical, hreflang, og:url and the sitemap would all be un-crawlable.";
+        $isProd ? $blockers[] = $msg : $warnings[] = $msg.' (fine locally.)';
+    } elseif ($scheme !== 'https') {
+        $blockers[] = "APP_URL is {$scheme}://, not https:// — Google treats the http variant as a separate, weaker property.";
+    }
+
+    // og:image — a 404 here breaks every share preview on Telegram,
+    // WhatsApp, Facebook and X, which is where most of our traffic is
+    // actually shared. Silent failure: the tag renders fine either way.
+    $ogImage = public_path('og-image.png');
+    if (! is_file($ogImage)) {
+        $blockers[] = 'public/og-image.png is missing — og:image and twitter:image both 404.';
+    }
+
+    // Search Console / Bing verification + instant indexing.
+    if (! config('services.seo.google_verification')) {
+        $warnings[] = 'GOOGLE_VERIFICATION is unset — no Search Console coverage data, no manual URL submission.';
+    }
+    if (! config('services.seo.indexnow_key')) {
+        $warnings[] = 'INDEXNOW_KEY is unset — /{key}.txt route is not registered, so seo:indexnow cannot submit.';
+    }
+
+    foreach ($blockers as $line) {
+        $this->error('  ✗ '.$line);
+    }
+    foreach ($warnings as $line) {
+        $this->warn('  ! '.$line);
+    }
+
+    if (! $blockers && ! $warnings) {
+        $this->info("SEO pre-flight clean — serving {$appUrl}.");
+
+        return 0;
+    }
+
+    $this->newLine();
+    $this->line(sprintf('%d blocker(s), %d warning(s).', count($blockers), count($warnings)));
+
+    return $blockers ? 1 : 0;
+})->purpose('Verify the env-dependent SEO surface (APP_URL, og:image, verification keys)');

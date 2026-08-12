@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\AuthSchool;
 use App\Models\Session as SessionRow;
+use App\Support\Seo;
 use Illuminate\Http\Request;
 
 /**
@@ -95,21 +96,59 @@ class LandingController extends Controller
      */
     public static function publicUrls(): array
     {
-        $base = url('/');
         $bilingualAlternates = [
-            'am' => "{$base}/",
-            'en' => "{$base}/en",
-            'x-default' => "{$base}/",
+            'am' => Seo::url('/'),
+            'en' => Seo::url('/en'),
+            'x-default' => Seo::url('/'),
         ];
 
         return [
-            ["{$base}/",        $bilingualAlternates, '1.0', 'weekly'],
-            ["{$base}/en",      $bilingualAlternates, '1.0', 'weekly'],
-            ["{$base}/school-sms-ethiopia", null,         '0.7', 'monthly'],
-            ["{$base}/terms",   null,                 '0.3', 'yearly'],
-            ["{$base}/privacy", null,                 '0.3', 'yearly'],
-            ["{$base}/dpa",     null,                 '0.3', 'yearly'],
+            [Seo::url('/'),        $bilingualAlternates, '1.0', 'weekly'],
+            [Seo::url('/en'),      $bilingualAlternates, '1.0', 'weekly'],
+            [Seo::url('/school-sms-ethiopia'), null,     '0.7', 'monthly'],
+            [Seo::url('/terms'),   null,                 '0.3', 'yearly'],
+            [Seo::url('/privacy'), null,                 '0.3', 'yearly'],
+            [Seo::url('/dpa'),     null,                 '0.3', 'yearly'],
         ];
+    }
+
+    /**
+     * Authed-only paths. Crawl budget spent here is wasted — every one of
+     * them 302s to /login, which 302s back once the crawler has no cookie.
+     */
+    private const DISALLOWED = [
+        '/dashboard',
+        '/attendance',
+        '/grades',
+        '/announcements',
+        '/students',
+        '/sms-log',
+        '/settings',
+        '/billing',
+        '/admin',
+        '/verify-phone',
+        '/two-factor',
+        '/join',
+        '/api/',
+        '/internal/',
+    ];
+
+    /**
+     * /robots.txt — served from a route, not public/robots.txt, so the
+     * Sitemap line comes from APP_URL like every other absolute URL we
+     * emit. The static file hardcoded the production host, which silently
+     * pointed staging and preview deploys at the live sitemap.
+     */
+    public function robots()
+    {
+        $lines = ['User-agent: *', 'Allow: /'];
+        foreach (self::DISALLOWED as $path) {
+            $lines[] = "Disallow: {$path}";
+        }
+        $lines[] = '';
+        $lines[] = 'Sitemap: '.Seo::url('/sitemap.xml');
+
+        return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 
     /**

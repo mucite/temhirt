@@ -9,12 +9,14 @@
   // structured data all show identical comma-grouped digits.
   $schoolPriceFormatted = number_format((int) config('services.billing.school_price_etb', 11800));
   $description  = __('landing.meta.description', ['price' => $schoolPriceFormatted]);
-  $base         = url('/');
-  $urlAm        = $base.'/';
-  $urlEn        = $base.'/en';
+  // Crawler-facing URLs come from APP_URL via Seo, not from the request —
+  // see App\Support\Seo for why the platform deploy domain would otherwise
+  // self-canonicalize into a duplicate copy of the site.
+  $urlAm        = \App\Support\Seo::url('/');
+  $urlEn        = \App\Support\Seo::url('/en');
   $url          = $isAm ? $urlAm : $urlEn;
   $altUrl       = $isAm ? $urlEn : $urlAm;
-  $imageUrl     = asset('og-image.png');
+  $imageUrl     = \App\Support\Seo::url('/og-image.png');
   $supportEmail = config('services.support.email');
   $supportPhone = config('services.support.phone');
   $verification = config('services.seo.google_verification', '');
@@ -57,18 +59,12 @@
   <meta name="msvalidate.01" content="07AD2CD7977B3312B939F4E5D8B80090">
 
   {{-- Open Graph + Twitter ─────────────────────────────── --}}
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="{{ $url }}">
-  <meta property="og:site_name" content="Temhirt by Easymaz">
-  <meta property="og:title" content="{{ $title }}">
-  <meta property="og:description" content="{{ $description }}">
-  <meta property="og:image" content="{{ $imageUrl }}">
-  <meta property="og:locale" content="{{ $isAm ? 'am_ET' : 'en_US' }}">
-  <meta property="og:locale:alternate" content="{{ $isAm ? 'en_US' : 'am_ET' }}">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="{{ $title }}">
-  <meta name="twitter:description" content="{{ $description }}">
-  <meta name="twitter:image" content="{{ $imageUrl }}">
+  @include('layouts.partials.social-meta', [
+    'title'       => $title,
+    'description' => $description,
+    'url'         => $url,
+    'ogImage'     => $imageUrl,
+  ])
 
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/favicon.svg">
@@ -145,8 +141,8 @@
       [
         '@context' => 'https://schema.org', '@type' => 'WebSite',
         'name' => 'Temhirt by Easymaz', 'alternateName' => ['ትምህርት', 'Temhirt', 'Easymaz'],
-        'url' => $base.'/', 'inLanguage' => ['am', 'en'],
-        'publisher' => ['@type' => 'Organization', 'name' => 'Temhirt by Easymaz', 'url' => $base.'/'],
+        'url' => $urlAm, 'inLanguage' => ['am', 'en'],
+        'publisher' => ['@type' => 'Organization', 'name' => 'Temhirt by Easymaz', 'url' => $urlAm],
       ],
       // HowTo — Google sometimes promotes this as a step-by-step rich result.
       // Five steps: signup → verify → roster → invite → first SMS.
