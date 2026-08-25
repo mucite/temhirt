@@ -63,7 +63,7 @@ class SeoTest extends TestCase
     {
         config(['app.url' => 'https://temhirt.com']);
 
-        foreach (['/', '/en', '/login', '/school-sms-ethiopia', '/terms'] as $path) {
+        foreach (['/', '/am', '/login', '/school-sms-ethiopia', '/terms'] as $path) {
             $response = $this->get('https://preview-abc123.laravel.app'.$path);
 
             $response->assertOk();
@@ -85,8 +85,18 @@ class SeoTest extends TestCase
 
     public function test_landing_pages_declare_their_own_language(): void
     {
-        $this->get('/')->assertSee('<html lang="am">', false);
-        $this->get('/en')->assertSee('<html lang="en">', false);
+        $this->get('/')->assertSee('<html lang="en">', false);
+        $this->get('/am')->assertSee('<html lang="am">', false);
+    }
+
+    /**
+     * `/en` was the English landing before English became the default at
+     * `/`. Google has it indexed, so it must 301 rather than 404 — a
+     * redirect passes the ranking signals on to the new canonical URL.
+     */
+    public function test_legacy_en_url_redirects_permanently_to_the_root(): void
+    {
+        $this->get('/en')->assertStatus(301)->assertRedirect('/');
     }
 
     /**
@@ -154,7 +164,7 @@ class SeoTest extends TestCase
         // plus '/' would be separate URLs to a crawler.
         $response->assertSee('<loc>'.Seo::url('/').'</loc>', false);
 
-        foreach (['/en', '/school-sms-ethiopia', '/terms', '/privacy', '/dpa'] as $path) {
+        foreach (['/am', '/school-sms-ethiopia', '/terms', '/privacy', '/dpa'] as $path) {
             $response->assertSee('<loc>'.Seo::url($path).'</loc>', false);
         }
 

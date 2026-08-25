@@ -35,12 +35,18 @@ use Illuminate\Support\Facades\Route;
 */
 
 // ── Public marketing surface ────────────────────────────────
-// `/` and `/en` are SEO-distinct URLs — same content, different language.
-// Each is independently crawlable, which lets Google rank them on the
-// queries each language actually serves. /sitemap.xml + /robots.txt
-// hand the public URLs to crawlers; everything authed stays out.
+// `/` (English, the default locale) and `/am` (Amharic) are SEO-distinct
+// URLs — same content, different language. Each is independently
+// crawlable, which lets Google rank them on the queries each language
+// actually serves. /sitemap.xml + /robots.txt hand the public URLs to
+// crawlers; everything authed stays out.
+//
+// `/en` was the English URL before English became the default. It stays
+// as a 301 to `/` so the already-indexed URL consolidates its ranking
+// signals onto the canonical root instead of 404ing.
 Route::get('/', [LandingController::class, 'index'])->name('home');
-Route::get('/en', [LandingController::class, 'indexEn'])->name('home.en');
+Route::get('/am', [LandingController::class, 'indexAm'])->name('home.am');
+Route::redirect('/en', '/', 301);
 Route::get('/sitemap.xml', [LandingController::class, 'sitemap']);
 Route::get('/robots.txt', [LandingController::class, 'robots']);
 

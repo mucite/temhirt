@@ -16,16 +16,17 @@ use Illuminate\Http\Request;
  *   2. Otherwise, render the marketing page — fully crawlable HTML,
  *      structured data, hreflang signals, and a clear path to signup.
  *
- * Bilingual: same URL serves Amharic and English content; UI locale is
- * picked by the visitor's `tmh_ui_lang` cookie (set via the language
- * toggle on auth pages) and falls back to Amharic.
+ * Bilingual: English is the default and lives at `/`; Amharic has its
+ * own URL at `/am`. Locale is pinned by URL on the landing (not by the
+ * `tmh_ui_lang` cookie) so a cookie-less crawler always gets the same
+ * language for a given URL.
  */
 class LandingController extends Controller
 {
     /**
-     * Default landing — Amharic-first since that's the primary market.
-     * `/en` (separate URL) serves English so search engines can index
-     * each language version independently.
+     * Default landing — English, matching APP_LOCALE. `/am` (separate
+     * URL) serves Amharic so search engines can index each language
+     * version independently.
      */
     public function index(Request $request)
     {
@@ -34,22 +35,22 @@ class LandingController extends Controller
         }
 
         // Pin locale by URL on the landing — overrides cookie, so a
-        // first-time visitor from Google sees the Amharic version even
+        // first-time visitor from Google sees the English version even
         // before the cookie is set.
-        app()->setLocale('am');
+        app()->setLocale('en');
 
-        return $this->renderLanding('am');
+        return $this->renderLanding();
     }
 
-    public function indexEn(Request $request)
+    public function indexAm(Request $request)
     {
         if ($redirect = $this->redirectAuthed($request)) {
             return $redirect;
         }
 
-        app()->setLocale('en');
+        app()->setLocale('am');
 
-        return $this->renderLanding('en');
+        return $this->renderLanding();
     }
 
     private function redirectAuthed(Request $request)
@@ -70,9 +71,9 @@ class LandingController extends Controller
      * safe to cache for short periods, varies by URL only (NOT by cookie),
      * and was last modified at deploy time.
      */
-    private function renderLanding(string $locale)
+    private function renderLanding()
     {
-        $response = response()->view('landing.index', ['localeForUrl' => $locale]);
+        $response = response()->view('landing.index');
 
         return $response
             ->header('Cache-Control', 'public, max-age=300, s-maxage=600, must-revalidate')
@@ -97,14 +98,14 @@ class LandingController extends Controller
     public static function publicUrls(): array
     {
         $bilingualAlternates = [
-            'am' => Seo::url('/'),
-            'en' => Seo::url('/en'),
+            'en' => Seo::url('/'),
+            'am' => Seo::url('/am'),
             'x-default' => Seo::url('/'),
         ];
 
         return [
             [Seo::url('/'),        $bilingualAlternates, '1.0', 'weekly'],
-            [Seo::url('/en'),      $bilingualAlternates, '1.0', 'weekly'],
+            [Seo::url('/am'),      $bilingualAlternates, '1.0', 'weekly'],
             [Seo::url('/school-sms-ethiopia'), null,     '0.7', 'monthly'],
             [Seo::url('/terms'),   null,                 '0.3', 'yearly'],
             [Seo::url('/privacy'), null,                 '0.3', 'yearly'],

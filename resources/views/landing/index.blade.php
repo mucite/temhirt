@@ -1,6 +1,7 @@
 @php
-  // SEO + content. Bilingual via the URL — `/` for Amharic and `/en`
-  // for English. Each gets indexed independently by search engines.
+  // SEO + content. Bilingual via the URL — `/` for English (the default
+  // locale) and `/am` for Amharic. Each gets indexed independently by
+  // search engines.
   $locale       = app()->getLocale();
   $isAm         = $locale === 'am';
   $title        = __('landing.meta.title');
@@ -12,8 +13,8 @@
   // Crawler-facing URLs come from APP_URL via Seo, not from the request —
   // see App\Support\Seo for why the platform deploy domain would otherwise
   // self-canonicalize into a duplicate copy of the site.
-  $urlAm        = \App\Support\Seo::url('/');
-  $urlEn        = \App\Support\Seo::url('/en');
+  $urlEn        = \App\Support\Seo::url('/');
+  $urlAm        = \App\Support\Seo::url('/am');
   $url          = $isAm ? $urlAm : $urlEn;
   $altUrl       = $isAm ? $urlEn : $urlAm;
   $imageUrl     = \App\Support\Seo::url('/og-image.png');
@@ -51,7 +52,7 @@
        and rank each language version on its own merits. --}}
   <link rel="alternate" hreflang="am" href="{{ $urlAm }}">
   <link rel="alternate" hreflang="en" href="{{ $urlEn }}">
-  <link rel="alternate" hreflang="x-default" href="{{ $urlAm }}">
+  <link rel="alternate" hreflang="x-default" href="{{ $urlEn }}">
   {{-- No google-site-verification tag: Search Console is verified by DNS
        TXT record on the domain instead, which covers http/https/www and
        every subdomain rather than this one URL.
@@ -243,9 +244,9 @@
         <a href="#faq"       class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-2 py-1">{{ __('landing.nav.faq') }}</a>
 
         {{-- URL-based language switch — distinct URL per language so each
-             gets its own SEO weight. The cookie still drives the authed
-             app (set on click via /lang) so the toggle is also a hint
-             for which dashboard locale to show after login. --}}
+             gets its own SEO weight. This is a plain link, so it does NOT
+             set `tmh_ui_lang`; the auth pages carry their own POST toggle
+             (layouts.partials.guest-lang-toggle) for that. --}}
         <a href="{{ $altUrl }}"
            hreflang="{{ $isAm ? 'en' : 'am' }}"
            rel="alternate"

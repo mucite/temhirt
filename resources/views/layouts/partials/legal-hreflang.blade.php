@@ -1,7 +1,7 @@
 {{-- hreflang for the legal pages, which are shaped differently from the
      landing page.
 
-     `/` and `/en` are two URLs serving one language each, so they get a
+     `/` and `/am` are two URLs serving one language each, so they get a
      real per-language hreflang pair. /terms, /privacy and /dpa are ONE URL
      serving both languages, picked from the visitor's `tmh_ui_lang`
      cookie. Emitting hreflang="am" and hreflang="en" for the same href
