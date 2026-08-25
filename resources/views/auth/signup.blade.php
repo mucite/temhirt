@@ -9,10 +9,11 @@
   @endphp
   <meta name="description" content="{{ $pageDescription }}">
   <title>{{ $pageTitle }}</title>
-  {{-- Canonical via named route, NOT url()->current() — the latter echoes
-       the request (scheme/host/trailing-slash) and Google flagged it as
-       "Duplicate without user-selected canonical" against the landing page. --}}
-  <link rel="canonical" href="{{ \App\Support\Seo::route('register') }}">
+  {{-- Auth-flow page: functional, not rankable. noindex,follow keeps it
+       out of the index (Google was clustering these near-identical shells
+       and picking its own canonical) while still following the links out
+       to the pages that should rank. --}}
+  <meta name="robots" content="noindex,follow">
   @include('layouts.partials.social-meta', [
     'title'       => $pageTitle,
     'description' => $pageDescription,

@@ -20,24 +20,34 @@ class BillingPageTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * The longest placeholder-free chunk of a localized sentence — enough
+     * to identify which sentence rendered without depending on the date
+     * that got interpolated into it, in any UI language.
+     */
+    private function sentenceHead(string $key): string
+    {
+        $parts = array_map('trim', explode(':date', __($key)));
+        usort($parts, fn ($a, $b) => mb_strlen($b) <=> mb_strlen($a));
+
+        return $parts[0];
+    }
+
     public function test_trial_school_sees_trial_ends_copy_not_renews(): void
     {
-        // The app defaults to am during request handling (APP_LOCALE) and
-        // the SetLocale middleware re-resolves on every request, so test
-        // assertions ride the AM rendering. Pick prefix-disjoint substrings:
-        //   bill.trialEndsOn = "ሙከራዎ :date ያበቃል"   (unique: "ሙከራዎ")
-        //   bill.renewsOn    = "በ:date ይታደሳል"      (unique: "ይታደሳል")
-        // The badge uses bare "ሙከራ" without -ዎ, so "ሙከራዎ" is
-        // exclusive to the trial-ends sentence.
+        // Assert through the translation keys, not literals: the default
+        // UI language follows APP_LOCALE, so a hardcoded Amharic (or
+        // English) substring only tests one locale. sentenceHead() picks
+        // the longest placeholder-free chunk of each sentence, and the two
+        // sentences stay disjoint in both languages.
         $this->actingAsPrincipal([
             'school' => ['plan' => 'trial', 'trial_ends_at' => now()->addDays(7)],
         ]);
 
         $this->get('/settings/billing')
             ->assertOk()
-            ->assertSee('ሙከራዎ')
-            ->assertSee('ያበቃል')
-            ->assertDontSee('ይታደሳል');
+            ->assertSee(e($this->sentenceHead('bill.trialEndsOn')), false)
+            ->assertDontSee(e($this->sentenceHead('bill.renewsOn')), false);
     }
 
     public function test_paid_school_sees_renews_copy_not_trial_ends(): void
@@ -65,8 +75,8 @@ class BillingPageTest extends TestCase
 
         $this->get('/settings/billing')
             ->assertOk()
-            ->assertSee('ይታደሳል')
-            ->assertDontSee('ሙከራዎ');
+            ->assertSee(e($this->sentenceHead('bill.renewsOn')), false)
+            ->assertDontSee(e($this->sentenceHead('bill.trialEndsOn')), false);
     }
 
     public function test_billing_page_blocks_teachers(): void
@@ -124,8 +134,10 @@ class BillingPageTest extends TestCase
 
         $response = $this->get('/settings/billing')->assertOk();
 
-        // Single sandbox banner up top.
-        $this->assertSame(1, substr_count($response->getContent(), __('bill.sandbox.banner')));
+        // Single sandbox banner up top. Compare against the escaped string —
+        // Blade escapes the copy on the way out, and the English wording
+        // carries an apostrophe.
+        $this->assertSame(1, substr_count($response->getContent(), e(__('bill.sandbox.banner'))));
 
         // Sandbox row links to the docs sample receipt — chapa.link doesn't
         // serve sandbox refs, so a link built from $sandboxRef would 404.

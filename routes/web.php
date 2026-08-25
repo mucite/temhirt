@@ -81,6 +81,13 @@ if (config('services.cron.tick_token') !== '') {
     })->middleware('throttle:120,1');
 }
 
+// Reference content for the "school SMS Ethiopia" query. This slug used
+// to render the signup form; a form gives a search engine nothing to rank
+// and Google clustered it with /login as a near-duplicate shell. The form
+// moved to /signup and the keyword URL now carries the actual article, so
+// the 200 stays on the URL Google already has indexed.
+Route::view('/school-sms-ethiopia', 'marketing.school-sms')->name('guide.schoolSms');
+
 // Legal — public, indexable. Linked from landing footer + signup form
 // + the data-handling banners. Lawyers should review the lang strings.
 Route::view('/terms', 'legal.terms')->name('legal.terms');
@@ -104,13 +111,12 @@ Route::middleware('guest')->group(function () {
     // 5/15min).
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
-    // Slug carries the high-intent keywords ("school SMS", "Ethiopia") for
-    // Bing/Google ranking. The legacy /signup path 301s here so existing
-    // ads, QR codes, and bookmarks keep working with full link equity
-    // passed through.
-    Route::view('/school-sms-ethiopia', 'auth.signup')->name('register');
-    Route::post('/school-sms-ethiopia', [AuthController::class, 'register'])->middleware('throttle:3,60');
-    Route::redirect('/signup', '/school-sms-ethiopia', 301);
+    // Signup sits on a neutral path and is noindex,follow — it's a form,
+    // not a landing page. The keyword slug it used to occupy serves the
+    // guide page above, which links here. Every internal CTA goes through
+    // route('register'), so nothing hardcodes the path.
+    Route::view('/signup', 'auth.signup')->name('register');
+    Route::post('/signup', [AuthController::class, 'register'])->middleware('throttle:3,60');
 
     Route::get('/forgot-password', [AuthController::class, 'showForgot'])->name('password.request');
     Route::post('/forgot-password', [AuthController::class, 'sendReset'])->middleware('throttle:3,10');

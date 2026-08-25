@@ -106,7 +106,7 @@ class LandingController extends Controller
         return [
             [Seo::url('/'),        $bilingualAlternates, '1.0', 'weekly'],
             [Seo::url('/am'),      $bilingualAlternates, '1.0', 'weekly'],
-            [Seo::url('/school-sms-ethiopia'), null,     '0.7', 'monthly'],
+            [Seo::url('/school-sms-ethiopia'), null,     '0.8', 'monthly'],
             [Seo::url('/terms'),   null,                 '0.3', 'yearly'],
             [Seo::url('/privacy'), null,                 '0.3', 'yearly'],
             [Seo::url('/dpa'),     null,                 '0.3', 'yearly'],

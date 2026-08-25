@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Replaces Laravel's default `guest` middleware. Our auth doesn't go through
  * Laravel's Auth facade — it's a custom `tmh_session` cookie + sessions row.
  * So we have to check that ourselves to keep already-signed-in users away
- * from /login, /school-sms-ethiopia, /forgot-password, etc.
+ * from /login, /signup, /forgot-password, etc.
  */
 class RedirectIfAuthSchool
 {

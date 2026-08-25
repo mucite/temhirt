@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\AuthSchool;
 use App\Support\Seo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -63,7 +64,7 @@ class SeoTest extends TestCase
     {
         config(['app.url' => 'https://temhirt.com']);
 
-        foreach (['/', '/am', '/login', '/school-sms-ethiopia', '/terms'] as $path) {
+        foreach (['/', '/am', '/school-sms-ethiopia', '/terms'] as $path) {
             $response = $this->get('https://preview-abc123.laravel.app'.$path);
 
             $response->assertOk();
@@ -102,21 +103,75 @@ class SeoTest extends TestCase
     /**
      * Regression guard: signup and login used to ship hardcoded English
      * descriptions on an Amharic-first site, and no social tags at all.
+     * They still need real meta for link previews — Telegram and WhatsApp
+     * are where these URLs actually get shared — even though they are no
+     * longer indexable.
      */
     public function test_auth_pages_carry_localized_meta_and_social_tags(): void
     {
-        foreach (['/school-sms-ethiopia' => 'register', '/login' => 'login'] as $path => $route) {
+        foreach (['/signup' => 'auth.signup.meta.description', '/login' => 'auth.login.meta.description'] as $path => $key) {
             $response = $this->get($path);
 
             $response->assertOk();
-            $response->assertSee('<link rel="canonical" href="'.Seo::route($route).'">', false);
             $response->assertSee('property="og:image"', false);
             $response->assertSee('name="twitter:card" content="summary_large_image"', false);
-            // Amharic is the default locale, so the description must be too.
-            $response->assertSee('name="description" content="'.e(__($route === 'register'
-                ? 'auth.signup.meta.description'
-                : 'auth.login.meta.description')).'"', false);
+            $response->assertSee('name="description" content="'.e(__($key)).'"', false);
         }
+    }
+
+    /**
+     * Auth-flow pages are near-identical shells with nothing to rank.
+     * Google was indexing them, clustering them as duplicates, and picking
+     * its own canonical — which is what "Duplicate, Google chose different
+     * canonical than user" in Search Console was reporting. noindex,follow
+     * takes them out of the cluster and keeps the outbound links live.
+     *
+     * A canonical tag alongside noindex is a contradictory signal, so these
+     * pages must not carry one.
+     */
+    public function test_auth_flow_pages_are_noindex_and_carry_no_canonical(): void
+    {
+        foreach (['/login', '/signup', '/forgot-password'] as $path) {
+            $response = $this->get($path);
+
+            $response->assertOk();
+            $response->assertSee('name="robots" content="noindex,follow"', false);
+            $response->assertDontSee('rel="canonical"', false);
+        }
+    }
+
+    /**
+     * The keyword slug has to keep returning 200 — Google has it indexed —
+     * but as an article, not the signup form it used to serve.
+     */
+    public function test_guide_page_serves_content_and_links_to_signup(): void
+    {
+        $response = $this->get('/school-sms-ethiopia');
+
+        $response->assertOk();
+        $response->assertSee(e(__('guide.h1')), false);
+        $response->assertSee('<link rel="canonical" href="'.Seo::route('guide.schoolSms').'">', false);
+        // Indexable, unlike the form that used to live here.
+        $response->assertDontSee('noindex', false);
+        // FAQ answers are on the page and mirrored into structured data.
+        $response->assertSee(e(__('guide.faq.q1')), false);
+        $response->assertSee('"@type":"FAQPage"', false);
+        // The conversion path out of the article.
+        $response->assertSee('href="'.route('register').'"', false);
+    }
+
+    /**
+     * The guide is one URL serving both languages from the cookie, so it
+     * follows the legal-page hreflang shape, not the landing page's pair.
+     */
+    public function test_guide_page_renders_in_both_languages(): void
+    {
+        $this->get('/school-sms-ethiopia')->assertSee('<html lang="en">', false);
+
+        $this->withUnencryptedCookie(AuthSchool::LANG_COOKIE, 'am')
+            ->get('/school-sms-ethiopia')
+            ->assertSee('<html lang="am">', false)
+            ->assertSee(e(__('guide.h1', [], 'am')), false);
     }
 
     public function test_legal_pages_get_descriptions_and_a_single_x_default(): void

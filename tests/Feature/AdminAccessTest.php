@@ -18,8 +18,10 @@ class AdminAccessTest extends TestCase
         $this->actingAsPrincipal();
         $r = $this->get('/admin');
         $r->assertStatus(403);
-        // Default uiLang for school-tenant users is Amharic.
-        $r->assertSee('ይህ ገጽ ለእርስዎ ሚና ክፍት አይደለም', false);
+        // Assert through the translation key — the default UI language is
+        // whatever APP_LOCALE says, so a hardcoded literal only tests the
+        // locale the test env happens to be pinned to.
+        $r->assertSee(e(__('errors.403.headline')), false);
     }
 
     public function test_unassigned_teacher_settings_pages_return_403_not_500(): void
@@ -61,9 +63,9 @@ class AdminAccessTest extends TestCase
 
         $r = $this->get('/dashboard');
         $r->assertOk();
-        // Default uiLang for school-tenant users is Amharic — the title
-        // for the "New announcement" quick-action tile.
-        $r->assertDontSee('አዲስ መግለጫ', false);
+        // Title for the "New announcement" quick-action tile, via its key
+        // so the assertion holds in whatever the default UI language is.
+        $r->assertDontSee(e(__('dash.quick.announce')), false);
     }
 
     public function test_subject_teacher_sees_attendance_locked_notice_after_noon(): void
@@ -95,8 +97,8 @@ class AdminAccessTest extends TestCase
 
         $r = $this->get('/attendance');
         $r->assertOk();
-        $r->assertSee('መገኘት ተቆልፏል', false);
+        $r->assertSee(e(__('att.readonly.afterNoon')), false);
         // Role-mismatch banner must NOT appear — locked takes priority.
-        $r->assertDontSee('ሊይዝ የሚችለው', false);
+        $r->assertDontSee(e(__('att.readonly.notPrimary')), false);
     }
 }

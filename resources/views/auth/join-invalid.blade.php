@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="{{ app()->getLocale() }}">
-<head><meta charset="utf-8"><title>{{ __('auth.join.invalid.title') }}</title>
+<head><meta charset="utf-8"><title>{{ __('auth.join.invalid.title') }}</title><meta name="robots" content="noindex,follow">
   @vite(['resources/css/app.css'])
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)]">

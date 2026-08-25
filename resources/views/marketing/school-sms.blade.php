@@ -1,0 +1,243 @@
+@php
+  // Standalone marketing/reference page for the query "school SMS Ethiopia".
+  // This URL used to render the signup form; a form has nothing for a search
+  // engine to rank, and Google was clustering it with /login as a duplicate
+  // shell. The form now lives at /signup and this URL carries real content.
+  //
+  // Unlike the landing page, locale here is NOT pinned by URL — the page is
+  // one URL serving both languages from the visitor's `tmh_ui_lang` cookie,
+  // so it declares a self-referencing x-default (see legal-hreflang).
+  $pageUrl     = \App\Support\Seo::route('guide.schoolSms');
+  $pageTitle   = __('guide.meta.title').' · Temhirt by Easymaz';
+  $description = __('guide.meta.description');
+  $price       = number_format((int) config('services.billing.school_price_etb', 11800));
+  $faq         = [1, 2, 3, 4, 5];
+@endphp
+<!doctype html>
+<html lang="{{ app()->getLocale() }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F7F9FC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)">
+
+  {{-- Apply dark mode before paint to avoid flash --}}
+  <script>
+    (function() {
+      var t = localStorage.getItem('tmh-theme') || 'system';
+      var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) document.documentElement.classList.add('dark');
+    })();
+  </script>
+
+  <title>{{ $pageTitle }}</title>
+  <meta name="description" content="{{ $description }}">
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+  <link rel="canonical" href="{{ $pageUrl }}">
+  @include('layouts.partials.legal-hreflang', ['url' => $pageUrl])
+  @include('layouts.partials.social-meta', [
+    'title'       => $pageTitle,
+    'description' => $description,
+    'url'         => $pageUrl,
+    'ogType'      => 'article',
+  ])
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+  @php
+    // FAQPage + Article. Built in a @php block because Blade's directive
+    // scanner would otherwise hijack the `@context` key — same reason as
+    // the landing page's schema block.
+    $jsonOpts = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    $schemas = [
+      [
+        '@context' => 'https://schema.org', '@type' => 'FAQPage',
+        'mainEntity' => array_map(fn ($i) => [
+          '@type' => 'Question', 'name' => __("guide.faq.q{$i}"),
+          'acceptedAnswer' => ['@type' => 'Answer', 'text' => __("guide.faq.a{$i}")],
+        ], $faq),
+      ],
+      [
+        '@context' => 'https://schema.org', '@type' => 'Article',
+        'headline' => __('guide.h1'),
+        'description' => $description,
+        'inLanguage' => app()->getLocale(),
+        'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $pageUrl],
+        'author' => ['@type' => 'Organization', 'name' => 'Easymaz'],
+        'publisher' => ['@type' => 'Organization', 'name' => 'Easymaz'],
+        'about' => 'School-to-parent SMS in Ethiopia',
+      ],
+      [
+        '@context' => 'https://schema.org', '@type' => 'BreadcrumbList',
+        'itemListElement' => [
+          ['@type' => 'ListItem', 'position' => 1, 'name' => __('guide.backHome'), 'item' => \App\Support\Seo::url('/')],
+          ['@type' => 'ListItem', 'position' => 2, 'name' => __('guide.h1'), 'item' => $pageUrl],
+        ],
+      ],
+    ];
+  @endphp
+  @foreach ($schemas as $schema)
+    <script type="application/ld+json">{!! json_encode($schema, $jsonOpts) !!}</script>
+  @endforeach
+</head>
+<body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
+  <div class="relative">
+    @include('layouts.partials.guest-lang-toggle')
+  </div>
+
+  <main class="max-w-3xl mx-auto px-6 py-12">
+    <a href="{{ url('/') }}" class="text-sm text-[var(--color-accent)] hover:underline">← {{ __('guide.backHome') }}</a>
+
+    <header class="mt-6 mb-10">
+      <h1 class="font-serif text-3xl sm:text-4xl leading-tight text-[var(--color-ink)]">{{ __('guide.h1') }}</h1>
+      <p class="mt-4 text-base leading-relaxed text-[var(--color-ink-muted)]">{{ __('guide.lede') }}</p>
+    </header>
+
+    {{-- ── Why SMS ─────────────────────────────────────────── --}}
+    <section class="mb-12">
+      <h2 class="font-serif text-2xl text-[var(--color-ink)] mb-4">{{ __('guide.s1.title') }}</h2>
+      <p class="text-[var(--color-ink)] leading-relaxed mb-4">{{ __('guide.s1.p1') }}</p>
+      <p class="text-[var(--color-ink)] leading-relaxed">{{ __('guide.s1.p2') }}</p>
+
+      <h3 class="font-serif text-lg text-[var(--color-ink)] mt-8 mb-3">{{ __('guide.compare.title') }}</h3>
+      {{-- Wide table scrolls inside its own box so the page body never
+           scrolls sideways on a phone. --}}
+      <div class="overflow-x-auto border border-[var(--color-border)] rounded-[var(--radius-md)]">
+        <table class="w-full text-sm min-w-[36rem]">
+          <thead class="bg-[var(--color-elevated)] text-left">
+            <tr>
+              @foreach (['channel', 'reach', 'cost', 'proof'] as $col)
+                <th class="px-4 py-3 font-medium text-[var(--color-ink-muted)]">{{ __("guide.compare.col.{$col}") }}</th>
+              @endforeach
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (['sms', 'chat', 'letter', 'call'] as $row)
+              <tr class="border-t border-[var(--color-border)] {{ $row === 'sms' ? 'bg-[var(--color-surface)]' : '' }}">
+                <td class="px-4 py-3 {{ $row === 'sms' ? 'font-medium text-[var(--color-ink)]' : 'text-[var(--color-ink)]' }}">{{ __("guide.compare.{$row}.channel") }}</td>
+                <td class="px-4 py-3 text-[var(--color-ink-muted)]">{{ __("guide.compare.{$row}.reach") }}</td>
+                <td class="px-4 py-3 text-[var(--color-ink-muted)]">{{ __("guide.compare.{$row}.cost") }}</td>
+                <td class="px-4 py-3 text-[var(--color-ink-muted)]">{{ __("guide.compare.{$row}.proof") }}</td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {{-- ── How it travels ──────────────────────────────────── --}}
+    <section class="mb-12">
+      <h2 class="font-serif text-2xl text-[var(--color-ink)] mb-4">{{ __('guide.s2.title') }}</h2>
+      <p class="text-[var(--color-ink)] leading-relaxed mb-4">{{ __('guide.s2.p1') }}</p>
+      <p class="text-[var(--color-ink)] leading-relaxed">{{ __('guide.s2.p2') }}</p>
+
+      <div class="mt-6 p-5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div class="font-medium text-[var(--color-ink)] mb-2">{{ __('guide.s2.callout.title') }}</div>
+        <p class="text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __('guide.s2.callout.body') }}</p>
+      </div>
+    </section>
+
+    {{-- ── What to send, when ──────────────────────────────── --}}
+    <section class="mb-12">
+      <h2 class="font-serif text-2xl text-[var(--color-ink)] mb-4">{{ __('guide.s3.title') }}</h2>
+      <p class="text-[var(--color-ink)] leading-relaxed mb-6">{{ __('guide.s3.intro') }}</p>
+      <dl class="space-y-5">
+        @foreach ([1, 2, 3, 4, 5] as $i)
+          <div class="pl-4 border-l-2 border-[var(--color-border)]">
+            <dt class="font-medium text-[var(--color-ink)]">{{ __("guide.s3.i{$i}.title") }}</dt>
+            <dd class="mt-1 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __("guide.s3.i{$i}.desc") }}</dd>
+          </div>
+        @endforeach
+      </dl>
+      <p class="mt-6 text-sm text-[var(--color-ink-subtle)]">{{ __('guide.s3.quiet') }}</p>
+    </section>
+
+    {{-- ── Cost ────────────────────────────────────────────── --}}
+    <section class="mb-12">
+      <h2 class="font-serif text-2xl text-[var(--color-ink)] mb-4">{{ __('guide.s4.title') }}</h2>
+      <p class="text-[var(--color-ink)] leading-relaxed mb-4">{{ __('guide.s4.p1', ['price' => $price]) }}</p>
+      <p class="text-[var(--color-ink)] leading-relaxed">{{ __('guide.s4.p2') }}</p>
+
+      <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        @foreach ([1, 2, 3, 4] as $i)
+          <div class="p-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+            <div class="font-serif text-lg text-[var(--color-ink)]">{{ __("guide.s4.stat{$i}.value", ['price' => $price]) }}</div>
+            <div class="mt-1 text-xs text-[var(--color-ink-muted)]">{{ __("guide.s4.stat{$i}.label") }}</div>
+          </div>
+        @endforeach
+      </div>
+    </section>
+
+    {{-- ── Launch checklist ────────────────────────────────── --}}
+    <section class="mb-12">
+      <h2 class="font-serif text-2xl text-[var(--color-ink)] mb-4">{{ __('guide.s5.title') }}</h2>
+      <p class="text-[var(--color-ink)] leading-relaxed mb-6">{{ __('guide.s5.intro') }}</p>
+      <ol class="space-y-5">
+        @foreach ([1, 2, 3, 4, 5, 6] as $i)
+          <li class="flex gap-4">
+            <span class="shrink-0 w-7 h-7 rounded-full bg-[var(--color-elevated)] border border-[var(--color-border)]
+                         text-xs font-medium text-[var(--color-ink-muted)] flex items-center justify-center">{{ $i }}</span>
+            <div>
+              <div class="font-medium text-[var(--color-ink)]">{{ __("guide.s5.step{$i}.title") }}</div>
+              <p class="mt-1 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __("guide.s5.step{$i}.desc") }}</p>
+            </div>
+          </li>
+        @endforeach
+      </ol>
+    </section>
+
+    {{-- ── Mistakes ────────────────────────────────────────── --}}
+    <section class="mb-12">
+      <h2 class="font-serif text-2xl text-[var(--color-ink)] mb-4">{{ __('guide.s6.title') }}</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        @foreach ([1, 2, 3, 4] as $i)
+          <div class="p-4 rounded-[var(--radius-md)] border border-[var(--color-border)]">
+            <div class="font-medium text-[var(--color-ink)]">{{ __("guide.s6.i{$i}.title") }}</div>
+            <p class="mt-1 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __("guide.s6.i{$i}.desc") }}</p>
+          </div>
+        @endforeach
+      </div>
+    </section>
+
+    {{-- ── FAQ ─────────────────────────────────────────────── --}}
+    <section class="mb-12">
+      <h2 class="font-serif text-2xl text-[var(--color-ink)] mb-4">{{ __('guide.faq.title') }}</h2>
+      <div class="divide-y divide-[var(--color-border)] border-t border-b border-[var(--color-border)]">
+        @foreach ($faq as $i)
+          <details class="group py-4">
+            <summary class="cursor-pointer list-none flex items-start justify-between gap-4 text-[var(--color-ink)] font-medium">
+              <span>{{ __("guide.faq.q{$i}") }}</span>
+              <span class="shrink-0 text-[var(--color-ink-subtle)] transition-transform group-open:rotate-45">+</span>
+            </summary>
+            <p class="mt-3 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __("guide.faq.a{$i}") }}</p>
+          </details>
+        @endforeach
+      </div>
+    </section>
+
+    {{-- ── CTA ─────────────────────────────────────────────── --}}
+    <section class="p-6 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] text-center">
+      <h2 class="font-serif text-2xl text-[var(--color-ink)]">{{ __('guide.cta.title') }}</h2>
+      <p class="mt-2 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __('guide.cta.body') }}</p>
+      <div class="mt-5 flex flex-wrap gap-3 justify-center">
+        <a href="{{ route('register') }}"
+           class="text-sm font-medium px-4 py-2 rounded-[var(--radius-sm)]
+                  bg-[var(--color-ink)] text-[var(--color-bg)] hover:opacity-90 transition-opacity">
+          {{ __('guide.cta.primary') }}
+        </a>
+        <a href="{{ url('/') }}"
+           class="text-sm px-4 py-2 rounded-[var(--radius-sm)] border border-[var(--color-border)]
+                  text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-elevated)]">
+          {{ __('guide.cta.secondary') }}
+        </a>
+      </div>
+    </section>
+
+    <footer class="mt-10 pt-6 border-t border-[var(--color-border)] flex flex-wrap gap-4 text-sm">
+      <a href="{{ url('/') }}" class="text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">{{ __('guide.backHome') }}</a>
+      <a href="{{ route('legal.terms') }}" class="text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">{{ __('legal.terms.title') }}</a>
+      <a href="{{ route('legal.privacy') }}" class="text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">{{ __('legal.privacy.title') }}</a>
+    </footer>
+  </main>
+</body>
+</html>

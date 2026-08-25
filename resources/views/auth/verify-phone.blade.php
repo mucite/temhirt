@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ __('auth.verify.title') }} · Temhirt by Easymaz</title>
+  {{-- Auth-flow page: functional, not rankable. noindex,follow keeps it
+       out of the index (Google was clustering these near-identical shells
+       and picking its own canonical) while still following the links out
+       to the pages that should rank. --}}
+  <meta name="robots" content="noindex,follow">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

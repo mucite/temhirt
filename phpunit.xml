@@ -18,11 +18,11 @@
   </source>
   <php>
     <env name="APP_ENV" value="testing"/>
-    <!-- Amharic is the product's default UI language (Ethiopian schools);
-         AuthSchool::defaultUiLang() derives it from APP_LOCALE. Without this
-         the test env falls back to Laravel's 'en' default and every feature
-         test asserting the default Amharic copy fails. -->
-    <env name="APP_LOCALE" value="am"/>
+    <!-- Mirror .env: English is the default UI language and
+         AuthSchool::defaultUiLang() derives it from APP_LOCALE. Pinning
+         this to 'am' made the test env disagree with production about what
+         a cookie-less visitor sees. -->
+    <env name="APP_LOCALE" value="en"/>
     <env name="DB_CONNECTION" value="sqlite"/>
     <env name="DB_DATABASE" value=":memory:"/>
     <env name="CACHE_STORE" value="array"/>

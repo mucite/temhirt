@@ -70,8 +70,12 @@ class AnnouncementSendTest extends TestCase
 
         Bus::assertDispatched(BroadcastAnnouncementSms::class, 1);
 
+        // Assert on the localized template rather than a literal: everything
+        // up to the :time placeholder is stable in any UI language.
+        $expected = explode('%time%', __('ann.compose.toastQueuedPaused', ['count' => 1, 'time' => '%time%']))[0];
+
         $this->assertStringContainsString(
-            'ይደርሳል',
+            trim($expected),
             session('toast') ?? '',
             'after-hours announcement send should toast when SMS will deliver, not the misleading "Queued for delivery in the SMS log"'
         );
