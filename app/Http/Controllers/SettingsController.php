@@ -853,9 +853,12 @@ class SettingsController extends Controller
             ];
         }
 
+        // 48 random chars (~285 bits) from Str::random's CSPRNG. Only
+        // the hash is persisted; the plaintext lives in the URL below and
+        // nowhere else, so the invites table is not a credential store.
         $token = Str::random(48);
         Invite::create([
-            'id' => $token,
+            'id' => Invite::tokenHash($token),
             'school_id' => $me->school_id,
             'email' => strtolower($data['email']),
             'name' => $data['name'],

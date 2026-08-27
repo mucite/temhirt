@@ -133,7 +133,7 @@ class AdminSetSenderTest extends TestCase
         $s = $this->makeSchool('A School', 'OK01');
 
         // Too short, special chars, too long — all must be refused without
-        // touching the column. AfroMessage rejects these on its end too,
+        // touching the column. The gateway rejects these on its end too,
         // so blocking at the form prevents wasted gateway round-trips.
         foreach (['XY', 'ab cdef', 'TOOLONGSENDERID', '!!!'] as $bad) {
             $this->post('/admin/schools/'.$s->id.'/sender', [
@@ -275,7 +275,7 @@ class AdminSetSenderTest extends TestCase
         School::find('platform-admin')->update(['sms_sender' => 'KEEP01']);
 
         // Bad sender format — reused regex from setSender; same constraint
-        // applies because AfroMessage's accepted-IDs format doesn't change
+        // applies because the gateway's accepted-IDs format doesn't change
         // just because the sender is platform-wide.
         $this->post('/admin/schools/sender/platform-default', [
             'sender' => 'has space',

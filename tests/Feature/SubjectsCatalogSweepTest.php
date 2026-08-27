@@ -141,7 +141,8 @@ class SubjectsCatalogSweepTest extends TestCase
 
         $token = Str::random(48);
         Invite::create([
-            'id' => $token,
+            // Only the hash is stored; the plaintext lives in the link.
+            'id' => Invite::tokenHash($token),
             'school_id' => $ctx['school']->id,
             'email' => 'newteacher@example.test',
             'name' => 'New Teacher',

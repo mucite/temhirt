@@ -7,7 +7,7 @@ use App\Services\Sms\SmsGateway;
 /**
  * In-memory SMS gateway used by every test. Every method records its
  * arguments to a public array so tests can assert on what would have
- * been sent without hitting the AfroMessage HTTP API. The fake reports
+ * been sent without hitting the SMS gateway HTTP API. The fake reports
  * success by default — tests that need to simulate a gateway failure
  * flip $shouldFail = true.
  */

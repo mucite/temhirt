@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * AfroMessage implementation of the SmsGateway contract. The rest of the
+ * Gateway implementation of the SmsGateway contract. The rest of the
  * app depends on the SmsGateway interface, so swapping providers is a
  * one-binding change in AppServiceProvider.
  */
@@ -31,7 +31,7 @@ final class AfroGateway implements SmsGateway
         try {
             // GET form is the most reliable for Unicode (Amharic) bodies.
             // The Bearer JWT already encodes the identifier — passing a
-            // `from` makes AfroMessage return 401-12.
+            // `from` makes the SMS gateway return 401-12.
             $res = Http::withToken($apiKey)
                 ->timeout(10)
                 ->get(self::ENDPOINT, [
@@ -61,8 +61,8 @@ final class AfroGateway implements SmsGateway
                 ];
             }
 
-            // AfroMessage returned a 2xx HTTP but acknowledge != success.
-            // Walk the response shape; AfroMessage's actual error
+            // The gateway returned a 2xx HTTP but acknowledge != success.
+            // Walk the response shape; the gateway's actual error
             // payload (per their /api/send 200-error response) puts a
             // bare string into response.errors[]:
             //   {"acknowledge":"error","response":{"errors":["…"]}}
@@ -169,12 +169,12 @@ final class AfroGateway implements SmsGateway
 
     /**
      * Extract a SHORT, principal-friendly rejection reason from an
-     * AfroMessage "acknowledge != success" payload. The full raw
+     * Gateway "acknowledge != success" payload. The full raw
      * reason still gets logged for support diagnosis; this returns
      * just the category the principal can scan in 2 seconds.
      *
      * Categorisation is keyword-driven against the raw text — exact
-     * patterns AfroMessage uses for their major failure modes:
+     * patterns the gateway uses for its major failure modes:
      *
      *   sender / short code / approved → "Sender name not approved yet"
      *   credit / balance / insufficient → "SMS provider out of credit"
@@ -195,7 +195,7 @@ final class AfroGateway implements SmsGateway
         }
 
         // Always log the verbatim text + payload so support can read
-        // exactly what AfroMessage said even though the principal
+        // exactly what the SMS gateway said even though the principal
         // sees only the short category. Same warning channel the
         // existing non-JSON logger uses.
         Log::warning('[SMS] provider rejection', [
@@ -213,7 +213,7 @@ final class AfroGateway implements SmsGateway
         // error strings pass through __() unchanged, so this is
         // backward-safe.
         //
-        // Order matters: AfroMessage's bulk endpoint commonly returns
+        // Order matters: the gateway's bulk endpoint commonly returns
         // a sender-permission rejection that mentions "phone numbers"
         // (e.g. "Phone numbers in this request are not authorized for
         // this sender"). Earlier we matched on bare "phone" and tagged
@@ -261,7 +261,7 @@ final class AfroGateway implements SmsGateway
     }
 
     /**
-     * Pull the raw rejection text from AfroMessage's payload. Handles
+     * Pull the raw rejection text from the gateway's payload. Handles
      * every shape we've observed (bare-string errors[], object errors[]
      * with .description / .message, response.error, response.message,
      * root .message / .error). Returns null when nothing matches.

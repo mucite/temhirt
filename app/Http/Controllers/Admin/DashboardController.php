@@ -84,7 +84,7 @@ class DashboardController extends Controller
 
         // ── SMS economics ──────────────────────────────────
         // Everything here is in billed SEGMENTS, which is the unit
-        // AfroMessage invoices: Amharic is UCS-2, so almost every
+        // the gateway invoices: Amharic is UCS-2, so almost every
         // template spans two segments and a long announcement spans
         // twelve. Every row stores its own count, so these sums are the
         // real bill rather than a row count times an average.
@@ -106,8 +106,8 @@ class DashboardController extends Controller
         $trialBurnMonth = SmsService::costEtbForSegments($smsThisMonthTrial);
         $paidCogsMonth = SmsService::costEtbForSegments($smsThisMonthPaid);
 
-        // Net margin (rough) for the month: revenue − AfroMessage SMS −
-        // AfroMessage plan fee − hosting. Excludes Chapa fees and your time.
+        // Net margin (rough) for the month: revenue − the SMS gateway SMS −
+        // gateway plan fee − hosting. Excludes Chapa fees and your time.
         $planFeeWithVat = round((float) config('services.sms.plan_fee_etb', 1999) * $vat, 2);
         $hostingFee = round((float) config('services.platform.hosting_fee_etb', 1500), 2);
         $netMarginMonth = round($revenueMonthNet - $afroSpendMonth - $planFeeWithVat - $hostingFee, 2);
@@ -176,7 +176,7 @@ class DashboardController extends Controller
         }
 
         // Schools-to-break-even: how many paying schools cover the fixed
-        // costs (AfroMessage plan + hosting) plus their own variable SMS
+        // costs (the SMS gateway plan + hosting) plus their own variable SMS
         // cost.
         //
         // The volume estimate is a school at App\Models\School::STUDENT_CAP

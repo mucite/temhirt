@@ -1543,6 +1543,7 @@
   "auth.join.pwHint": "Minimum 8 characters",
   "auth.join.cta": "Accept invite & sign in",
   "auth.join.busy": "Setting up…",
+  "auth.join.emailTaken": "That email address already has an account. Ask your principal to re-invite you on a different address, or sign in instead.",
   "auth.join.pwMismatch": "Passwords don't match",
   "common.failed": "Failed",
   "errors.generic.title": "Something went wrong",

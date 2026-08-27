@@ -64,7 +64,7 @@ class EthiopianPhoneTest extends TestCase
         $this->assertSame('+251911234567', EthiopianPhone::toLenientE164('911234567'));
 
         // Short suffix — the case strict normalize() refuses but
-        // AfroMessage might still deliver. Pass through as E.164.
+        // the gateway might still deliver. Pass through as E.164.
         $this->assertSame('+25193988279', EthiopianPhone::toLenientE164('+25193988279'));
         $this->assertSame('+25193988279', EthiopianPhone::toLenientE164('25193988279'));
 

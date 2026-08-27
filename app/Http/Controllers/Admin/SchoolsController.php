@@ -817,7 +817,7 @@ class SchoolsController extends Controller
     }
 
     /**
-     * Set the SMS sender ID for one school. The provider (AfroMessage)
+     * Set the SMS sender ID for one school. The provider (the SMS gateway)
      * requires a registered + approved sender; the admin only flips
      * this column once that approval is in hand. Empty input clears the
      * override (NULL) so the school falls back to the platform default
@@ -833,7 +833,7 @@ class SchoolsController extends Controller
 
         $data = $request->validate([
             // Empty string = reset to platform default. Otherwise 3-11
-            // alphanumeric chars matches AfroMessage's accepted sender
+            // alphanumeric chars matches the gateway's accepted sender
             // IDs (and most other Ethiopian gateways).
             'sender' => ['nullable', 'string', 'regex:/^[A-Za-z0-9]{3,11}$/'],
             'reason' => 'required|string|min:3|max:500',

@@ -32,7 +32,7 @@ class AppServiceProvider extends ServiceProvider
         // Auto-fallback: if the configured driver needs credentials but
         // SMS_API_KEY is empty, fall back to NullGateway with a warning.
         // Local dev with an empty .env value gets the no-op gateway
-        // automatically — the alternative is the real AfroMessage
+        // automatically — the alternative is the real gateway
         // endpoint returning 401 every time the billing-reminder cron
         // runs, which fills the log with red herrings. Production
         // refuses to deploy with __FILL__ placeholders (deploy.sh

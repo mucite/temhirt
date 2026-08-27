@@ -40,7 +40,7 @@ final class BillingGate
      *
      * Every trial is unrecovered spend, so this is the per-signup
      * exposure, and it is denominated in segments because segments are
-     * what AfroMessage invoices:
+     * what the SMS gateway invoices:
      *
      *   400 segments × 0.39675 ETB = 158.70 ETB per signup
      *

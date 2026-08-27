@@ -127,7 +127,7 @@ class AuthController extends Controller
         // platform-admin school context (TenantContext::runWithout) so
         // it bills platform side, not the new school. Failures are
         // swallowed — the signup itself must not depend on alerting
-        // working (e.g., quiet-hour or AfroMessage outage).
+        // working (e.g., quiet-hour or the SMS gateway outage).
         $this->notifyAdminOfSignup($user);
 
         // Land on phone verification (OTP) instead of the dashboard. The
@@ -394,7 +394,7 @@ class AuthController extends Controller
     public function showJoin(string $token)
     {
         $row = Invite::with('school')
-            ->where('id', $token)
+            ->where('id', Invite::tokenHash($token))
             ->whereNull('accepted_at')
             ->whereNull('cancelled_at')
             ->first();
@@ -420,15 +420,37 @@ class AuthController extends Controller
             'password' => ['required', 'string', Password::defaults()],
         ]);
 
-        $invite = Invite::where('id', $token)
-            ->whereNull('accepted_at')
-            ->whereNull('cancelled_at')
-            ->first();
-        if (! $invite || $invite->expires_at->isPast()) {
+        $invite = Invite::findPendingByToken($token);
+        if (! $invite) {
             return back()->with('error', __('auth.join.invalid'));
         }
 
-        $user = DB::transaction(function () use ($invite, $data) {
+        // users.email is globally unique. Without this the insert below
+        // throws a raw QueryException and the invitee sees a 500 — which
+        // happens whenever the address was already taken between the
+        // principal issuing the invite and the teacher opening it.
+        if (User::where('email', strtolower($invite->email))->exists()) {
+            return back()->with('error', __('auth.join.emailTaken'));
+        }
+
+        $tokenHash = Invite::tokenHash($token);
+
+        $user = DB::transaction(function () use ($invite, $data, $tokenHash) {
+            // Claim the invite FIRST, conditionally, and require that we
+            // are the request that flipped it. Two people opening the same
+            // link at once previously both passed the check above and both
+            // ran the insert; now exactly one wins and the loser is told
+            // the link is spent rather than hitting a duplicate-key 500.
+            $claimed = Invite::where('id', $tokenHash)
+                ->whereNull('accepted_at')
+                ->whereNull('cancelled_at')
+                ->where('expires_at', '>', now())
+                ->update(['accepted_at' => now()]);
+
+            if ($claimed !== 1) {
+                return null;
+            }
+
             $userId = (string) Str::uuid();
             User::create([
                 'id' => $userId,
@@ -487,10 +509,14 @@ class AuthController extends Controller
                 }
             }
 
-            $invite->update(['accepted_at' => now()]);
-
             return User::find($userId);
         });
+
+        // Lost the claim race, or the invite was cancelled/expired between
+        // the read above and the update.
+        if (! $user) {
+            return back()->with('error', __('auth.join.invalid'));
+        }
 
         return $this->beginSession($user, '/dashboard');
     }

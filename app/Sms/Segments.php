@@ -3,7 +3,7 @@
 namespace App\Sms;
 
 /**
- * SMS segment counting — the unit AfroMessage actually bills.
+ * SMS segment counting — the unit the SMS gateway actually bills.
  *
  * A "message" is what a principal composes and what `sms_messages`
  * stores one row of. A *segment* is what leaves the network and what

@@ -72,7 +72,7 @@ final class EthiopianPhone
      * Per AfroMessage developer docs (https://afromessage.com/docs),
      * the API accepts E.164 destinations and returns specific delivery
      * errors when a number isn't reachable. Passing borderline inputs
-     * through and surfacing AfroMessage's actual reason is more useful
+     * through and surfacing the gateway's actual reason is more useful
      * than refusing every non-canonical shape with a blanket "invalid
      * phone number" at our boundary.
      */

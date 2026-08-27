@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
  *
  * Returns success so the SmsService gates exercise their normal happy
  * path — status='sent' rows in the log, downstream toasts and counts
- * read truthfully — without ever hitting AfroMessage's API. Drops the
+ * read truthfully — without ever hitting the gateway's API. Drops the
  * 401-with-empty-token error class entirely for setups whose .env has
  * SMS_API_KEY left blank during onboarding.
  *

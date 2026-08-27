@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * Pins down the rejection-reason parser. AfroMessage returns 200-with-
+ * Pins down the rejection-reason parser. The gateway returns 200-with-
  * acknowledge=error for many failure modes; the actual error text
  * lives in different shapes depending on endpoint and tier. This file
  * locks the parser to every shape we've actually observed.
@@ -16,7 +16,7 @@ class AfroGatewayErrorParserTest extends TestCase
 {
     /**
      * The shape that prompted this test — bare-string entries in
-     * response.errors[] containing AfroMessage's verbose sender-not-
+     * response.errors[] containing the gateway's verbose sender-not-
      * approved text. Principal sees a SHORT category ("Sender name
      * not approved…"), full raw payload still goes to logs.
      */
@@ -95,7 +95,7 @@ class AfroGatewayErrorParserTest extends TestCase
 
     public function test_unknown_payload_shape_uses_unexpected_response_key(): void
     {
-        // Defensive: when AfroMessage rejects with a shape we don't
+        // Defensive: when the SMS gateway rejects with a shape we don't
         // recognise, the parser logs the full payload and returns
         // a translation-key for the principal. Same translation
         // pipeline; no JSON snippet leaking into the SMS log row.
@@ -114,7 +114,7 @@ class AfroGatewayErrorParserTest extends TestCase
 
     public function test_bulk_sender_permission_rejection_is_not_miscategorised_as_invalid_phone(): void
     {
-        // The UAT-discovered bug: AfroMessage's bulk endpoint rejected
+        // The UAT-discovered bug: the gateway's bulk endpoint rejected
         // an entire 7-recipient announcement with text that mentioned
         // "phone numbers" — but the actual cause was sender-id approval.
         // Earlier the keyword "phone" alone tagged the whole batch as

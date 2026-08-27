@@ -115,8 +115,8 @@ class DashboardController extends Controller
             ->get();
 
         // Platform-side SMS readout (principals only). Counts ACROSS the
-        // platform (every school) — this is the founder's view of what the
-        // AfroMessage bill is going to look like, plus headroom against
+        // platform (every school) — this is the founder's view of what
+        // the gateway bill is going to look like, plus headroom against
         // the current tier's daily cap. Hidden for teachers.
         $smsUsage = $me->isPrincipal() ? $this->smsUsageReadout() : null;
 
@@ -354,7 +354,7 @@ class DashboardController extends Controller
 
     /**
      * Tiny helper: today + month-to-date sent counts across ALL schools,
-     * priced at the AfroMessage tier configured in services.sms. Returns
+     * priced at the gateway tier configured in services.sms. Returns
      * null fields when there's nothing to report so the view can hide the
      * card cleanly on a fresh install.
      *
@@ -384,7 +384,7 @@ class DashboardController extends Controller
                 )
                 ->first();
             // Message counts drive the volume display (a principal counts
-            // messages); segment sums drive the money (AfroMessage bills
+            // messages); segment sums drive the money (the SMS gateway bills
             // segments).
             $today = (int) ($row->today ?? 0);
             $mtd = (int) ($row->mtd ?? 0);

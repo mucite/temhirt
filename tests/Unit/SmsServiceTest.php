@@ -300,7 +300,7 @@ class SmsServiceTest extends TestCase
 
         $this->assertSame(1, $a['sent'] + $b['sent'],
             'exactly one of two racing ticks may deliver each scheduled row');
-        // Single-row ticks route through /api/send because AfroMessage's
+        // Single-row ticks route through /api/send because the gateway's
         // bulk endpoint misbehaves on a one-entry payload — same escape
         // sendPerRecipient uses. So this is a `send` call, not a bulk.
         $this->assertSame(1, $this->gateway()->countOfKind('send'));

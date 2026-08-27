@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Store the billed segment count on every SMS row.
  *
- * `sms_messages` holds one row per recipient, but AfroMessage bills per
+ * `sms_messages` holds one row per recipient, but the SMS gateway bills per
  * segment and Amharic is UCS-2 — 70 characters per segment, 67 once a
  * message goes multipart. Every parent-facing template but
  * announce_general is longer than that, so the normal message is two

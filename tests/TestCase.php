@@ -22,7 +22,7 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         // Replace the real SMS gateway with an in-memory fake for every
-        // test. Real Http calls would either timeout or hit AfroMessage's
+        // test. Real Http calls would either timeout or hit the gateway's
         // production endpoint; both are unacceptable for a test suite.
         // Individual tests can pull this back out via $this->app->make()
         // to inspect what was sent.

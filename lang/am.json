@@ -1536,6 +1536,7 @@
   "auth.join.pwHint": "ቢያንስ 8 ቁምፊዎች",
   "auth.join.cta": "ግብዣን ተቀብሎ ይግቡ",
   "auth.join.busy": "በማዘጋጀት ላይ…",
+  "auth.join.emailTaken": "ይህ ኢሜል አስቀድሞ መለያ አለው። ርዕሰ መምህርዎን በሌላ ኢሜል እንዲጋብዝዎት ይጠይቁ፣ ወይም ይግቡ።",
   "auth.join.pwMismatch": "የይለፍ ቃሎች አይዛመዱም",
   "common.failed": "አልተሳካም",
   "errors.generic.title": "የሆነ ስህተት ተፈጥሯል",

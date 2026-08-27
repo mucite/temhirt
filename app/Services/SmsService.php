@@ -43,12 +43,12 @@ final class SmsService
     }
 
     /**
-     * Resolve the AfroMessage sender ID to use for this school. Walks
+     * Resolve the SMS gateway sender ID to use for this school. Walks
      * three layers and returns the first one that holds a real value:
      *
      *   1. The school's own sms_sender column (per-school customisation,
      *      set by platform admins on /admin/schools when the school has
-     *      its own approved sender registered with AfroMessage).
+     *      its own approved sender registered with the SMS gateway).
      *   2. The platform-admin row's sms_sender column (admin-editable
      *      platform-wide allocation, the canonical "this is the sender
      *      every school uses unless they have their own").
@@ -57,7 +57,7 @@ final class SmsService
      *
      * Returns null when no sender is configured at any layer. Callers
      * MUST refuse the send up-front in that case — without an allocated
-     * sender, AfroMessage would refuse every row with a generic
+     * sender, the SMS gateway would refuse every row with a generic
      * "rejected" reply that takes hours to diagnose.
      *
      * Single source of truth: callers MUST go through this method so the
@@ -201,7 +201,7 @@ final class SmsService
     /**
      * What N logged messages actually cost us, in birr, VAT included.
      *
-     * `sms_messages` holds one row per recipient, but AfroMessage bills
+     * `sms_messages` holds one row per recipient, but the SMS gateway bills
      * per segment, and Amharic (UCS-2) fits only 70 characters in a
      * single segment — every parent-facing template except
      * announce_general runs past that, so a message is normally two
@@ -640,7 +640,7 @@ final class SmsService
         // Strict normalize first — canonical mobile produces the
         // 10-digit local form the rest of the app stores and filters on.
         // Borderline shapes (typo'd lengths, landlines, +251 + 8 digits)
-        // fall through to the permissive E.164 helper so AfroMessage
+        // fall through to the permissive E.164 helper so the SMS gateway
         // can decide validity rather than us blanket-refusing here.
         $phone = EthiopianPhone::normalize($recipientPhone)
             ?? EthiopianPhone::toLenientE164($recipientPhone);
@@ -661,7 +661,7 @@ final class SmsService
 
         // Sender-allocation gate. resolveSender() returns null when no
         // approved sender ID is configured for this school OR the
-        // platform — without one, AfroMessage refuses every row with a
+        // platform — without one, the SMS gateway refuses every row with a
         // generic rejection that's hard to diagnose. Refuse here and
         // surface a clear reason in the SMS log instead.
         if ($sender === null) {
@@ -822,24 +822,24 @@ final class SmsService
      * converges on 17:00 today, and per-row sends couldn't drain that
      * before the 21:00 window close on a multi-school platform.
      *
-     * Once a campaign is handed to AfroMessage, the operator paces
+     * Once a campaign is handed to the SMS gateway, the operator paces
      * delivery to Ethio Telecom on their side at the carrier's accepted
      * gateway rate — we don't have to re-invent rate limiting. So we
      * fire fewer/bigger HTTP calls and trust the downstream queue.
      *
-     * Default batch=500 sized to AfroMessage's safe per-call payload
+     * Default batch=500 sized to the gateway's safe per-call payload
      * (their bulk endpoint comfortably handles a few hundred items per
      * POST). A multi-school 17:00 storm typically drains in one tick;
      * any tail spills to the next 5-minute tick. NOT a foot-to-foot
      * per-row loop — the bulk-per-school grouping is the whole point.
      *
      * Schools with exactly one row in the tick fall through to /api/send
-     * because AfroMessage's bulk endpoint misbehaves on single-entry
+     * because the gateway's bulk endpoint misbehaves on single-entry
      * payloads (same constraint sendPerRecipient already handles).
      *
      * Trade-off vs the old per-row send: the bulk endpoint reports a
      * single campaign-level ack, not per-recipient status. We mark all
-     * rows in the campaign 'sent' on success and rely on AfroMessage's
+     * rows in the campaign 'sent' on success and rely on the gateway's
      * downstream delivery-report webhook for individual failures (which
      * the gateway records against the shared provider_ref/campaignId).
      *
@@ -1006,7 +1006,7 @@ final class SmsService
 
             // Sender-allocation gate at delivery time. A row composed
             // before the school had a sender allocated would otherwise
-            // hit AfroMessage with a generic rejection here — flip the
+            // hit the SMS gateway with a generic rejection here — flip the
             // claimed batch to 'failed' with the clear reason so admins
             // know to allocate a sender, not chase phantom phone errors.
             if ($sender === null) {
@@ -1024,7 +1024,7 @@ final class SmsService
 
             // Route by chunk size: the bulk endpoint is the throughput
             // path for 2+ rows, but it misbehaves on a single-entry
-            // payload (same AfroMessage constraint sendPerRecipient
+            // payload (same the SMS gateway constraint sendPerRecipient
             // already escapes via /api/send). Skipping this branch
             // would silently 401 every "one straggler row left" tick.
             if ($count === 1) {
@@ -1313,7 +1313,7 @@ final class SmsService
 
         // Sender-allocation gate. Refuse the whole batch up-front when
         // no sender is configured — without this, every row would reach
-        // AfroMessage and get refused with a generic rejection, polluting
+        // the gateway and get refused with a generic rejection, polluting
         // the SMS log with N "refused by provider" rows when the real
         // story is one missing config value.
         if ($sender === null) {
@@ -1530,7 +1530,7 @@ final class SmsService
         ));
 
         // ── Bulk send, grouped by language ───────────────────────────────
-        // AfroMessage's bulk_send accepts one body per call. Since all
+        // the gateway's bulk_send accepts one body per call. Since all
         // recipients in one language share the same body, we can do at most
         // one bulk call per language (typically just am, sometimes am + en).
         $byLang = [];

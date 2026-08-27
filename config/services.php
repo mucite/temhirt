@@ -15,11 +15,11 @@ return [
         // sms.error.senderNotAllocated until allocation happens.
         'sender' => env('SMS_SENDER', env('AFRO_SMS_SENDER')),
 
-        // AfroMessage `from` (identifier_id / short code). Per the API
+        // Gateway `from` (identifier_id / short code). Per the API
         // docs (Send Bulk SMS), the bulk_send endpoint accepts `from`
         // alongside `sender`. The Bearer JWT already encodes a default
         // identifier — passing `from` to /api/send returns 401-12, so
-        // single-send must omit it. Some AfroMessage accounts require
+        // single-send must omit it. Some gateway accounts require
         // it explicitly for /api/bulk_send (when more than one short
         // code is registered to the workspace), so we send it ONLY for
         // bulk and ONLY when this env var is set. Leave empty for the
@@ -27,12 +27,12 @@ return [
         'identifier_id' => env('SMS_IDENTIFIER_ID', ''),
 
         // Cost + capacity book-keeping for the platform-side dashboard.
-        // These come from the AfroMessage tier you're currently on; update
+        // These come from the gateway tier you're currently on; update
         // SMS_TIER in .env when you upgrade. Per-SMS rate is in birr,
         // pre-VAT. Daily cap is the gateway's hard cap on total sends.
         //
         // unit_cost_etb is the price of ONE BILLED SEGMENT, pre-VAT.
-        // 0.345 × 1.15 VAT = 0.39675 ETB, the live AfroMessage rate.
+        // 0.345 × 1.15 VAT = 0.39675 ETB, the live gateway rate.
         //
         // avg_segments is now only a *display* conversion, not a billing
         // input: every sms_messages row stores its own `segments` count
@@ -121,7 +121,7 @@ return [
     // advertised. Change the value in .env and rerun
     // `php artisan config:cache` on the host (or just clear the cache).
     'billing' => [
-        // Priced against the real AfroMessage rate (0.39675 ETB per
+        // Priced against the real gateway rate (0.39675 ETB per
         // segment, VAT-in) and the two-segments-per-message reality of
         // Amharic. Worst case is a school that empties its monthly
         // allowance every month:
