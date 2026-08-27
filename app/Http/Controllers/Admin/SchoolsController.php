@@ -65,8 +65,15 @@ class SchoolsController extends Controller
             'recent' => $base->orderByDesc('created_at'),
             'oldest' => $base->orderBy('created_at'),
             'name' => $base->orderBy('name'),
+            // CASE WHEN, not FIELD(): FIELD is MySQL-only and this is the
+            // DEFAULT sort, so under SQLite the admin schools list threw
+            // "no such function: FIELD" on its own landing page — which is
+            // also why nothing in tests/ could cover it.
             default => $base
-                ->orderByRaw("FIELD(kyc_status, 'pending', 'rejected', 'verified')")
+                ->orderByRaw(
+                    "CASE kyc_status WHEN 'pending' THEN 1 WHEN 'rejected' THEN 2 ".
+                    "WHEN 'verified' THEN 3 ELSE 4 END"
+                )
                 ->orderBy('created_at'),
         };
 

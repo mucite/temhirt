@@ -251,7 +251,7 @@
       </div>
       <div>
         <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.caps.topupBalanceTotal') }}</div>
-        <div class="font-serif text-2xl tabular-nums leading-none text-[var(--color-ink)]">{{ number_format($topupBalanceTotal) }} <span class="text-sm text-[var(--color-ink-muted)]">SMS</span></div>
+        <div class="font-serif text-2xl tabular-nums leading-none text-[var(--color-ink)]">{{ number_format($topupBalanceTotal) }} <span class="text-sm text-[var(--color-ink-muted)]">seg</span></div>
       </div>
     </div>
   </x-card>

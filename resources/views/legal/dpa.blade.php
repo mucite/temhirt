@@ -47,7 +47,10 @@
       <p>{{ __('legal.dpa.s4.body') }}</p>
 
       <h2 class="font-serif text-xl text-[var(--color-ink)] mt-6">{{ __('legal.dpa.s5.title') }}</h2>
-      <p>{{ __('legal.dpa.s5.body', ['email' => config('services.support.email')]) }}</p>
+      <p>{{ __('legal.dpa.s5.body', [
+        'email' => config('services.support.email'),
+        'retention' => config('services.sms.retention_days'),
+      ]) }}</p>
     </article>
 
     <footer class="mt-10 pt-6 border-t border-[var(--color-border)] flex gap-4 text-sm">

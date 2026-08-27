@@ -84,18 +84,20 @@ Schedule::call(function () {
     });
 })->daily()->name('prune-stale-drafts')->onOneServer();
 
-// SMS retention. Privacy policy commits to 12 months — anything older
-// is liability without value (the school can't act on a 2-year-old SMS,
-// and parents can request deletion under Proclamation 1321/2024).
+// SMS retention. The window is services.sms.retention_days, and the
+// Privacy Policy and DPA quote that same value back to schools — the two
+// must never disagree, which is why the number lives in config rather
+// than being written into either the code or the copy. Anything older is
+// liability without value (the school can't act on a 2-year-old SMS, and
+// parents can request deletion under Proclamation 1321/2024).
 //
-// This is the BIG storage win: at ~1,900 SMS/school/month, 12 months of
-// retention caps a 10-school deployment at ~228,000 rows ≈ ~80MB. Without
-// pruning, the table grows linearly forever. Configurable via
-// SMS_RETENTION_DAYS in .env (default 365) for schools that need a
-// shorter window.
+// This is also the BIG storage win: at ~1,900 SMS/school/month, the 90-day
+// default caps a 10-school deployment at ~57,000 rows ≈ ~20MB. Without
+// pruning, the table grows linearly forever. Raise SMS_RETENTION_DAYS for
+// schools whose contracts require a longer window.
 Schedule::call(function () {
     TenantContext::runWithout(function () {
-        $days = (int) env('SMS_RETENTION_DAYS', 365);
+        $days = (int) config('services.sms.retention_days');
         $cutoff = now()->subDays($days);
         // Chunk-delete so a long-running first-run on a year of data
         // doesn't lock the table or run out of memory.

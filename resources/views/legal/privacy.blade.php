@@ -54,7 +54,7 @@
       </ul>
 
       <h2 class="font-serif text-xl text-[var(--color-ink)] mt-6">{{ __('legal.privacy.s4.title') }}</h2>
-      <p>{{ __('legal.privacy.s4.body') }}</p>
+      <p>{{ __('legal.privacy.s4.body', ['retention' => config('services.sms.retention_days')]) }}</p>
 
       <h2 class="font-serif text-xl text-[var(--color-ink)] mt-6">{{ __('legal.privacy.s5.title') }}</h2>
       <p>{{ __('legal.privacy.s5.body') }}</p>

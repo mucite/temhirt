@@ -70,7 +70,7 @@ below is yours to fill. Every value marked below is required for prod.
 | `SMS_SEND_START_TIME` | `06:00` — daily SMS window start (Addis Ababa) |
 | `SMS_SEND_END_TIME` | `21:00` — daily SMS window end |
 | `SMS_EVENING_PUSH_TIME` | `17:00` — grade + teacher-note SMS hold until this hour so parents read them when the student is home |
-| `SMS_RETENTION_DAYS` | `365` — how long the SMS audit log keeps each row |
+| `SMS_RETENTION_DAYS` | `90` — how long the SMS audit log keeps each row. Quoted verbatim in the Privacy Policy and DPA, so changing it changes what schools are told |
 | `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` | first-seed super-admin (see §5); set before the first deploy or you get the `info@easymaz.com / changeme123` default |
 | `INDEXNOW_KEY` | 32-char hex, see §2.1 (`f84766e3…` is the value generated for local dev; generate a fresh one for prod) |
 
@@ -251,11 +251,16 @@ shared cache lock, which is another reason `CACHE_STORE` must be
 
 ## 7. Storage retention
 
-**SMS log auto-prunes after 365 days by default.** `sms_messages` is the
+**SMS log auto-prunes after 90 days by default.** `sms_messages` is the
 fastest-growing table (one row per recipient per send). At ~1,900
-SMS/school/month, 12 months × 10 schools is ~228K rows ≈ ~80 MB.
+SMS/school/month, 90 days × 10 schools is ~57K rows ≈ ~20 MB.
 
-Configurable via `SMS_RETENTION_DAYS` (default 365). The prune runs daily
+The retention window is quoted verbatim to schools in the Privacy Policy
+and the DPA, both of which read it from `services.sms.retention_days`.
+Changing the env var changes the published commitment — that is
+deliberate, so the two can't drift apart.
+
+Configurable via `SMS_RETENTION_DAYS` (default 90). The prune runs daily
 at 03:00 Africa/Addis_Ababa and chunk-deletes (5,000 rows/pass) so a
 first run on a year of legacy data doesn't lock the table.
 

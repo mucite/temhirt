@@ -58,6 +58,15 @@ return [
         // 'skipped' with an after-hours reason and never reaches the
         // gateway. Times are Africa/Addis_Ababa "HH:MM" — string compare
         // works because that format is lexicographically ordered.
+        // How long the SMS audit log keeps each row before the daily
+        // prune deletes it. This is a PUBLISHED commitment, not just an
+        // operational knob: the Privacy Policy and the DPA both quote it
+        // (via the :retention placeholder), so changing it changes what
+        // we tell schools. Keep the two in step — a policy promising
+        // longer retention than the prune actually honours is the failure
+        // mode this centralisation exists to prevent.
+        'retention_days' => (int) env('SMS_RETENTION_DAYS', 90),
+
         'send_window_start' => env('SMS_SEND_START_TIME', '06:00'),
         'send_window_end' => env('SMS_SEND_END_TIME', '21:00'),
 
