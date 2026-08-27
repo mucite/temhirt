@@ -3,14 +3,14 @@
 
 <header class="mb-6 flex items-start justify-between gap-4 flex-wrap">
   <div>
-    <div class="text-xs text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.students') }}</div>
+    <div class="text-sm text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.students') }}</div>
     <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('stu.title') }}</h1>
   </div>
   @if ($isPrincipal)
     <div class="flex items-center gap-4">
       <a href="{{ route('students.import') }}"
          class="inline-flex items-center gap-1.5 text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-accent)] hover:underline underline-offset-4 transition-colors">
-        <x-icon name="arrow-right" class="w-3.5 h-3.5" />
+        <x-icon name="arrow-right" class="w-4 h-4" />
         {{ __('stu.import.cta') }}
       </a>
       <x-button x-on:click="$dispatch('open-add-student')" :disabled="$classes->isEmpty()">
@@ -34,18 +34,18 @@
      }">
   <div class="flex gap-3 mb-4 items-center flex-wrap">
     <div class="flex-1 min-w-[220px] relative">
-      <x-icon name="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-ink-subtle)] pointer-events-none" />
+      <x-icon name="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--color-ink-subtle)] pointer-events-none" />
       <input x-model="search" placeholder="{{ __('common.search') }}"
-             class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] pl-9 pr-3 py-2 text-sm
+             class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] pl-11 pr-3.5 py-3 text-sm
                     placeholder:text-[var(--color-ink-faint)] hover:border-[var(--color-ink-faint)] focus:border-[var(--color-accent)] focus:outline-none">
     </div>
     <button @click="overdueOnly = !overdueOnly"
             :class="overdueOnly ? 'bg-[var(--color-danger-bg)] border-[var(--color-danger)]/40 text-[var(--color-danger)]' : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-ink-muted)]'"
-            class="text-xs px-3 py-1.5 rounded-[var(--radius-md)] border whitespace-nowrap">
+            class="text-sm px-4 py-2.5 rounded-[var(--radius-md)] border whitespace-nowrap">
       {{ __('stu.tuition.filter.overdueOnly') }}
       @if ($overdueCount > 0)
         <span class="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-4 px-1 rounded-full
-                     bg-[var(--color-danger)] text-white text-[10px] font-medium tabular-nums">{{ $overdueCount }}</span>
+                     bg-[var(--color-danger)] text-white text-sm font-medium tabular-nums">{{ $overdueCount }}</span>
       @endif
     </button>
   </div>
@@ -63,7 +63,7 @@
       <div class="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <div class="font-medium text-sm text-[var(--color-ink)]">{{ __('stu.tuition.panel.title') }}</div>
-          <div class="text-xs text-[var(--color-ink-muted)] mt-0.5">
+          <div class="text-sm text-[var(--color-ink-muted)] mt-0.5">
             {{ __('stu.tuition.panel.overdueSummary', ['overdue' => $overdueCount, 'total' => $students->count()]) }}
           </div>
         </div>
@@ -90,12 +90,12 @@
       </div>
 
       @if ($allCooldowned)
-        <div class="text-xs text-[var(--color-ink-muted)] flex items-center gap-1.5 mt-3">
-          <x-icon name="check" class="w-3.5 h-3.5 text-[var(--color-success)]" />
+        <div class="text-sm text-[var(--color-ink-muted)] flex items-center gap-1.5 mt-3">
+          <x-icon name="check" class="w-4 h-4 text-[var(--color-success)]" />
           {{ __('stu.tuition.bulk.allReminded', ['count' => $overdueCount]) }}
         </div>
       @elseif ($remindable < $overdueCount)
-        <div class="text-xs text-[var(--color-ink-muted)] mt-3">
+        <div class="text-sm text-[var(--color-ink-muted)] mt-3">
           {{ __('stu.tuition.bulk.someCooldowned', ['count' => $overdueCount - $remindable]) }}
         </div>
       @endif
@@ -122,7 +122,7 @@
           <x-avatar :name="$s->name" :size="40" :idx="$i" />
           <div class="flex-1 min-w-0">
             <a href="{{ route('students.show', $s->id) }}" class="font-serif text-base text-[var(--color-ink)] hover:underline block truncate">{{ $s->name }}</a>
-            <div class="text-xs text-[var(--color-ink-subtle)] truncate">
+            <div class="text-sm text-[var(--color-ink-subtle)] truncate">
               {{ $s->parent_name }} · {{ $s->parent_phone }}
             </div>
           </div>
@@ -143,7 +143,7 @@
               @if (! empty($s->fee_reminded_at))
                 {{-- 24h cooldown indicator — surfaces why a re-send
                      would skip silently if the principal tried again. --}}
-                <span class="text-[10px] text-[var(--color-ink-subtle)] tabular-nums">
+                <span class="text-sm text-[var(--color-ink-subtle)] tabular-nums">
                   {{ __('stu.tuition.remindedAgo', [
                     'time' => \Carbon\CarbonImmutable::parse($s->fee_reminded_at)->diffForHumans(['short' => true]),
                   ]) }}
@@ -202,12 +202,12 @@
 
         @if (session('error'))
           <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 text-[var(--color-danger)]
-                      rounded-[var(--radius-md)] px-3 py-2 text-sm mb-4">
+                      rounded-[var(--radius-md)] px-3.5 py-3 text-sm mb-4">
             {{ session('error') }}
           </div>
         @elseif ($errors->any())
           <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 text-[var(--color-danger)]
-                      rounded-[var(--radius-md)] px-3 py-2 text-sm mb-4">
+                      rounded-[var(--radius-md)] px-3.5 py-3 text-sm mb-4">
             <ul class="space-y-0.5">
               @foreach ($errors->all() as $e)<li>· {{ $e }}</li>@endforeach
             </ul>
@@ -243,14 +243,14 @@
           <div class="relative"
                x-data="{ classId: '{{ $defaultClass?->id }}', className: @js($defaultClass?->name ?? '—'), classOpen: false }"
                @click.outside="classOpen = false">
-            <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('stu.field.class') }}</label>
+            <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('stu.field.class') }}</label>
             <input type="hidden" name="class_id" :value="classId">
             <button type="button" @click="classOpen = !classOpen"
                     class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                           rounded-[var(--radius-md)] px-3 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
+                           rounded-[var(--radius-md)] px-3.5 py-3 text-sm hover:border-[var(--color-ink-faint)]
                            focus:border-[var(--color-accent)] focus:outline-none transition-colors">
               <span class="text-[var(--color-ink)] truncate" x-text="className"></span>
-              <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="classOpen && 'rotate-180'"
+              <svg class="w-5 h-5 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="classOpen && 'rotate-180'"
                    fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
               </svg>
@@ -265,18 +265,18 @@
                 <button type="button"
                         @click="classId = '{{ $c->id }}'; className = @js($c->name); classOpen = false"
                         :class="classId === '{{ $c->id }}' ? 'bg-[var(--color-accent-soft)]' : 'hover:bg-[var(--color-elevated)]'"
-                        class="w-full flex items-start gap-2 py-2 px-2.5 rounded-[var(--radius-sm)] text-left">
+                        class="w-full flex items-start gap-2 py-3 px-3 rounded-[var(--radius-sm)] text-left">
                   <div class="min-w-0 flex-1">
                     <div class="font-serif text-sm leading-tight truncate"
                          :class="classId === '{{ $c->id }}' ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-ink)]'">
                       {{ $c->name }}
                     </div>
                     @if ($c->grade_level)
-                      <div class="text-[11px] text-[var(--color-ink-subtle)] mt-0.5">{{ __('common.gradeLabel', ['grade' => $c->grade_level]) }} · {{ __('stu.list.studentsCount', ['count' => $c->student_count ?? 0]) }}</div>
+                      <div class="text-sm text-[var(--color-ink-subtle)] mt-0.5">{{ __('common.gradeLabel', ['grade' => $c->grade_level]) }} · {{ __('stu.list.studentsCount', ['count' => $c->student_count ?? 0]) }}</div>
                     @endif
                   </div>
                   <template x-if="classId === '{{ $c->id }}'">
-                    <x-icon name="check" class="w-4 h-4 text-[var(--color-accent)] shrink-0 mt-0.5" />
+                    <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0 mt-0.5" />
                   </template>
                 </button>
               @endforeach

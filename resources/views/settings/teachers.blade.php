@@ -18,12 +18,12 @@
 @if (session('inviteUrl'))
   <x-card class="mb-4 border-[var(--color-success)]/30 bg-[var(--color-success-bg)]">
     <div class="text-sm text-[var(--color-success)] mb-2">{{ __('tch.invite.shareTitle') }}</div>
-    <code class="font-mono text-xs break-all bg-[var(--color-surface)] border border-[var(--color-border)] rounded p-2 block">{{ session('inviteUrl') }}</code>
+    <code class="font-mono text-sm break-all bg-[var(--color-surface)] border border-[var(--color-border)] rounded p-2 block">{{ session('inviteUrl') }}</code>
   </x-card>
 @endif
 
 <section class="mb-8">
-  <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">Teachers</div>
+  <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">Teachers</div>
   <div class="space-y-2">
     @foreach ($teachers as $i => $t)
       @php
@@ -74,11 +74,11 @@
                 <x-badge :variant="$c['isPrimary'] ? 'accent' : 'neutral'">
                   {{ $c['name'] }}@if ($c['isPrimary']) ★ @endif
                   @if (! empty($c['subjects']))
-                    <span class="ml-1 text-[10px] opacity-80">· {{ count($c['subjects']) }} {{ __('tch.subjects.short') }}</span>
+                    <span class="ml-1 text-sm opacity-80">· {{ count($c['subjects']) }} {{ __('tch.subjects.short') }}</span>
                   @endif
                 </x-badge>
               @empty
-                <span class="text-xs text-[var(--color-ink-subtle)]">{{ __('tch.noAssignments') }}</span>
+                <span class="text-sm text-[var(--color-ink-subtle)]">{{ __('tch.noAssignments') }}</span>
               @endforelse
             </div>
           </div>
@@ -139,10 +139,10 @@
                         <input type="checkbox" x-model="rows['{{ $c->id }}'].assigned" class="accent-[var(--color-accent)]">
                         <span class="font-serif text-sm text-[var(--color-ink)]">{{ $c->name }}</span>
                         @if ($c->grade_level)
-                          <span class="text-[11px] text-[var(--color-ink-subtle)]">{{ __('common.gradeLabel', ['grade' => $c->grade_level]) }}</span>
+                          <span class="text-sm text-[var(--color-ink-subtle)]">{{ __('common.gradeLabel', ['grade' => $c->grade_level]) }}</span>
                         @endif
                       </label>
-                      <label class="inline-flex items-center gap-1.5 text-[11px] text-[var(--color-ink-muted)] cursor-pointer"
+                      <label class="inline-flex items-center gap-1.5 text-sm text-[var(--color-ink-muted)] cursor-pointer"
                              x-show="rows['{{ $c->id }}'].assigned">
                         <input type="checkbox"
                                value="1"
@@ -158,11 +158,11 @@
                     <div x-show="rows['{{ $c->id }}'].assigned"
                          class="flex flex-wrap gap-1.5 mt-2">
                       <template x-if="rows['{{ $c->id }}'].allSubjects.length === 0">
-                        <span class="text-[11px] text-[var(--color-ink-subtle)]">{{ __('tch.subjects.noneForGrade') }}</span>
+                        <span class="text-sm text-[var(--color-ink-subtle)]">{{ __('tch.subjects.noneForGrade') }}</span>
                       </template>
                       <template x-for="s in rows['{{ $c->id }}'].allSubjects" :key="s">
-                        <label class="inline-flex items-center gap-1.5 text-xs border border-[var(--color-border)]
-                                      rounded-full px-2.5 py-1 cursor-pointer transition-colors"
+                        <label class="inline-flex items-center gap-1.5 text-sm border border-[var(--color-border)]
+                                      rounded-full px-3 py-2 cursor-pointer transition-colors"
                                :class="rows['{{ $c->id }}'].subjects.includes(s)
                                          ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border-[var(--color-accent)]/40'
                                          : 'hover:bg-[var(--color-elevated)]'">
@@ -179,7 +179,7 @@
                           <span x-text="s"></span>
                         </label>
                       </template>
-                      <span class="text-[11px] text-[var(--color-ink-subtle)] basis-full mt-1">{{ __('tch.subjects.allByDefault') }}</span>
+                      <span class="text-sm text-[var(--color-ink-subtle)] basis-full mt-1">{{ __('tch.subjects.allByDefault') }}</span>
                     </div>
 
                   </div>
@@ -204,7 +204,7 @@
     $classNamesById = $classes->pluck('name', 'id');
   @endphp
   <section>
-    <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">{{ __('tch.invite.pending') }}</div>
+    <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">{{ __('tch.invite.pending') }}</div>
     <div class="space-y-2">
       @foreach ($invites as $i)
         @php
@@ -233,7 +233,7 @@
               <div class="font-serif text-sm text-[var(--color-ink)]">
                 {{ $i->name }} <span class="text-[var(--color-ink-muted)]">{{ $i->email }}</span>
               </div>
-              <div class="text-xs text-[var(--color-ink-subtle)] mt-0.5">
+              <div class="text-sm text-[var(--color-ink-subtle)] mt-0.5">
                 {{ __('tch.invite.expires', ['date' => ec_date($i->expires_at, 'short')]) }}
               </div>
             </div>
@@ -256,14 +256,14 @@
                      },
                    }">
                 <button type="button" @click="copy()"
-                        class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5
+                        class="inline-flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5
                                rounded-[var(--radius-sm)]
                                text-[var(--color-ink-muted)] hover:bg-[var(--color-elevated)] hover:text-[var(--color-ink)]
                                transition-colors"
                         :class="copied && 'text-[var(--color-success)]'"
                         :aria-label="copied ? @js(__('tch.invite.copied')) : @js(__('tch.invite.copy'))">
-                  <template x-if="! copied"><x-icon name="copy" class="w-3.5 h-3.5" /></template>
-                  <template x-if="copied"><x-icon name="check" class="w-3.5 h-3.5" /></template>
+                  <template x-if="! copied"><x-icon name="copy" class="w-4 h-4" /></template>
+                  <template x-if="copied"><x-icon name="check" class="w-4 h-4" /></template>
                   <span x-text="copied ? @js(__('tch.invite.copied')) : @js(__('tch.invite.copy'))"></span>
                 </button>
                 <form method="POST" action="{{ route('settings.teachers.cancelInvite', $i->id) }}">
@@ -281,18 +281,18 @@
           @if (! empty($entries))
             <div class="mt-3 space-y-1.5">
               @foreach ($entries as $e)
-                <div class="flex items-start gap-2 text-xs">
+                <div class="flex items-start gap-2 text-sm">
                   <x-badge :variant="$e['isPrimary'] ? 'accent' : 'neutral'">
                     {{ $e['name'] }}@if ($e['isPrimary']) ★ @endif
                   </x-badge>
                   @if (! empty($e['subjects']))
                     <div class="flex flex-wrap gap-1">
                       @foreach ($e['subjects'] as $s)
-                        <span class="text-[10px] text-[var(--color-ink-muted)] bg-[var(--color-elevated)] px-1.5 py-0.5 rounded">{{ $s }}</span>
+                        <span class="text-sm text-[var(--color-ink-muted)] bg-[var(--color-elevated)] px-1.5 py-0.5 rounded">{{ $s }}</span>
                       @endforeach
                     </div>
                   @else
-                    <span class="text-[10px] text-[var(--color-ink-subtle)] italic">{{ __('tch.subjects.allByDefault') }}</span>
+                    <span class="text-sm text-[var(--color-ink-subtle)] italic">{{ __('tch.subjects.allByDefault') }}</span>
                   @endif
                 </div>
               @endforeach
@@ -328,7 +328,7 @@
 
       @if ($errors->any())
         <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 text-[var(--color-danger)]
-                    rounded-[var(--radius-md)] px-3 py-2 text-sm mb-4">
+                    rounded-[var(--radius-md)] px-3.5 py-3 text-sm mb-4">
           <ul class="space-y-0.5">
             @foreach ($errors->all() as $e)<li>· {{ $e }}</li>@endforeach
           </ul>
@@ -343,7 +343,7 @@
 
         @if ($classes->isNotEmpty())
           <div>
-            <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-2">{{ __('tch.invite.assignmentsLabel') }}</label>
+            <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('tch.invite.assignmentsLabel') }}</label>
 
             <div class="space-y-2">
               @foreach ($classes as $c)
@@ -353,10 +353,10 @@
                       <input type="checkbox" x-model="rows['{{ $c->id }}'].assigned" class="accent-[var(--color-accent)]">
                       <span class="font-serif text-sm text-[var(--color-ink)]">{{ $c->name }}</span>
                       @if ($c->grade_level)
-                        <span class="text-[11px] text-[var(--color-ink-subtle)]">{{ __('common.gradeLabel', ['grade' => $c->grade_level]) }}</span>
+                        <span class="text-sm text-[var(--color-ink-subtle)]">{{ __('common.gradeLabel', ['grade' => $c->grade_level]) }}</span>
                       @endif
                     </label>
-                    <label class="inline-flex items-center gap-1.5 text-[11px] text-[var(--color-ink-muted)] cursor-pointer"
+                    <label class="inline-flex items-center gap-1.5 text-sm text-[var(--color-ink-muted)] cursor-pointer"
                            x-show="rows['{{ $c->id }}'].assigned">
                       <input type="checkbox"
                              value="1"
@@ -370,11 +370,11 @@
 
                   <div x-show="rows['{{ $c->id }}'].assigned" class="flex flex-wrap gap-1.5 mt-2">
                     <template x-if="rows['{{ $c->id }}'].allSubjects.length === 0">
-                      <span class="text-[11px] text-[var(--color-ink-subtle)]">{{ __('tch.subjects.noneForGrade') }}</span>
+                      <span class="text-sm text-[var(--color-ink-subtle)]">{{ __('tch.subjects.noneForGrade') }}</span>
                     </template>
                     <template x-for="s in rows['{{ $c->id }}'].allSubjects" :key="s">
-                      <label class="inline-flex items-center gap-1.5 text-xs border border-[var(--color-border)]
-                                    rounded-full px-2.5 py-1 cursor-pointer transition-colors"
+                      <label class="inline-flex items-center gap-1.5 text-sm border border-[var(--color-border)]
+                                    rounded-full px-3 py-2 cursor-pointer transition-colors"
                              :class="rows['{{ $c->id }}'].subjects.includes(s)
                                        ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border-[var(--color-accent)]/40'
                                        : 'hover:bg-[var(--color-elevated)]'">
@@ -391,7 +391,7 @@
                         <span x-text="s"></span>
                       </label>
                     </template>
-                    <span class="text-[11px] text-[var(--color-ink-subtle)] basis-full mt-1">{{ __('tch.subjects.allByDefault') }}</span>
+                    <span class="text-sm text-[var(--color-ink-subtle)] basis-full mt-1">{{ __('tch.subjects.allByDefault') }}</span>
                   </div>
                 </div>
               @endforeach

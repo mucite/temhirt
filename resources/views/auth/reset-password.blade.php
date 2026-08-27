@@ -15,7 +15,7 @@
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
   @include("layouts.partials.guest-lang-toggle")
   <div class="min-h-screen flex items-center justify-center p-6">
-    <div class="w-full max-w-sm">
+    <div class="w-full max-w-md">
       <div class="text-center mb-10">
         <x-brand class="font-serif text-2xl text-[var(--color-ink)] block" />
       </div>
@@ -45,17 +45,17 @@
                    autocomplete="new-password" minlength="8" required />
 
           @if (session('error'))
-            <div class="text-xs text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3 py-2">{{ session('error') }}</div>
+            <div class="text-sm text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3.5 py-2.5">{{ session('error') }}</div>
           @endif
           @if (session('toast'))
-            <div class="text-xs text-[var(--color-success)] bg-[var(--color-success-bg)] border border-[var(--color-success)]/20 rounded-md px-3 py-2">{{ session('toast') }}</div>
+            <div class="text-sm text-[var(--color-success)] bg-[var(--color-success-bg)] border border-[var(--color-success)]/20 rounded-md px-3.5 py-2.5">{{ session('toast') }}</div>
           @endif
 
           <x-button type="submit" full>{{ __('auth.reset.cta') }}</x-button>
         </form>
 
         <div class="text-center mt-4">
-          <a href="{{ route('password.request') }}" class="text-xs text-[var(--color-ink-subtle)] hover:text-[var(--color-accent)] hover:underline">
+          <a href="{{ route('password.request') }}" class="text-sm text-[var(--color-ink-subtle)] hover:text-[var(--color-accent)] hover:underline">
             {{ __('auth.reset.requestNew') }}
           </a>
         </div>

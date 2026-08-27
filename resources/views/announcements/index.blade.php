@@ -3,7 +3,7 @@
 
 <header class="mb-6 flex items-start justify-between gap-4 flex-wrap">
   <div>
-    <div class="text-xs text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.announcements') }}</div>
+    <div class="text-sm text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.announcements') }}</div>
     <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('ann.list.title') }}</h1>
     <p class="text-sm text-[var(--color-ink-muted)] mt-2">
       {{ __('ann.list.count', ['count' => $totalItems]) }}
@@ -79,7 +79,7 @@
              happened to each recipient SMS. Only render counts that
              are non-zero so a fully-delivered announcement reads
              clean: just "✓ 30 delivered".  --}}
-        <div class="flex items-center gap-2 mt-3 text-xs flex-wrap">
+        <div class="flex items-center gap-2 mt-3 text-sm flex-wrap">
           @if ($delivered > 0)
             <x-badge variant="success">{{ __('ann.list.delivered', ['count' => $delivered]) }}</x-badge>
           @endif

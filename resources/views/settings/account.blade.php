@@ -31,22 +31,22 @@
            principal" line. Same blast radius as the school phone
            (also principal-only). --}}
       <div>
-        <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('common.fullName') }}</label>
+        <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('common.fullName') }}</label>
         <div class="text-sm text-[var(--color-ink)] py-2">{{ $me->name }}</div>
       </div>
       <div>
-        <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('auth.login.email') }}</label>
+        <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('auth.login.email') }}</label>
         <div class="text-sm text-[var(--color-ink)] py-2">{{ $me->email }}</div>
       </div>
       <div>
-        <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('common.phone') }}</label>
+        <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('common.phone') }}</label>
         <div class="text-sm text-[var(--color-ink)] py-2 font-mono">{{ $me->phone ?? '—' }}</div>
       </div>
-      <div class="text-[11px] text-[var(--color-ink-subtle)]">{{ __('set.account.identityLocked') }}</div>
+      <div class="text-sm text-[var(--color-ink-subtle)]">{{ __('set.account.identityLocked') }}</div>
     @endif
 
     <div class="border-t border-[var(--color-border)] pt-4">
-      <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('acct.changePassword') }}</div>
+      <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('acct.changePassword') }}</div>
       {{-- No show/hide eye on the change-password flow. Login uses
            x-password (single field, the toggle helps a user verify
            before submit), but a change flow already has typed-twice
@@ -66,7 +66,7 @@
     </div>
 
     @if (session('error'))
-      <div class="text-xs text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3 py-2">{{ session('error') }}</div>
+      <div class="text-sm text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3 py-2">{{ session('error') }}</div>
     @endif
 
     <div class="flex justify-end">

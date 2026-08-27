@@ -53,7 +53,7 @@
       <h2 class="font-serif text-lg text-[var(--color-ink)]">
         {{ __('dash.checklist.title') }}
       </h2>
-      <div class="text-xs text-[var(--color-ink-muted)] tabular-nums">
+      <div class="text-sm text-[var(--color-ink-muted)] tabular-nums">
         {{ __('dash.checklist.progress', ['done' => $done, 'total' => $total]) }}
       </div>
     </div>
@@ -79,7 +79,7 @@
               @case('done')
                 <span class="inline-flex items-center justify-center w-5 h-5 rounded-full
                              bg-[var(--color-success)] text-white">
-                  <x-icon name="check" class="w-3.5 h-3.5" />
+                  <x-icon name="check" class="w-4 h-4" />
                 </span>
                 @break
               @case('pending')
@@ -87,7 +87,7 @@
                      on it, no action needed from you." --}}
                 <span class="inline-flex items-center justify-center w-5 h-5 rounded-full
                              bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-                  <x-icon name="clock" class="w-3.5 h-3.5" />
+                  <x-icon name="clock" class="w-4 h-4" />
                 </span>
                 @break
               @default
@@ -108,7 +108,7 @@
               {{ $item['title'] }}
             </div>
             @if ($state !== 'done')
-              <div class="text-xs text-[var(--color-ink-muted)] mt-0.5 leading-relaxed">
+              <div class="text-sm text-[var(--color-ink-muted)] mt-0.5 leading-relaxed">
                 {{ $item['desc'] }}
               </div>
             @endif
@@ -117,13 +117,13 @@
           <div class="shrink-0 self-center">
             @switch($state)
               @case('done')
-                <span class="text-xs text-[var(--color-ink-subtle)]">
+                <span class="text-sm text-[var(--color-ink-subtle)]">
                   {{ __('dash.checklist.done') }}
                 </span>
                 @break
               @case('pending')
                 <a href="{{ route($item['route']) }}"
-                   class="text-xs font-medium text-[var(--color-accent)] hover:underline whitespace-nowrap">
+                   class="text-sm font-medium text-[var(--color-accent)] hover:underline whitespace-nowrap">
                   {{ __('dash.checklist.underReview') }} →
                 </a>
                 @break
@@ -134,7 +134,7 @@
                   </x-button>
                 @else
                   <a href="{{ route($item['route']) }}"
-                     class="text-xs font-medium text-[var(--color-accent)] hover:underline">
+                     class="text-sm font-medium text-[var(--color-accent)] hover:underline">
                     {{ $ctaLabel }} →
                   </a>
                 @endif

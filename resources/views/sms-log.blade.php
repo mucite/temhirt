@@ -2,7 +2,7 @@
 <x-slot:title>{{ __('log.title') }}</x-slot:title>
 
 <header class="mb-6">
-  <div class="text-xs text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.smsLog') }}</div>
+  <div class="text-sm text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.smsLog') }}</div>
   <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('log.title') }}</h1>
   <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('log.subtitle') }}</p>
 </header>
@@ -11,23 +11,23 @@
   <div class="grid grid-cols-2 md:grid-cols-5 gap-6">
     <div>
       <div class="font-serif text-3xl font-medium tabular-nums text-[var(--color-ink)]">{{ array_sum($counts) }}</div>
-      <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.total') }}</div>
+      <div class="text-sm text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.total') }}</div>
     </div>
     <div>
       <div class="font-serif text-3xl font-medium tabular-nums text-[var(--color-success)]">{{ $counts['sent'] + $counts['delivered'] }}</div>
-      <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.sent') }}</div>
+      <div class="text-sm text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.sent') }}</div>
     </div>
     <div>
       <div class="font-serif text-3xl font-medium tabular-nums text-[var(--color-warning)]">{{ $counts['pending'] }}</div>
-      <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.pending') }}</div>
+      <div class="text-sm text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.pending') }}</div>
     </div>
     <div>
       <div class="font-serif text-3xl font-medium tabular-nums text-[var(--color-ink-muted)]">{{ $counts['skipped'] }}</div>
-      <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.skipped') }}</div>
+      <div class="text-sm text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.skipped') }}</div>
     </div>
     <div>
       <div class="font-serif text-3xl font-medium tabular-nums text-[var(--color-danger)]">{{ $counts['failed'] }}</div>
-      <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.failed') }}</div>
+      <div class="text-sm text-[var(--color-ink-subtle)] mt-1">{{ __('log.tile.failed') }}</div>
     </div>
   </div>
 </x-card>
@@ -39,7 +39,7 @@
        the SMS bill arrives. --}}
   <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
     <x-card>
-      <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+      <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('log.stats.topSenders') }}
       </div>
       @if ($topSenders->isEmpty())
@@ -48,15 +48,15 @@
         <div class="space-y-1.5">
           @foreach ($topSenders as $row)
             <a href="{{ url()->current() }}?sender={{ $row->sent_by }}"
-               class="flex items-center justify-between gap-2 px-2 py-1 rounded-[var(--radius-sm)]
+               class="flex items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-sm)]
                       {{ $senderFilter === $row->sent_by ? 'bg-[var(--color-accent-soft)]' : 'hover:bg-[var(--color-elevated)]' }}">
               <span class="text-sm text-[var(--color-ink)] truncate">{{ $row->sender->name ?? __('log.sentBySystem') }}</span>
-              <span class="font-mono text-xs tabular-nums text-[var(--color-ink-muted)] shrink-0">{{ $row->c }}</span>
+              <span class="font-mono text-sm tabular-nums text-[var(--color-ink-muted)] shrink-0">{{ $row->c }}</span>
             </a>
           @endforeach
         </div>
         @if ($senderFilter)
-          <a href="{{ url()->current() }}" class="inline-block mt-3 text-xs text-[var(--color-accent)] hover:underline">
+          <a href="{{ url()->current() }}" class="inline-block mt-3 text-sm text-[var(--color-accent)] hover:underline">
             {{ __('log.stats.clearSender') }}
           </a>
         @endif
@@ -64,7 +64,7 @@
     </x-card>
 
     <x-card>
-      <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+      <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('log.stats.topRecipients') }}
       </div>
       @if ($topRecipients->isEmpty())
@@ -75,9 +75,9 @@
             <div class="flex items-center justify-between gap-2 px-2 py-1">
               <div class="min-w-0">
                 <div class="text-sm text-[var(--color-ink)] truncate">{{ $row->recipient_name }}</div>
-                <div class="font-mono text-[11px] text-[var(--color-ink-subtle)] truncate">{{ $row->recipient_phone }}</div>
+                <div class="font-mono text-sm text-[var(--color-ink-subtle)] truncate">{{ $row->recipient_phone }}</div>
               </div>
-              <span class="font-mono text-xs tabular-nums text-[var(--color-ink-muted)] shrink-0">{{ $row->c }}</span>
+              <span class="font-mono text-sm tabular-nums text-[var(--color-ink-muted)] shrink-0">{{ $row->c }}</span>
             </div>
           @endforeach
         </div>
@@ -123,7 +123,7 @@
       <span class="px-1 text-[var(--color-ink-faint)]">|</span>
     @else
       <a href="{{ $c['href'] }}"
-         class="text-xs px-3 py-1.5 rounded-full border transition-colors
+         class="text-sm px-4 py-2.5 rounded-full border transition-colors
                 {{ $c['active']
                   ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border-[var(--color-accent)]'
                   : 'bg-[var(--color-surface)] text-[var(--color-ink-muted)] border-[var(--color-border)] hover:border-[var(--color-ink-faint)]' }}">
@@ -134,13 +134,13 @@
 </div>
 
 @if ($studentFilter)
-  <div class="mb-3 inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-full
+  <div class="mb-3 inline-flex items-center gap-2 text-sm px-4 py-2.5 rounded-full
               bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border border-[var(--color-accent)]">
     {{ __('log.filteredByStudent', ['name' => $studentFilter->name, 'phone' => $studentFilter->parent_phone]) }}
     <a href="{{ route('sms-log') }}" class="font-medium hover:underline">{{ __('btn.clear') }}</a>
   </div>
 @elseif ($recipientFilter)
-  <div class="mb-3 inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-full
+  <div class="mb-3 inline-flex items-center gap-2 text-sm px-4 py-2.5 rounded-full
               bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border border-[var(--color-accent)]">
     {{ __('log.filteredByRecipient', ['phone' => $recipientFilter]) }}
     <a href="{{ route('sms-log') }}" class="font-medium hover:underline">{{ __('btn.clear') }}</a>
@@ -152,7 +152,7 @@
        on knowing the row's index in the full set, which would require
        a COUNT(*) before paginating — defeating the point). Show the
        page size + total instead, which is enough orientation. --}}
-  <div class="text-xs text-[var(--color-ink-subtle)] mb-3">
+  <div class="text-sm text-[var(--color-ink-subtle)] mb-3">
     {{ __('log.showingPage', [
       'count' => $messages->count(),
       'total' => $totalMessages,
@@ -186,7 +186,7 @@
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2 flex-wrap mb-1">
               <span class="font-serif text-base text-[var(--color-ink)]">{{ $m->recipient_name }}</span>
-              <span class="font-mono text-xs text-[var(--color-ink-subtle)]">{{ $m->recipient_phone }}</span>
+              <span class="font-mono text-sm text-[var(--color-ink-subtle)]">{{ $m->recipient_phone }}</span>
               <x-badge>{{ __("ann.type.{$m->type}") }}</x-badge>
               @php
                 // Status badge: each status reads as a different signal,
@@ -224,8 +224,8 @@
                    ("Outside the daily SMS window (06:00–21:00)") —
                    not useful to the principal once we've already told
                    them when delivery happens, so suppress it. --}}
-              <div class="text-xs text-[var(--color-accent-text)] mt-1.5 flex items-center gap-1.5 flex-wrap">
-                <x-icon name="clock" class="w-3 h-3" />
+              <div class="text-sm text-[var(--color-accent-text)] mt-1.5 flex items-center gap-1.5 flex-wrap">
+                <x-icon name="clock" class="w-4 h-4" />
                 <span>{{ __('log.scheduledFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}</span>
                 @if ($canCancel)
                   <form method="POST" action="{{ route('sms-log.cancel', $m->id) }}" class="inline">
@@ -246,8 +246,8 @@
               {{-- Cancelled rows: same suppression of the quiet-hour
                    error_message; show the original schedule slot for
                    audit context ("would have delivered Wed 06:00"). --}}
-              <div class="text-xs text-[var(--color-ink-subtle)] mt-1.5 flex items-center gap-1.5">
-                <x-icon name="clock" class="w-3 h-3" />
+              <div class="text-sm text-[var(--color-ink-subtle)] mt-1.5 flex items-center gap-1.5">
+                <x-icon name="clock" class="w-4 h-4" />
                 <span>{{ __('log.cancelledWasFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}</span>
               </div>
             @elseif ($m->error_message && in_array($m->status, ['failed', 'skipped'], true))
@@ -265,7 +265,7 @@
                    sms.error.senderNotApproved) or a literal string;
                    __() translates the former and passes the latter
                    through unchanged. --}}
-              <div class="text-xs text-[var(--color-danger)] mt-1.5">{{ __($m->error_message) }}</div>
+              <div class="text-sm text-[var(--color-danger)] mt-1.5">{{ __($m->error_message) }}</div>
               @php
                 // "Resend" is offered ONLY for the freshness-window subset
                 // of skipped rows (the platform held them past relevance
@@ -282,17 +282,17 @@
                 <form method="POST" action="{{ route('sms-log.resend', $m->id) }}" class="inline mt-1.5">
                   @csrf
                   <button type="submit"
-                          class="text-xs text-[var(--color-accent)] hover:underline">
+                          class="text-sm text-[var(--color-accent)] hover:underline">
                     {{ __('log.resend.trigger') }} →
                   </button>
                 </form>
               @endif
             @endif
           </div>
-          <div class="text-xs text-[var(--color-ink-subtle)] shrink-0 text-right">
+          <div class="text-sm text-[var(--color-ink-subtle)] shrink-0 text-right">
             <div>{{ ec_date($m->created_at, 'date_time') }}</div>
             @if ($me->isPrincipal())
-              <div class="mt-0.5 text-[11px]">
+              <div class="mt-0.5 text-sm">
                 @if ($m->sender)
                   {{ __('log.sentBy', ['name' => $m->sender->name]) }}
                 @else

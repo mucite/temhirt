@@ -48,7 +48,7 @@
               {{ __('set.subjects.gradeHeading', ['grade' => $g]) }}
             </div>
             @if (empty($savedRaw[$g] ?? null))
-              <div class="text-[11px] text-[var(--color-ink-subtle)] mt-1">{{ __('set.subjects.usingDefaultsForGrade') }}</div>
+              <div class="text-sm text-[var(--color-ink-subtle)] mt-1">{{ __('set.subjects.usingDefaultsForGrade') }}</div>
             @endif
           </div>
           <x-button type="button" variant="secondary" size="sm" @click="add('{{ $g }}')">
@@ -68,7 +68,7 @@
                 placeholder="{{ __('set.subjects.placeholder') }}"
                 maxlength="60"
                 class="flex-1 bg-[var(--color-surface)] border border-[var(--color-border)]
-                       rounded-[var(--radius-md)] px-3 py-2 text-sm
+                       rounded-[var(--radius-md)] px-3.5 py-3 text-sm
                        placeholder:text-[var(--color-ink-faint)]
                        hover:border-[var(--color-ink-faint)]
                        focus:border-[var(--color-accent)] focus:outline-none"
@@ -76,7 +76,7 @@
               <button type="button"
                       @click="remove('{{ $g }}', i)"
                       :disabled="grades['{{ $g }}'].length === 1"
-                      class="w-9 h-9 rounded-[var(--radius-md)] flex items-center justify-center shrink-0
+                      class="w-11 h-11 rounded-[var(--radius-md)] flex items-center justify-center shrink-0
                              text-[var(--color-ink-subtle)] hover:text-[var(--color-danger)]
                              hover:bg-[var(--color-elevated)] disabled:opacity-30 disabled:cursor-not-allowed"
                       aria-label="{{ __('common.remove') }}">
@@ -92,7 +92,7 @@
       <x-button type="submit">{{ __('btn.save') }}</x-button>
     </div>
 
-    <p class="text-xs text-[var(--color-ink-subtle)] leading-relaxed">{{ __('set.subjects.hint') }}</p>
+    <p class="text-sm text-[var(--color-ink-subtle)] leading-relaxed">{{ __('set.subjects.hint') }}</p>
   </form>
 @endif
 </x-layouts.app>

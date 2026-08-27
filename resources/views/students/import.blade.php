@@ -87,15 +87,15 @@
     </div>
     <div class="flex-1 min-w-0">
       <div class="font-medium text-sm text-[var(--color-ink)] mb-2">{{ __('stu.import.format.title') }}</div>
-      <ul class="text-xs text-[var(--color-ink-muted)] space-y-1.5">
+      <ul class="text-sm text-[var(--color-ink-muted)] space-y-1.5">
         <li><code class="font-mono px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)]">name</code> — {{ __('stu.import.col.name') }} <span class="text-[var(--color-danger)]">*</span></li>
         <li><code class="font-mono px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)]">parent_name</code> — {{ __('stu.import.col.parentName') }} <span class="text-[var(--color-danger)]">*</span></li>
         <li><code class="font-mono px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)]">parent_phone</code> — {{ __('stu.import.col.parentPhone') }} <span class="text-[var(--color-danger)]">*</span></li>
         <li><code class="font-mono px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)]">parent_language</code> — {{ __('stu.import.col.parentLanguage') }}</li>
       </ul>
       <a href="{{ route('students.import.template') }}"
-         class="inline-flex items-center gap-1.5 mt-3 text-xs text-[var(--color-accent)] hover:underline">
-        <x-icon name="arrow-right" class="w-3 h-3" />
+         class="inline-flex items-center gap-1.5 mt-3 text-sm text-[var(--color-accent)] hover:underline">
+        <x-icon name="arrow-right" class="w-4 h-4" />
         {{ __('stu.import.downloadTemplate') }}
       </a>
     </div>
@@ -114,14 +114,14 @@
     <div class="space-y-4">
       {{-- Unified class dropdown — same Alpine pattern as the sidebar class switcher --}}
       <div class="relative" @click.outside="open = false">
-        <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('stu.field.class') }}</label>
+        <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('stu.field.class') }}</label>
         <input type="hidden" name="class_id" :value="classId">
         <button type="button" @click="open = !open"
                 class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                       rounded-[var(--radius-md)] px-3 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
+                       rounded-[var(--radius-md)] px-3.5 py-3 text-sm hover:border-[var(--color-ink-faint)]
                        focus:border-[var(--color-accent)] focus:outline-none transition-colors">
           <span class="text-[var(--color-ink)] truncate" x-text="className"></span>
-          <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="open && 'rotate-180'"
+          <svg class="w-5 h-5 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="open && 'rotate-180'"
                fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
           </svg>
@@ -136,18 +136,18 @@
             <button type="button"
                     @click="classId = '{{ $c->id }}'; className = @js($c->name); open = false"
                     :class="classId === '{{ $c->id }}' ? 'bg-[var(--color-accent-soft)]' : 'hover:bg-[var(--color-elevated)]'"
-                    class="w-full flex items-start gap-2 py-2 px-2.5 rounded-[var(--radius-sm)] text-left">
+                    class="w-full flex items-start gap-2 py-3 px-3 rounded-[var(--radius-sm)] text-left">
               <div class="min-w-0 flex-1">
                 <div class="font-serif text-sm leading-tight truncate"
                      :class="classId === '{{ $c->id }}' ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-ink)]'">
                   {{ $c->name }}
                 </div>
                 @if ($c->grade_level)
-                  <div class="text-[11px] text-[var(--color-ink-subtle)] mt-0.5">{{ __('common.gradeLabel', ['grade' => $c->grade_level]) }} · {{ __('stu.list.studentsCount', ['count' => $c->student_count ?? 0]) }}</div>
+                  <div class="text-sm text-[var(--color-ink-subtle)] mt-0.5">{{ __('common.gradeLabel', ['grade' => $c->grade_level]) }} · {{ __('stu.list.studentsCount', ['count' => $c->student_count ?? 0]) }}</div>
                 @endif
               </div>
               <template x-if="classId === '{{ $c->id }}'">
-                <x-icon name="check" class="w-4 h-4 text-[var(--color-accent)] shrink-0 mt-0.5" />
+                <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0 mt-0.5" />
               </template>
             </button>
           @endforeach
@@ -155,10 +155,10 @@
       </div>
 
       <div>
-        <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('stu.import.fileLabel') }}</label>
+        <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('stu.import.fileLabel') }}</label>
         <input type="file" name="csv_file" accept=".csv,text/csv" required
                class="w-full text-sm text-[var(--color-ink-muted)] file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-sm file:bg-[var(--color-accent-soft)] file:text-[var(--color-accent-text)] hover:file:brightness-95 cursor-pointer">
-        <div class="text-[11px] text-[var(--color-ink-subtle)] mt-1.5">{{ __('stu.import.fileHint') }}</div>
+        <div class="text-sm text-[var(--color-ink-subtle)] mt-1.5">{{ __('stu.import.fileHint') }}</div>
       </div>
     </div>
   </x-card>
@@ -178,24 +178,24 @@
       </div>
       <div class="flex-1 min-w-0">
         <div class="font-medium text-sm text-[var(--color-ink)]">{{ __('stu.import.skipped.title', ['count' => count(session('importSkipped'))]) }}</div>
-        <div class="text-xs text-[var(--color-ink-muted)] mt-0.5">{{ __('stu.import.skipped.desc') }}</div>
+        <div class="text-sm text-[var(--color-ink-muted)] mt-0.5">{{ __('stu.import.skipped.desc') }}</div>
       </div>
     </div>
     <div class="overflow-x-auto -mx-2">
-      <table class="w-full text-xs">
+      <table class="w-full text-sm">
         <thead>
-          <tr class="text-left text-[var(--color-ink-subtle)] uppercase tracking-wider text-[10px]">
-            <th class="px-2 py-1.5 font-medium">{{ __('stu.import.skipped.line') }}</th>
-            <th class="px-2 py-1.5 font-medium">{{ __('stu.import.skipped.name') }}</th>
-            <th class="px-2 py-1.5 font-medium">{{ __('stu.import.skipped.reason') }}</th>
+          <tr class="text-left text-[var(--color-ink-subtle)] uppercase tracking-wider text-sm">
+            <th class="px-3 py-2.5 font-medium">{{ __('stu.import.skipped.line') }}</th>
+            <th class="px-3 py-2.5 font-medium">{{ __('stu.import.skipped.name') }}</th>
+            <th class="px-3 py-2.5 font-medium">{{ __('stu.import.skipped.reason') }}</th>
           </tr>
         </thead>
         <tbody>
           @foreach (session('importSkipped') as $row)
             <tr class="border-t border-[var(--color-border)]/40">
-              <td class="px-2 py-1.5 tabular-nums text-[var(--color-ink-muted)]">{{ $row['line'] }}</td>
-              <td class="px-2 py-1.5 text-[var(--color-ink)]">{{ $row['name'] }}</td>
-              <td class="px-2 py-1.5 text-[var(--color-danger)]">{{ $row['reason'] }}</td>
+              <td class="px-3 py-2.5 tabular-nums text-[var(--color-ink-muted)]">{{ $row['line'] }}</td>
+              <td class="px-3 py-2.5 text-[var(--color-ink)]">{{ $row['name'] }}</td>
+              <td class="px-3 py-2.5 text-[var(--color-danger)]">{{ $row['reason'] }}</td>
             </tr>
           @endforeach
         </tbody>

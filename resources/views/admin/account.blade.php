@@ -2,7 +2,7 @@
 <x-slot:title>{{ __('admin.account.title') }}</x-slot:title>
 
 <header class="mb-6">
-  <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">{{ __('admin.label') }}</div>
+  <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">{{ __('admin.label') }}</div>
   <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('admin.account.title') }}</h1>
   <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('admin.account.subtitle') }}</p>
 </header>
@@ -25,13 +25,13 @@
 
     {{-- Email is read-only — see controller comment for why. --}}
     <div>
-      <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('auth.login.email') }}</label>
+      <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('auth.login.email') }}</label>
       <div class="text-sm text-[var(--color-ink)] py-2">{{ $me->email }}</div>
-      <div class="text-[11px] text-[var(--color-ink-subtle)] mt-0.5">{{ __('admin.account.emailLocked') }}</div>
+      <div class="text-sm text-[var(--color-ink-subtle)] mt-0.5">{{ __('admin.account.emailLocked') }}</div>
     </div>
 
     <div class="border-t border-[var(--color-border)] pt-4">
-      <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('acct.changePassword') }}</div>
+      <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('acct.changePassword') }}</div>
       {{-- No show/hide eye in a change-password flow: typed-twice (new + confirm)
            already verifies typing, and the toggle adds shoulder-surfing risk on
            shared screens. The server returns clear errors on wrong-current /

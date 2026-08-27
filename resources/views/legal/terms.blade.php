@@ -28,7 +28,7 @@
     <a href="/" class="text-sm text-[var(--color-accent)] hover:underline">← {{ __('common.appName') }}</a>
     <header class="mt-6 mb-8">
       <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('legal.terms.title') }}</h1>
-      <p class="text-xs text-[var(--color-ink-subtle)] mt-2">{{ __('legal.lastUpdated', ['date' => '2026-04-25']) }}</p>
+      <p class="text-sm text-[var(--color-ink-subtle)] mt-2">{{ __('legal.lastUpdated', ['date' => '2026-04-25']) }}</p>
     </header>
 
     <article class="prose prose-sm max-w-none text-[var(--color-ink)] space-y-5 leading-relaxed">

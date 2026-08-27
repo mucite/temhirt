@@ -15,7 +15,7 @@
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
   @include("layouts.partials.guest-lang-toggle")
   <div class="min-h-screen flex items-center justify-center p-6">
-    <div class="w-full max-w-sm">
+    <div class="w-full max-w-md">
       <div class="text-center mb-8">
         <x-brand class="font-serif text-2xl text-[var(--color-ink)] block" />
       </div>
@@ -30,7 +30,7 @@
                       autocomplete="new-password" minlength="8"
                       :hint="__('auth.signup.passwordHint')" required />
           @if (session('error'))
-            <div class="text-xs text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3 py-2">{{ session('error') }}</div>
+            <div class="text-sm text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3.5 py-2.5">{{ session('error') }}</div>
           @endif
           <x-button type="submit" full>{{ __('auth.join.activate') }}</x-button>
         </form>

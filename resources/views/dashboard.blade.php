@@ -45,7 +45,7 @@
 @else
 
 <header class="mb-8">
-  <div class="font-sans text-xs text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">
+  <div class="font-sans text-sm text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">
     {{ ec_date(Carbon::now(), 'long') }}
   </div>
   <h1 class="font-serif text-3xl text-[var(--color-ink)] leading-tight">
@@ -133,7 +133,7 @@
           'percent' => $monthlyPct,
         ]) }}
         @if (! empty($queuedSmsCount) && $queuedSmsCount > 0)
-          <div class="mt-1 text-xs opacity-90">
+          <div class="mt-1 text-sm opacity-90">
             {{ __('dash.bill.queuedSms', ['count' => number_format($queuedSmsCount)]) }}
           </div>
         @endif
@@ -149,11 +149,11 @@
          Smaller, info-tone surface — not blocking, just informing. --}}
     <div class="rounded-lg p-3 mb-6 flex items-center justify-between gap-3 flex-wrap"
          style="background: var(--color-elevated); border: 1px solid var(--color-border);">
-      <div class="text-xs text-[var(--color-ink-muted)]">
+      <div class="text-sm text-[var(--color-ink-muted)]">
         {{ __('dash.bill.queuedSmsSolo', ['count' => number_format($queuedSmsCount)]) }}
       </div>
       <a href="{{ route('sms-log', ['status' => 'scheduled']) }}"
-         class="text-xs font-medium text-[var(--color-accent)] hover:underline shrink-0">
+         class="text-sm font-medium text-[var(--color-accent)] hover:underline shrink-0">
         {{ __('dash.bill.queuedSmsCta') }} →
       </a>
     </div>
@@ -180,7 +180,7 @@
     <div class="flex items-baseline justify-between gap-3 flex-wrap mb-4">
       <h2 class="font-serif text-lg text-[var(--color-ink)]">{{ __('dash.usage.title') }}</h2>
       @if ($topup > 0)
-        <div class="text-xs text-[var(--color-ink-muted)]">
+        <div class="text-sm text-[var(--color-ink-muted)]">
           {{ __('dash.usage.topup') }}:
           <strong class="text-[var(--color-ink)] tabular-nums">{{ number_format($topup) }} {{ __('dash.usage.unit') }}</strong>
         </div>
@@ -208,7 +208,7 @@
       </div>
     </div>
 
-    <div class="text-[11px] text-[var(--color-ink-subtle)] mt-3">{{ __('dash.usage.dailyResets') }}</div>
+    <div class="text-sm text-[var(--color-ink-subtle)] mt-3">{{ __('dash.usage.dailyResets') }}</div>
 
     {{-- In-meeting demo trigger. Live SMS to the principal's own phone
          so a salesperson can prove "this works" in 5 seconds. Counts
@@ -217,7 +217,7 @@
       <form method="POST" action="{{ route('dashboard.testSms') }}" class="mt-4 pt-4 border-t border-[var(--color-border)]">
         @csrf
         <div class="flex items-center justify-between gap-3 flex-wrap">
-          <div class="text-[11px] text-[var(--color-ink-muted)] flex-1 min-w-0">
+          <div class="text-sm text-[var(--color-ink-muted)] flex-1 min-w-0">
             {{ __('dash.testSms.hint', ['phone' => $me->phone]) }}
           </div>
           <x-button type="submit" variant="secondary" size="sm">
@@ -238,7 +238,7 @@
 @if ($me->isPrincipal() && $metrics['totalStudents'] === 0)
   <div class="bg-[var(--color-accent-soft)] border border-[var(--color-accent)]/30 rounded-lg p-5 mb-6 flex items-center justify-between gap-4 flex-wrap">
     <div>
-      <div class="text-[11px] uppercase tracking-wider text-[var(--color-accent-text)] mb-1">
+      <div class="text-sm uppercase tracking-wider text-[var(--color-accent-text)] mb-1">
         {{ __('dash.empty.eyebrow') }}
       </div>
       <div class="font-serif text-lg text-[var(--color-ink)]">
@@ -268,11 +268,11 @@
 
 <section class="mb-8">
   <div class="flex items-baseline gap-2 mb-3">
-    <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)]">
+    <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)]">
       {{ __('dash.section.today') }}
     </div>
     @if (! $isClassDay)
-      <div class="text-[11px] text-[var(--color-ink-subtle)]">· {{ __('dash.today.noClass') }}</div>
+      <div class="text-sm text-[var(--color-ink-subtle)]">· {{ __('dash.today.noClass') }}</div>
     @endif
   </div>
   @if ($isClassDay)
@@ -322,7 +322,7 @@
     </div>
   @endif
 
-  <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3 mt-6">
+  <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3 mt-6">
     {{ __('dash.section.thisPeriod') }}
   </div>
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -450,7 +450,7 @@
     <x-card padding="lg">
       <div class="flex items-start justify-between gap-3 flex-wrap mb-4">
         <div>
-          <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('dash.sms.title') }}</div>
+          <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('dash.sms.title') }}</div>
           <h2 class="font-serif text-xl text-[var(--color-ink)] mt-1">{{ __('dash.sms.subtitle') }}</h2>
         </div>
         <x-badge>{{ __('dash.sms.tierLabel', ['tier' => $tierLabel]) }}</x-badge>
@@ -458,24 +458,24 @@
 
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5 mb-5">
         <div>
-          <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('dash.sms.today') }}</div>
+          <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('dash.sms.today') }}</div>
           <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ number_format($usage['today']) }}</div>
-          <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5 tabular-nums">~{{ number_format($usage['todayCostEtb'], 2) }} ETB</div>
+          <div class="text-sm text-[var(--color-ink-muted)] mt-1.5 tabular-nums">~{{ number_format($usage['todayCostEtb'], 2) }} ETB</div>
         </div>
         <div>
-          <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('dash.sms.mtd') }}</div>
+          <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('dash.sms.mtd') }}</div>
           <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ number_format($usage['mtd']) }}</div>
-          <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5 tabular-nums">~{{ number_format($usage['mtdCostEtb'], 2) }} ETB</div>
+          <div class="text-sm text-[var(--color-ink-muted)] mt-1.5 tabular-nums">~{{ number_format($usage['mtdCostEtb'], 2) }} ETB</div>
         </div>
         <div>
-          <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('dash.sms.projected') }}</div>
+          <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('dash.sms.projected') }}</div>
           <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ number_format($usage['projectedMonth']) }}</div>
-          <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5 tabular-nums">~{{ number_format($usage['projMonthCostEtb'] + $usage['planFeeEtb'], 2) }} ETB</div>
+          <div class="text-sm text-[var(--color-ink-muted)] mt-1.5 tabular-nums">~{{ number_format($usage['projMonthCostEtb'] + $usage['planFeeEtb'], 2) }} ETB</div>
         </div>
         <div>
-          <div class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('dash.sms.dailyCap') }}</div>
+          <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('dash.sms.dailyCap') }}</div>
           <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ number_format($usage['cap']) }}</div>
-          <div class="text-[11px] text-[var(--color-ink-muted)] mt-1.5 tabular-nums">{{ __('dash.sms.capPct', ['pct' => $usage['capPct']]) }}</div>
+          <div class="text-sm text-[var(--color-ink-muted)] mt-1.5 tabular-nums">{{ __('dash.sms.capPct', ['pct' => $usage['capPct']]) }}</div>
         </div>
       </div>
 
@@ -484,11 +484,11 @@
       </div>
 
       @if ($usage['capPct'] >= 75)
-        <div class="mt-3 text-xs text-[var(--color-danger)]">{{ __('dash.sms.warnNearCap') }}</div>
+        <div class="mt-3 text-sm text-[var(--color-danger)]">{{ __('dash.sms.warnNearCap') }}</div>
       @elseif ($usage['tier'] === 'small' && $usage['projectedMonth'] >= 25000)
-        <div class="mt-3 text-xs text-[var(--color-warning)]">{{ __('dash.sms.warnUpgradeMedium') }}</div>
+        <div class="mt-3 text-sm text-[var(--color-warning)]">{{ __('dash.sms.warnUpgradeMedium') }}</div>
       @elseif ($usage['tier'] === 'medium' && $usage['projectedMonth'] >= 450000)
-        <div class="mt-3 text-xs text-[var(--color-warning)]">{{ __('dash.sms.warnUpgradeEnterprise') }}</div>
+        <div class="mt-3 text-sm text-[var(--color-warning)]">{{ __('dash.sms.warnUpgradeEnterprise') }}</div>
       @endif
     </x-card>
   </section>

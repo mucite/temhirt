@@ -42,7 +42,7 @@
         </div>
         <div class="flex-1 min-w-0">
           <div class="font-serif text-base text-[var(--color-ink)]">{{ ec_date($a->date, 'long') }}</div>
-          <div class="text-xs text-[var(--color-ink-subtle)]">{{ __('att.filter.'.$a->status) }}</div>
+          <div class="text-sm text-[var(--color-ink-subtle)]">{{ __('att.filter.'.$a->status) }}</div>
         </div>
       </x-card>
     @endforeach

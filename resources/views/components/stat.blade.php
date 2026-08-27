@@ -30,11 +30,11 @@
 ]) }}>
   <div class="flex items-center gap-2">
     @if ($icon)
-      <span class="inline-flex items-center justify-center w-7 h-7 rounded-[var(--radius-sm)] shrink-0 {{ $iconBg }}">
-        <x-icon :name="$icon" class="w-4 h-4" />
+      <span class="inline-flex items-center justify-center w-8 h-8 rounded-[var(--radius-sm)] shrink-0 {{ $iconBg }}">
+        <x-icon :name="$icon" class="w-5 h-5" />
       </span>
     @endif
-    <span class="text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)] truncate">
+    <span class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] truncate">
       {{ $label }}
     </span>
   </div>
@@ -42,6 +42,6 @@
     {{ $value }}
   </div>
   @if ($hint)
-    <div class="text-xs text-[var(--color-ink-subtle)]">{{ $hint }}</div>
+    <div class="text-sm text-[var(--color-ink-subtle)]">{{ $hint }}</div>
   @endif
 </div>

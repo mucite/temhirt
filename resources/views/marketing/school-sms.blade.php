@@ -162,7 +162,7 @@
         @foreach ([1, 2, 3, 4] as $i)
           <div class="p-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]">
             <div class="font-serif text-lg text-[var(--color-ink)]">{{ __("guide.s4.stat{$i}.value", ['price' => $price]) }}</div>
-            <div class="mt-1 text-xs text-[var(--color-ink-muted)]">{{ __("guide.s4.stat{$i}.label") }}</div>
+            <div class="mt-1 text-sm text-[var(--color-ink-muted)]">{{ __("guide.s4.stat{$i}.label") }}</div>
           </div>
         @endforeach
       </div>
@@ -176,7 +176,7 @@
         @foreach ([1, 2, 3, 4, 5, 6] as $i)
           <li class="flex gap-4">
             <span class="shrink-0 w-7 h-7 rounded-full bg-[var(--color-elevated)] border border-[var(--color-border)]
-                         text-xs font-medium text-[var(--color-ink-muted)] flex items-center justify-center">{{ $i }}</span>
+                         text-sm font-medium text-[var(--color-ink-muted)] flex items-center justify-center">{{ $i }}</span>
             <div>
               <div class="font-medium text-[var(--color-ink)]">{{ __("guide.s5.step{$i}.title") }}</div>
               <p class="mt-1 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __("guide.s5.step{$i}.desc") }}</p>

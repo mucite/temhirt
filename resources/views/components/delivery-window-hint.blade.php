@@ -20,7 +20,7 @@
 @if (SmsService::isQuietNow())
   <div class="rounded-[var(--radius-md)] px-3 py-2.5 mb-4 flex items-center gap-2.5 text-sm
               bg-[var(--color-accent-soft)] border border-[var(--color-accent)]/20">
-    <x-icon name="clock" class="w-4 h-4 text-[var(--color-accent)] shrink-0" />
+    <x-icon name="clock" class="w-5 h-5 text-[var(--color-accent)] shrink-0" />
     <span class="text-[var(--color-ink)]">
       {{ __('sms.delivery.label', ['time' => SmsService::nextWindowOpenLabel()]) }}
     </span>

@@ -16,7 +16,7 @@
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
   @include("layouts.partials.guest-lang-toggle")
   <div class="min-h-screen flex items-center justify-center p-6">
-    <div class="w-full max-w-sm">
+    <div class="w-full max-w-md">
       <div class="text-center mb-10">
         <x-brand class="font-serif text-2xl text-[var(--color-ink)] block" />
       </div>
@@ -30,7 +30,7 @@
           @csrf
           <x-input name="email" type="email" :label="__('auth.login.email')" placeholder="you@school.et" required />
           @if (session('toast'))
-            <div class="text-xs text-[var(--color-success)] bg-[var(--color-success-bg)] border border-[var(--color-success)]/20 rounded-md px-3 py-2">
+            <div class="text-sm text-[var(--color-success)] bg-[var(--color-success-bg)] border border-[var(--color-success)]/20 rounded-md px-3.5 py-2.5">
               {{ session('toast') }}
             </div>
           @endif

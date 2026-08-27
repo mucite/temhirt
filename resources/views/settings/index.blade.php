@@ -2,7 +2,7 @@
 <x-slot:title>{{ __('set.title') }}</x-slot:title>
 
 <header class="mb-8">
-  <div class="font-sans text-xs text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.settings') }}</div>
+  <div class="font-sans text-sm text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.settings') }}</div>
   <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('set.title') }}</h1>
   <p class="font-sans text-sm text-[var(--color-ink-muted)] mt-2">
     {{ __('common.signedInAs') }}

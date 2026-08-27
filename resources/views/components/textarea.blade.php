@@ -11,7 +11,7 @@
 
 <div>
   @if ($label)
-    <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5" for="{{ $name }}">
+    <label class="block text-sm font-medium text-[var(--color-ink)] mb-2" for="{{ $name }}">
       {{ $label }}
     </label>
   @endif
@@ -24,7 +24,7 @@
     @if ($required) required @endif
     {{ $attributes->class([
       'w-full bg-[var(--color-surface)] border border-[var(--color-border)]',
-      'rounded-[var(--radius-md)] px-3 py-2.5 text-sm',
+      'rounded-[var(--radius-md)] px-3.5 py-3 text-sm',
       'placeholder:text-[var(--color-ink-faint)]',
       'hover:border-[var(--color-ink-faint)]',
       'focus:border-[var(--color-accent)] focus:outline-none',
@@ -32,9 +32,9 @@
     ]) }}
   >{{ old($name, $value) }}</textarea>
   @if ($hint)
-    <div class="text-xs text-[var(--color-ink-subtle)] mt-1">{{ $hint }}</div>
+    <div class="text-sm text-[var(--color-ink-subtle)] mt-1.5">{{ $hint }}</div>
   @endif
   @error($name)
-    <p class="mt-1 text-xs text-[var(--color-danger)]">{{ $message }}</p>
+    <p class="mt-1.5 text-sm font-medium text-[var(--color-danger)]">{{ $message }}</p>
   @enderror
 </div>

@@ -51,7 +51,7 @@ x-init="
 ">
   <input type="hidden" name="city" :value="city">
 
-  <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5"
+  <label class="block text-sm font-medium text-[var(--color-ink)] mb-2"
          x-text="useDropdown ? @js(__('auth.signup.subCity')) : @js(__('auth.signup.city'))"></label>
 
   {{-- Free-text mode --}}
@@ -59,7 +59,7 @@ x-init="
     <input type="text" :value="city" @input="city = $event.target.value"
            maxlength="64" required
            class="w-full bg-[var(--color-surface)] border border-[var(--color-border)]
-                  rounded-[var(--radius-md)] px-3 h-9 text-sm text-[var(--color-ink)]
+                  rounded-[var(--radius-md)] px-3.5 h-12 text-sm text-[var(--color-ink)]
                   placeholder:text-[var(--color-ink-faint)]
                   hover:border-[var(--color-ink-faint)]
                   focus:border-[var(--color-accent)] focus:outline-none transition-colors"
@@ -71,12 +71,12 @@ x-init="
     <div class="relative" @click.outside="cityOpen = false">
       <button type="button" @click="cityOpen = !cityOpen"
               class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                     rounded-[var(--radius-md)] px-3 h-9 text-sm hover:border-[var(--color-ink-faint)]
+                     rounded-[var(--radius-md)] px-3.5 h-12 text-sm hover:border-[var(--color-ink-faint)]
                      focus:border-[var(--color-accent)] focus:outline-none transition-colors">
         <span class="truncate"
               :class="city ? 'text-[var(--color-ink)]' : 'text-[var(--color-ink-faint)]'"
               x-text="city ? labels[city] : @js(__('common.choose'))"></span>
-        <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="cityOpen && 'rotate-180'"
+        <svg class="w-5 h-5 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="cityOpen && 'rotate-180'"
              fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
         </svg>
@@ -89,7 +89,7 @@ x-init="
           <button type="button"
                   @click="city = opt; cityOpen = false"
                   :class="city === opt ? 'bg-[var(--color-accent-soft)]' : 'hover:bg-[var(--color-elevated)]'"
-                  class="w-full flex items-center gap-2 py-2 px-2.5 rounded-[var(--radius-sm)] text-left">
+                  class="w-full flex items-center gap-2 py-3 px-3 rounded-[var(--radius-sm)] text-left">
             <span class="font-serif text-sm flex-1 truncate"
                   :class="city === opt ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-ink)]'"
                   x-text="labels[opt]"></span>
@@ -98,7 +98,7 @@ x-init="
                  child must be a single root element, and x-if inside the
                  for sometimes confuses Alpine's keyed reconciliation. --}}
             <svg x-show="city === opt"
-                 class="w-4 h-4 text-[var(--color-accent)] shrink-0"
+                 class="w-5 h-5 text-[var(--color-accent)] shrink-0"
                  fill="none" stroke="currentColor" viewBox="0 0 24 24"
                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 12l5 5L20 7"/>

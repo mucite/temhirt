@@ -25,11 +25,16 @@
     default     => 'bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)] shadow-sm',
   };
 
+  // Heights are tap-target sizes, not decoration. Principals and teachers
+  // use this on phones, so `md` (the default, and what every primary
+  // action uses) sits at 48px and `icon` at 44px — the WCAG 2.5.5 floor.
+  // `sm` is 40px: still thumb-reachable, kept smaller for the inline
+  // row actions in tables where a 48px button breaks the row rhythm.
   $sizeClasses = match($size) {
-    'sm'   => 'h-8 px-3 text-xs rounded-[var(--radius-sm)]',
-    'lg'   => 'h-11 px-6 text-base rounded-[var(--radius-md)]',
-    'icon' => 'h-9 w-9 rounded-[var(--radius-md)]',
-    default => 'h-9 px-4 text-sm rounded-[var(--radius-md)]',
+    'sm'   => 'h-10 px-3.5 text-sm rounded-[var(--radius-sm)]',
+    'lg'   => 'h-14 px-7 text-base rounded-[var(--radius-md)]',
+    'icon' => 'h-11 w-11 rounded-[var(--radius-md)]',
+    default => 'h-12 px-5 text-sm rounded-[var(--radius-md)]',
   };
 
   $base = "inline-flex items-center justify-center gap-2 font-medium transition-all "
@@ -47,14 +52,14 @@
        icon-plus-text slot stays centered the same way it did pre-
        wrapping. Without this, the outer button's flex sees a single
        <span> child and the inner svg drops to baseline alignment —
-       the button looks taller / lopsided even though h-9 is fixed. --}}
+       the button looks taller / lopsided even though h-12 is fixed. --}}
   <button type="{{ $type }}"
           x-bind:disabled="submitting"
           x-bind:aria-busy="submitting"
           {{ $attributes->class($cls) }}>
     <span x-show="!submitting" class="inline-flex items-center gap-2">{{ $slot }}</span>
     <span x-show="submitting" class="inline-flex items-center gap-2" style="display:none">
-      <x-icon name="spinner" class="w-4 h-4 animate-spin" />
+      <x-icon name="spinner" class="w-5 h-5 animate-spin" />
       {{ $loadingLabel ?? __('common.submitting') }}
     </span>
   </button>

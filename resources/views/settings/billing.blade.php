@@ -57,7 +57,7 @@
 
   <x-card padding="lg" class="mb-4">
     <div>
-      <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('bill.status') }}</div>
+      <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('bill.status') }}</div>
       <div class="flex items-center gap-2 mt-1 flex-wrap">
       <span class="font-serif text-2xl text-[var(--color-ink)]">
         {{ $status['plan'] === 'trial' ? __('bill.status.trial') : __('bill.status.schoolPass') }}
@@ -126,7 +126,7 @@
       </div>
       <div class="text-sm text-[var(--color-ink-muted)] mt-1">{{ __('bill.topup.subtitle') }}</div>
 
-      <div class="text-xs text-[var(--color-ink-subtle)] mt-3 tabular-nums">
+      <div class="text-sm text-[var(--color-ink-subtle)] mt-3 tabular-nums">
         {{ __('bill.topup.usage', [
           'used'    => number_format($monthlyUsed),
           'cap'     => number_format($monthlyCap),
@@ -223,8 +223,8 @@
         <form method="POST" action="{{ route('settings.billing.cancel-pending') }}" class="mt-2">
           @csrf
           <button type="submit"
-                  class="w-full text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-danger)]
-                       py-1.5 underline-offset-2 hover:underline transition-colors">
+                  class="w-full text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-danger)]
+                       py-2.5 underline-offset-2 hover:underline transition-colors">
             {{ __('bill.resume.cancel') }}
           </button>
         </form>
@@ -249,7 +249,7 @@
       </form>
     @endif
 
-    <div class="text-xs text-[var(--color-ink-subtle)] mt-3">
+    <div class="text-sm text-[var(--color-ink-subtle)] mt-3">
       {{ __('bill.payVia') }}
     </div>
   </x-card>
@@ -276,7 +276,7 @@
         <div class="flex items-center justify-between gap-3 py-3 border-b border-[var(--color-border)]/50 last:border-0 text-sm">
           <div class="min-w-0 flex-1">
             <div class="text-[var(--color-ink)] tabular-nums">{{ number_format($s->amount) }} {{ $s->currency }}</div>
-            <div class="text-xs text-[var(--color-ink-subtle)] mt-0.5">
+            <div class="text-sm text-[var(--color-ink-subtle)] mt-0.5">
               {{ ec_date($s->created_at, 'short') ?: '—' }}
               @if ($s->period_end)
                 · covers through {{ ec_date($s->period_end, 'short') }}
@@ -284,7 +284,7 @@
             </div>
             @if ($receiptUrl)
               <a href="{{ $receiptUrl }}" target="_blank" rel="noopener noreferrer"
-                 class="inline-block mt-1 text-xs font-medium text-[var(--color-accent)] hover:underline">
+                 class="inline-block mt-1 text-sm font-medium text-[var(--color-accent)] hover:underline">
                 {{ __('bill.history.viewReceipt') }} →
               </a>
             @endif

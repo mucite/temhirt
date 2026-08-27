@@ -19,7 +19,7 @@
       @if ($profile->tuition_overdue)
         <x-badge variant="danger">{{ __('stu.tuition.overdue') }}</x-badge>
         @if ($profile->tuition_note)
-          <span class="text-xs text-[var(--color-ink-subtle)]">· {{ $profile->tuition_note }}</span>
+          <span class="text-sm text-[var(--color-ink-subtle)]">· {{ $profile->tuition_note }}</span>
         @endif
       @endif
     </div>
@@ -84,7 +84,7 @@
     <x-card>
       @if (session('error'))
         <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 text-[var(--color-danger)]
-                    rounded-[var(--radius-md)] px-3 py-2 text-sm mb-3">{{ session('error') }}</div>
+                    rounded-[var(--radius-md)] px-3.5 py-3 text-sm mb-3">{{ session('error') }}</div>
       @endif
       <p class="text-sm text-[var(--color-ink-muted)] mb-3">
         {{ __('stu.compose.desc', ['parent' => $profile->parent_name, 'phone' => $profile->parent_phone]) }}
@@ -94,8 +94,8 @@
       <div class="flex gap-1.5 mb-4 flex-wrap">
         <button type="button" @click="tab='note'"
                 :class="tab === 'note' ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border-[var(--color-accent)] font-medium' : 'bg-[var(--color-surface)] text-[var(--color-ink-muted)] border-[var(--color-border)] hover:border-[var(--color-ink-faint)]'"
-                class="text-xs px-3 py-1.5 rounded-full border transition-colors inline-flex items-center gap-1.5">
-          <x-icon name="message" class="w-3.5 h-3.5" /> {{ __('stu.compose.chip.note') }}
+                class="text-sm px-4 py-2.5 rounded-full border transition-colors inline-flex items-center gap-1.5">
+          <x-icon name="message" class="w-4 h-4" /> {{ __('stu.compose.chip.note') }}
         </button>
         {{-- Urgent chip — open to anyone who can already send a regular
              note (principal + assigned teachers). The bypass is
@@ -103,13 +103,13 @@
              cooldown is already burned the form panel says so. --}}
         <button type="button" @click="tab='urgent'"
                 :class="tab === 'urgent' ? 'bg-[var(--color-danger-bg)] text-[var(--color-danger)] border-[var(--color-danger)] font-medium' : 'bg-[var(--color-surface)] text-[var(--color-ink-muted)] border-[var(--color-border)] hover:border-[var(--color-ink-faint)]'"
-                class="text-xs px-3 py-1.5 rounded-full border transition-colors inline-flex items-center gap-1.5">
-          <x-icon name="megaphone" class="w-3.5 h-3.5" /> {{ __('stu.compose.chip.urgent') }}
+                class="text-sm px-4 py-2.5 rounded-full border transition-colors inline-flex items-center gap-1.5">
+          <x-icon name="megaphone" class="w-4 h-4" /> {{ __('stu.compose.chip.urgent') }}
         </button>
         @if ($me->isPrincipal())
           <button type="button" @click="tab='tuition'"
                   :class="tab === 'tuition' ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border-[var(--color-accent)] font-medium' : 'bg-[var(--color-surface)] text-[var(--color-ink-muted)] border-[var(--color-border)] hover:border-[var(--color-ink-faint)]'"
-                  class="text-xs px-3 py-1.5 rounded-full border transition-colors inline-flex items-center gap-1.5">
+                  class="text-sm px-4 py-2.5 rounded-full border transition-colors inline-flex items-center gap-1.5">
             💰 {{ __('stu.compose.chip.tuition') }}
             @if ($profile->tuition_overdue)
               <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-danger)]"></span>
@@ -126,8 +126,8 @@
         <textarea name="message" x-model="msg" rows="3" maxlength="200" required minlength="3"
                   placeholder="{{ __('stu.note.placeholder') }}"
                   class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                         px-3 py-2 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
-        <div class="flex justify-between text-[11px] text-[var(--color-ink-subtle)]">
+                         px-3.5 py-3 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+        <div class="flex justify-between text-sm text-[var(--color-ink-subtle)]">
           <span>{{ __('stu.note.hint') }}</span>
           <span x-text="`${msg.length} / 200`"></span>
         </div>
@@ -157,12 +157,12 @@
         </p>
 
         @if ($urgentCooldown)
-          <div class="rounded-[var(--radius-md)] px-3 py-2 text-sm"
+          <div class="rounded-[var(--radius-md)] px-3.5 py-3 text-sm"
                style="background: var(--color-warning-bg); border: 1px solid var(--color-warning); color: var(--color-warning);">
             {{ __('stu.urgent.cooldown', ['minutes' => $urgentWaitMinutes]) }}
           </div>
         @else
-          <div class="rounded-[var(--radius-md)] px-3 py-2 text-xs"
+          <div class="rounded-[var(--radius-md)] px-3.5 py-3 text-sm"
                style="background: var(--color-danger-bg); border: 1px solid var(--color-danger); color: var(--color-danger);">
             {{ __('stu.urgent.banner') }}
           </div>
@@ -173,12 +173,12 @@
             <textarea name="message" x-model="urgentMsg" rows="3" maxlength="200" required minlength="3"
                       placeholder="{{ __('stu.urgent.placeholder') }}"
                       class="w-full rounded-[var(--radius-md)] border border-[var(--color-danger)]/40 bg-[var(--color-surface)]
-                             px-3 py-2 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30"></textarea>
-            <div class="flex justify-between text-[11px] text-[var(--color-ink-subtle)]">
+                             px-3.5 py-3 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30"></textarea>
+            <div class="flex justify-between text-sm text-[var(--color-ink-subtle)]">
               <span>{{ __('stu.urgent.hint') }}</span>
               <span x-text="`${urgentMsg.length} / 200`"></span>
             </div>
-            <div class="text-[11px] text-[var(--color-ink-subtle)]">
+            <div class="text-sm text-[var(--color-ink-subtle)]">
               {{ __('stu.urgent.intervalHint', ['minutes' => $urgentInterval]) }}
             </div>
             <div class="flex justify-end">
@@ -215,7 +215,7 @@
             </div>
           @else
             <div>
-              <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">
+              <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">
                 {{ __('stu.tuition.unpaidHeading', ['count' => $unpaidPeriods->count()]) }}
               </div>
               <div class="space-y-2">
@@ -223,7 +223,7 @@
                   <div class="flex items-center justify-between gap-3 bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 rounded-[var(--radius-md)] px-3 py-2">
                     <div class="min-w-0 flex-1">
                       <div class="text-sm text-[var(--color-ink)] font-medium truncate">{{ $p->period_label }}</div>
-                      <div class="text-[11px] text-[var(--color-ink-muted)]">
+                      <div class="text-sm text-[var(--color-ink-muted)]">
                         {{ __('stu.tuition.markedAt', ['date' => ec_date($p->marked_at, 'long')]) }}
                         @if ($p->note)
                           · <span class="text-[var(--color-ink-subtle)]">{{ $p->note }}</span>
@@ -254,17 +254,17 @@
                the audit will. --}}
           <form method="POST" action="{{ route('students.tuition.addPeriod', $profile->id) }}" class="space-y-2">
             @csrf
-            <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)]">
+            <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)]">
               {{ __('stu.tuition.addPeriod.heading') }}
             </div>
             <input type="text" name="period_label" maxlength="64" required minlength="1"
                    placeholder="{{ __('stu.tuition.addPeriod.labelPlaceholder') }}"
                    class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                          px-3 py-2 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+                          px-3.5 py-3 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
             <textarea name="note" rows="2" maxlength="200"
                       placeholder="{{ __('stu.tuition.addPeriod.notePlaceholder') }}"
                       class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                             px-3 py-2 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+                             px-3.5 py-3 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
             <div class="flex justify-end">
               <x-button type="submit" size="sm" variant="secondary">
                 {{ __('stu.tuition.addPeriod.cta') }}
@@ -293,13 +293,13 @@
                principal at a glance "yes, May 2026 was cleared on
                2026-06-03." Helpful at parent meetings. --}}
           @if ($paidPeriods->isNotEmpty())
-            <details class="text-xs">
+            <details class="text-sm">
               <summary class="cursor-pointer text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
                 {{ __('stu.tuition.paidHistoryHeading', ['count' => $paidPeriods->count()]) }}
               </summary>
               <div class="mt-2 space-y-1">
                 @foreach ($paidPeriods as $p)
-                  <div class="text-[11px] text-[var(--color-ink-subtle)] pl-3 border-l border-[var(--color-border)]">
+                  <div class="text-sm text-[var(--color-ink-subtle)] pl-3 border-l border-[var(--color-border)]">
                     <span class="text-[var(--color-success)]">✓</span>
                     {{ $p->period_label }}
                     · {{ __('stu.tuition.paidOn', ['date' => ec_date($p->cleared_at, 'long')]) }}
@@ -325,7 +325,7 @@
         <x-card class="flex items-center gap-4">
           <div class="flex-1 min-w-0">
             <div class="font-serif text-base text-[var(--color-ink)]">{{ $g->subject }}</div>
-            <div class="text-xs text-[var(--color-ink-subtle)]">
+            <div class="text-sm text-[var(--color-ink-subtle)]">
               @if ($g->term){{ $g->term }} · @endif {{ ec_date($g->created_at, 'short') }}
             </div>
           </div>
@@ -361,7 +361,7 @@
       <div class="flex flex-wrap gap-1.5">
         @foreach ($attendance as $a)
           <div title="{{ ec_date($a->date, 'short') }} — {{ $a->status }}"
-               class="w-8 h-8 rounded-md flex items-center justify-center text-xs font-medium
+               class="w-8 h-8 rounded-md flex items-center justify-center text-sm font-medium
                       {{ $a->status === 'present' ? 'bg-[var(--color-success-bg)] text-[var(--color-success)]'
                        : ($a->status === 'late' ? 'bg-[var(--color-warning-bg)] text-[var(--color-warning)]'
                        : 'bg-[var(--color-danger-bg)] text-[var(--color-danger)]') }}">
@@ -408,7 +408,7 @@
         <x-card>
           <div class="flex items-start justify-between gap-3 mb-1 flex-wrap">
             <x-badge>{{ __("ann.type.{$m->type}") }}</x-badge>
-            <span class="text-xs text-[var(--color-ink-subtle)]">{{ ec_date($m->created_at, 'date_time') }}</span>
+            <span class="text-sm text-[var(--color-ink-subtle)]">{{ ec_date($m->created_at, 'date_time') }}</span>
           </div>
           <div class="font-mono text-sm text-[var(--color-ink)] bg-[var(--color-elevated)] rounded-md p-2.5">{{ $m->body }}</div>
           @php
@@ -426,7 +426,7 @@
                 default => 'warning',
             };
           @endphp
-          <div class="flex gap-2 mt-2 text-xs items-center flex-wrap">
+          <div class="flex gap-2 mt-2 text-sm items-center flex-wrap">
             <x-badge :variant="$stuBadgeVariant">{{ $m->status }}</x-badge>
             <span class="text-[var(--color-ink-subtle)]">·</span>
             <span class="text-[var(--color-ink-subtle)]">
@@ -439,13 +439,13 @@
             @if ($m->status === 'scheduled' && $m->scheduled_for)
               <span class="text-[var(--color-ink-subtle)]">·</span>
               <span class="text-[var(--color-accent-text)] inline-flex items-center gap-1">
-                <x-icon name="clock" class="w-3 h-3" />
+                <x-icon name="clock" class="w-4 h-4" />
                 {{ __('log.scheduledFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}
               </span>
             @elseif ($m->status === 'cancelled' && $m->scheduled_for)
               <span class="text-[var(--color-ink-subtle)]">·</span>
               <span class="text-[var(--color-ink-subtle)] inline-flex items-center gap-1">
-                <x-icon name="clock" class="w-3 h-3" />
+                <x-icon name="clock" class="w-4 h-4" />
                 {{ __('log.cancelledWasFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}
               </span>
             @elseif ($m->error_message)
@@ -520,7 +520,7 @@
 
         @if ($errors->any())
           <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 text-[var(--color-danger)]
-                      rounded-[var(--radius-md)] px-3 py-2 text-sm mb-4">
+                      rounded-[var(--radius-md)] px-3.5 py-3 text-sm mb-4">
             <ul class="space-y-0.5">
               @foreach ($errors->all() as $e)<li>· {{ $e }}</li>@endforeach
             </ul>
@@ -546,7 +546,7 @@
                in their native script. Reads at a glance, no decoding the
                'am'/'en' codes a dropdown would force. --}}
           <div>
-            <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">
+            <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">
               {{ __('stu.field.parentLang') }}
             </label>
             <div class="grid grid-cols-2 gap-2">
@@ -568,14 +568,14 @@
           {{-- Class reassignment. Same dropdown pattern as the add-student
                modal — keeps move + create visually identical. --}}
           <div class="relative" @click.outside="classOpen = false">
-            <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('stu.field.class') }}</label>
+            <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('stu.field.class') }}</label>
             <input type="hidden" name="class_id" :value="classId">
             <button type="button" @click="classOpen = !classOpen"
                     class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                           rounded-[var(--radius-md)] px-3 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
+                           rounded-[var(--radius-md)] px-3.5 py-3 text-sm hover:border-[var(--color-ink-faint)]
                            focus:border-[var(--color-accent)] focus:outline-none transition-colors">
               <span class="text-[var(--color-ink)] truncate" x-text="className"></span>
-              <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0"
+              <svg class="w-5 h-5 text-[var(--color-ink-faint)] transition-transform shrink-0"
                    :class="classOpen && 'rotate-180'"
                    fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
@@ -590,18 +590,18 @@
                 <button type="button"
                         @click="classId = '{{ $c->id }}'; className = @js($c->name); classOpen = false"
                         :class="classId === '{{ $c->id }}' ? 'bg-[var(--color-accent-soft)]' : 'hover:bg-[var(--color-elevated)]'"
-                        class="w-full flex items-start gap-2 py-2 px-2.5 rounded-[var(--radius-sm)] text-left">
+                        class="w-full flex items-start gap-2 py-3 px-3 rounded-[var(--radius-sm)] text-left">
                   <div class="min-w-0 flex-1">
                     <div class="font-serif text-sm leading-tight truncate"
                          :class="classId === '{{ $c->id }}' ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-ink)]'">
                       {{ $c->name }}
                     </div>
                     @if ($c->grade_level)
-                      <div class="text-[11px] text-[var(--color-ink-subtle)] mt-0.5">{{ __('common.gradeLabel', ['grade' => $c->grade_level]) }}</div>
+                      <div class="text-sm text-[var(--color-ink-subtle)] mt-0.5">{{ __('common.gradeLabel', ['grade' => $c->grade_level]) }}</div>
                     @endif
                   </div>
                   <template x-if="classId === '{{ $c->id }}'">
-                    <x-icon name="check" class="w-4 h-4 text-[var(--color-accent)] shrink-0 mt-0.5" />
+                    <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0 mt-0.5" />
                   </template>
                 </button>
               @endforeach

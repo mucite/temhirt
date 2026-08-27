@@ -36,7 +36,7 @@
     </div>
     <div class="min-w-0 flex-1">
       <div class="text-sm font-medium text-[var(--color-ink)]">{{ __('set.school.kyc.pending.title') }}</div>
-      <div class="text-xs text-[var(--color-ink-muted)] mt-0.5 leading-relaxed">{{ __('set.school.kyc.pending.body') }}</div>
+      <div class="text-sm text-[var(--color-ink-muted)] mt-0.5 leading-relaxed">{{ __('set.school.kyc.pending.body') }}</div>
     </div>
   </div>
 @endif
@@ -60,15 +60,15 @@
       $saturdayClass = in_array(6, $me->school->effectiveClassDays(), true);
     @endphp
     <div id="class-days">
-      <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">
+      <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">
         {{ __('set.school.classDays.label') }}
       </label>
-      <label class="flex items-center gap-3 cursor-pointer py-1">
+      <label class="flex items-center gap-3 cursor-pointer py-2.5">
         <input type="checkbox" name="saturday_class" value="1" @checked($saturdayClass)
                class="w-4 h-4 rounded border-[var(--color-border)] text-[var(--color-accent)] focus:ring-[var(--color-accent)]/30">
         <span class="text-sm text-[var(--color-ink)]">{{ __('set.school.classDays.saturday') }}</span>
       </label>
-      <p class="text-xs text-[var(--color-ink-subtle)] mt-1.5">{{ __('set.school.classDays.hint') }}</p>
+      <p class="text-sm text-[var(--color-ink-subtle)] mt-1.5">{{ __('set.school.classDays.hint') }}</p>
     </div>
 
     <div class="flex justify-end">
@@ -119,14 +119,14 @@
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5"
+          <label class="block text-sm font-medium text-[var(--color-ink)] mb-2"
                  for="kyc_region">{{ __('auth.signup.region') }}</label>
           {{-- Native <select> bound to Alpine `region` so x-city-field can
                react when the principal switches region (e.g. Addis Ababa
                → Oromia clears the sub-city dropdown into a free-text town). --}}
           <select id="kyc_region" name="region" required x-model="region"
                   class="w-full bg-[var(--color-surface)] border border-[var(--color-border)]
-                         rounded-[var(--radius-md)] px-3 h-9 text-sm
+                         rounded-[var(--radius-md)] px-3.5 h-12 text-sm
                          hover:border-[var(--color-ink-faint)]
                          focus:border-[var(--color-accent)] focus:outline-none transition-colors">
             @foreach (AuthController::REGIONS as $r)
@@ -191,7 +191,7 @@
       <input type="text" name="name" maxlength="100"
              placeholder="{{ __('set.school.holidays.namePlaceholder') }}"
              class="flex-1 min-w-0 bg-[var(--color-surface)] border border-[var(--color-border)]
-                    rounded-[var(--radius-md)] px-3 py-2 text-sm text-[var(--color-ink)]
+                    rounded-[var(--radius-md)] px-3.5 py-3 text-sm text-[var(--color-ink)]
                     placeholder:text-[var(--color-ink-faint)] focus:border-[var(--color-accent)] focus:outline-none">
       <x-button type="submit" size="sm">{{ __('set.school.holidays.add') }}</x-button>
     </div>
@@ -218,7 +218,7 @@
           <div class="min-w-0">
             <div class="font-mono text-sm tabular-nums {{ $isPast ? 'text-[var(--color-ink-subtle)]' : 'text-[var(--color-ink)]' }}">
               {{ ec_date($hDate, 'short') }}
-              <span class="text-[var(--color-ink-subtle)] text-xs">· {{ $hDate->isoFormat('dddd') }}</span>
+              <span class="text-[var(--color-ink-subtle)] text-sm">· {{ $hDate->isoFormat('dddd') }}</span>
             </div>
             @if ($h->name)
               <div class="text-sm {{ $isPast ? 'text-[var(--color-ink-subtle)]' : 'text-[var(--color-ink-muted)]' }}">{{ $h->name }}</div>
@@ -228,9 +228,9 @@
             @if (! $isPast)
               <a href="{{ route('announcements.create') }}?prefill_title={{ urlencode($greetingTitle) }}"
                  title="{{ __('set.school.holidays.sendGreeting') }}"
-                 class="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-[var(--radius-sm)]
+                 class="inline-flex items-center gap-1 text-sm px-3.5 py-2.5 rounded-[var(--radius-sm)]
                         text-[var(--color-accent)] hover:bg-[var(--color-elevated)]">
-                <x-icon name="message" class="w-3.5 h-3.5" />
+                <x-icon name="message" class="w-4 h-4" />
                 {{ __('set.school.holidays.sendGreeting') }}
               </a>
             @endif
@@ -285,7 +285,7 @@
   <div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
     <div>
       <div class="font-serif text-base text-[var(--color-ink)]">{{ __('set.school.sms.title') }}</div>
-      <div class="text-xs text-[var(--color-ink-muted)] mt-1">{{ __('set.school.sms.desc') }}</div>
+      <div class="text-sm text-[var(--color-ink-muted)] mt-1">{{ __('set.school.sms.desc') }}</div>
     </div>
     @if ($customSender)
       <x-badge variant="success">{{ __('set.school.sms.badge.custom') }}</x-badge>
@@ -296,7 +296,7 @@
 
   <div class="bg-[var(--color-elevated)] border border-[var(--color-border)] rounded-[var(--radius-md)] px-4 py-3 flex items-center justify-between gap-3">
     <div class="min-w-0">
-      <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">
+      <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">
         {{ __('set.school.sms.activeLabel') }}
       </div>
       <div class="font-mono text-base text-[var(--color-ink)] tabular-nums truncate">
@@ -307,14 +307,14 @@
   </div>
 
   @if ($customSender)
-    <p class="text-xs text-[var(--color-ink-muted)] mt-3 leading-relaxed">
+    <p class="text-sm text-[var(--color-ink-muted)] mt-3 leading-relaxed">
       {{ __('set.school.sms.help.custom', ['sender' => $customSender]) }}
     </p>
     @if ($smsReqHref)
       <a href="{{ $smsReqHref }}"
-         class="inline-flex items-center gap-1.5 text-xs text-[var(--color-accent)]
+         class="inline-flex items-center gap-1.5 text-sm text-[var(--color-accent)]
                 hover:underline underline-offset-4 mt-3">
-        <x-icon name="message" class="w-3.5 h-3.5" />
+        <x-icon name="message" class="w-4 h-4" />
         {{ __('set.school.sms.changeRequest') }}
       </a>
     @endif
@@ -329,14 +329,14 @@
           <x-icon name="message" class="w-4 h-4" />
           {{ __('set.school.sms.requestCta', ['name' => $me->school->name]) }}
         </x-button>
-        <p class="text-xs text-[var(--color-ink-subtle)] mt-2 leading-relaxed">
+        <p class="text-sm text-[var(--color-ink-subtle)] mt-2 leading-relaxed">
           {{ __('set.school.sms.requestHint') }}
         </p>
       </div>
     @endif
 
     @if ($supportPhone)
-      <div class="text-xs text-[var(--color-ink-muted)] mt-3">
+      <div class="text-sm text-[var(--color-ink-muted)] mt-3">
         {{ __('set.school.sms.callHint') }}
         <a href="tel:{{ $supportPhoneTel }}"
            class="text-[var(--color-accent)] hover:underline tabular-nums">{{ $supportPhone }}</a>

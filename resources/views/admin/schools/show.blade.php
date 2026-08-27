@@ -53,7 +53,7 @@
            billing state, recent SMS, queue, sessions, audit, pending
            checkouts and failed jobs. Auto-refreshes in the browser. --}}
       <a href="{{ route('admin.schools.debug', $school->id) }}"
-         class="text-[11px] uppercase tracking-wider text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] inline-flex items-center gap-1.5 self-start">
+         class="text-sm uppercase tracking-wider text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] inline-flex items-center gap-1.5 self-start">
         <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-success)] animate-pulse"></span>
         {{ __('admin.schools.debug.cta') }} →
       </a>
@@ -63,29 +63,29 @@
 
 {{-- KYC fields — the basis on which to verify or reject --}}
 <x-card padding="lg" class="mb-4">
-  <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.schools.kyc.title') }}</div>
+  <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.schools.kyc.title') }}</div>
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
     <div>
-      <div class="text-[11px] text-[var(--color-ink-subtle)] mb-0.5">{{ __('auth.signup.licenseNumber') }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mb-0.5">{{ __('auth.signup.licenseNumber') }}</div>
       <div class="font-mono text-sm text-[var(--color-ink)]">{{ $school->license_number ?? '—' }}</div>
     </div>
     <div>
-      <div class="text-[11px] text-[var(--color-ink-subtle)] mb-0.5">{{ __('auth.signup.region') }} · {{ __('auth.signup.city') }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mb-0.5">{{ __('auth.signup.region') }} · {{ __('auth.signup.city') }}</div>
       <div class="text-sm text-[var(--color-ink)]">{{ __($school->region ?? '—') }} · {{ AuthController::labelForCity($school->city) ?? '—' }}</div>
     </div>
     <div>
-      <div class="text-[11px] text-[var(--color-ink-subtle)] mb-0.5">{{ __('auth.signup.schoolPhone') }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mb-0.5">{{ __('auth.signup.schoolPhone') }}</div>
       <div class="font-mono tabular-nums text-sm text-[var(--color-ink)]">{{ $school->phone ?? '—' }}</div>
     </div>
     <div>
-      <div class="text-[11px] text-[var(--color-ink-subtle)] mb-0.5">{{ __('admin.schools.created') }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mb-0.5">{{ __('admin.schools.created') }}</div>
       <div class="text-sm text-[var(--color-ink)]">{{ ec_date($school->created_at, 'long') }}</div>
     </div>
   </div>
 
   @if ($principal)
     <div class="mt-4 pt-4 border-t border-[var(--color-border)]">
-      <div class="text-[11px] text-[var(--color-ink-subtle)] mb-1">{{ __('admin.schools.principal') }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mb-1">{{ __('admin.schools.principal') }}</div>
       <div class="flex flex-wrap items-center gap-3 text-sm">
         <span class="font-serif text-[var(--color-ink)]">{{ $principal->name }}</span>
         <a href="mailto:{{ $principal->email }}" class="text-[var(--color-accent)] hover:underline">{{ $principal->email }}</a>
@@ -104,22 +104,22 @@
 
 {{-- Activity snapshot — gives a sense of whether they're actually using --}}
 <x-card padding="lg" class="mb-4">
-  <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.schools.activity') }}</div>
+  <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.schools.activity') }}</div>
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-4">
     <div>
-      <div class="text-[11px] text-[var(--color-ink-subtle)] mb-0.5">{{ __('admin.schools.studentCount') }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mb-0.5">{{ __('admin.schools.studentCount') }}</div>
       <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)]">{{ number_format($studentCount) }}</div>
     </div>
     <div>
-      <div class="text-[11px] text-[var(--color-ink-subtle)] mb-0.5">{{ __('admin.schools.smsTotal') }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mb-0.5">{{ __('admin.schools.smsTotal') }}</div>
       <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)]">{{ number_format($smsTotals->total ?? 0) }}</div>
     </div>
     <div>
-      <div class="text-[11px] text-[var(--color-ink-subtle)] mb-0.5">{{ __('admin.schools.smsOk') }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mb-0.5">{{ __('admin.schools.smsOk') }}</div>
       <div class="font-serif text-2xl tabular-nums text-[var(--color-success)]">{{ number_format($smsTotals->ok ?? 0) }}</div>
     </div>
     <div>
-      <div class="text-[11px] text-[var(--color-ink-subtle)] mb-0.5">{{ __('admin.schools.smsFailed') }}</div>
+      <div class="text-xs text-[var(--color-ink-subtle)] mb-0.5">{{ __('admin.schools.smsFailed') }}</div>
       <div class="font-serif text-2xl tabular-nums text-[var(--color-danger)]">{{ number_format($smsTotals->failed ?? 0) }}</div>
     </div>
   </div>
@@ -128,7 +128,7 @@
 {{-- Recent subscriptions --}}
 @if ($subs->isNotEmpty())
   <x-card padding="lg" class="mb-4">
-    <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('bill.history') }}</div>
+    <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('bill.history') }}</div>
     @foreach ($subs as $s)
       <div class="flex items-center justify-between gap-3 py-2 border-b border-[var(--color-border)]/50 last:border-0 text-sm">
         <div>
@@ -147,7 +147,7 @@
 {{-- Audit notes (append-only history of verify/reject actions) --}}
 @if ($school->kyc_notes)
   <x-card padding="lg" class="mb-4">
-    <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">{{ __('admin.schools.auditTrail') }}</div>
+    <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">{{ __('admin.schools.auditTrail') }}</div>
     <pre class="font-mono text-xs text-[var(--color-ink-muted)] whitespace-pre-wrap leading-relaxed">{{ $school->kyc_notes }}</pre>
   </x-card>
 @endif
@@ -155,7 +155,7 @@
 {{-- Action panel --}}
 @if ($school->kyc_status !== 'verified')
   <x-card padding="lg" class="mb-4">
-    <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.schools.verifyTitle') }}</div>
+    <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.schools.verifyTitle') }}</div>
     <p class="text-sm text-[var(--color-ink-muted)] mb-3">{{ __('admin.schools.verifyDesc') }}</p>
     {{-- Verify also fires a school_verified_notice SMS — synchronous,
          so the page is unresponsive for ~3-5s during the AfroMessage
@@ -165,7 +165,7 @@
       @csrf
       <textarea name="note" rows="2" maxlength="500" placeholder="{{ __('admin.schools.notePlaceholder.verify') }}"
                 class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                       px-3 py-2 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+                       px-3.5 py-3 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
       <div class="flex justify-end">
         <x-button type="submit" loading :loadingLabel="__('admin.schools.verify.submitting')">
           <x-icon name="check" class="w-4 h-4" />
@@ -178,7 +178,7 @@
 
 @if ($school->kyc_status !== 'rejected')
   <x-card padding="lg">
-    <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.schools.rejectTitle') }}</div>
+    <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.schools.rejectTitle') }}</div>
     <p class="text-sm text-[var(--color-ink-muted)] mb-3">{{ __('admin.schools.rejectDesc') }}</p>
     {{-- Reject also fires a school_rejected_notice SMS — same wait as verify. --}}
     <form method="POST" action="{{ route('admin.schools.reject', $school->id) }}" class="space-y-3"
@@ -187,7 +187,7 @@
       <textarea name="note" rows="2" maxlength="500" required
                 placeholder="{{ __('admin.schools.notePlaceholder.reject') }}"
                 class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                       px-3 py-2 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30"></textarea>
+                       px-3.5 py-3 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30"></textarea>
       <div class="flex justify-end">
         <x-button type="submit" variant="danger" loading :loadingLabel="__('admin.schools.reject.submitting')">
           {{ __('admin.schools.rejectBtn') }}
@@ -203,11 +203,11 @@
   <x-card padding="lg" class="mt-4 border-[var(--color-danger)]/40 bg-[var(--color-danger-bg)]">
     <div class="flex items-start justify-between gap-4 flex-wrap">
       <div>
-        <div class="text-[10px] uppercase tracking-wider text-[var(--color-danger)] mb-1">SUSPENDED</div>
+        <div class="text-sm uppercase tracking-wider text-[var(--color-danger)] mb-1">SUSPENDED</div>
         <div class="text-sm text-[var(--color-ink)]">
           {{ __('admin.schools.suspended.banner', ['reason' => $school->suspended_reason]) }}
         </div>
-        <div class="text-[11px] text-[var(--color-ink-muted)] mt-1">
+        <div class="text-xs text-[var(--color-ink-muted)] mt-1">
           {{ ec_date($school->suspended_at, 'long') }}
         </div>
       </div>
@@ -219,7 +219,7 @@
      Each form is collapsible to keep the page tidy; the actions are
      deliberate, not idle clicks. --}}
 <x-card padding="lg" class="mt-6">
-  <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.schools.tools.title') }}</div>
+  <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.schools.tools.title') }}</div>
   <p class="text-sm text-[var(--color-ink-muted)] mb-4">{{ __('admin.schools.tools.subtitle') }}</p>
 
   <div class="space-y-3">
@@ -241,11 +241,11 @@
           <label class="block text-xs text-[var(--color-ink-subtle)]">{{ __('admin.schools.tools.compTopup.credits') }}</label>
           <input type="number" name="credits" min="1" max="10000" required value="500"
                  class="w-32 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                        px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+                        px-3.5 py-3 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
           <textarea name="reason" rows="2" maxlength="500"
                     placeholder="{{ __('admin.schools.tools.reasonPh') }}"
                     class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                           px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+                           px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
           <div class="flex justify-end">
             <x-button type="submit">{{ __('admin.schools.tools.compTopup.cta') }}</x-button>
           </div>
@@ -267,11 +267,11 @@
             <label class="block text-xs text-[var(--color-ink-subtle)]">{{ __('admin.schools.tools.extendTrial.days') }}</label>
             <input type="number" name="days" min="1" max="90" required value="7"
                    class="w-24 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                          px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+                          px-3.5 py-3 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
             <textarea name="reason" rows="2" maxlength="500" required minlength="3"
                       placeholder="{{ __('admin.schools.tools.reasonPh') }}"
                       class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                             px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+                             px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
             <div class="flex justify-end">
               <x-button type="submit">{{ __('admin.schools.tools.extendTrial.cta') }}</x-button>
             </div>
@@ -293,11 +293,11 @@
           <label class="block text-xs text-[var(--color-ink-subtle)]">{{ __('admin.schools.tools.extendPeriod.days') }}</label>
           <input type="number" name="days" min="1" max="730" required value="90"
                  class="w-24 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                        px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+                        px-3.5 py-3 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
           <textarea name="reason" rows="2" maxlength="500" required minlength="3"
                     placeholder="{{ __('admin.schools.tools.reasonPh') }}"
                     class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                           px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+                           px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
           <div class="flex justify-end">
             <x-button type="submit">{{ __('admin.schools.tools.extendPeriod.cta') }}</x-button>
           </div>
@@ -330,12 +330,12 @@
                  placeholder="{{ __('admin.schools.tools.sender.placeholder') }}"
                  value="{{ $school->effectiveSmsSender() ?? '' }}"
                  class="w-40 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                        px-3 py-2 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
-          <div class="text-[10px] text-[var(--color-ink-faint)]">{{ __('admin.schools.tools.sender.hint') }}</div>
+                        px-3.5 py-3 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+          <div class="text-xs text-[var(--color-ink-faint)]">{{ __('admin.schools.tools.sender.hint') }}</div>
           <textarea name="reason" rows="2" maxlength="500" required minlength="3"
                     placeholder="{{ __('admin.schools.tools.reasonPh') }}"
                     class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                           px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+                           px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
           <div class="flex justify-end">
             <x-button type="submit">{{ __('admin.schools.tools.sender.cta') }}</x-button>
           </div>
@@ -354,12 +354,12 @@
         <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('admin.schools.tools.chapaSandbox.title') }}</span>
         <span class="flex items-center gap-2 shrink-0">
           @if ($school->chapa_sandbox)
-            <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded font-mono"
+            <span class="text-xs uppercase tracking-wider px-2 py-1 rounded font-mono"
                   style="background: var(--color-warning-bg); color: var(--color-warning); border: 1px solid var(--color-warning)/40;">
               {{ __('admin.schools.tools.chapaSandbox.badge.on') }}
             </span>
           @else
-            <span class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] font-mono">
+            <span class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] font-mono">
               {{ __('admin.schools.tools.chapaSandbox.badge.off') }}
             </span>
           @endif
@@ -374,7 +374,7 @@
           <textarea name="reason" rows="2" maxlength="500" required minlength="3"
                     placeholder="{{ __('admin.schools.tools.reasonPh') }}"
                     class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                           px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+                           px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
           <div class="flex justify-end">
             <x-button type="submit"
                       :variant="$school->chapa_sandbox ? 'secondary' : 'primary'">
@@ -405,7 +405,7 @@
             <textarea name="reason" rows="2" maxlength="500" required minlength="3"
                       placeholder="{{ __('admin.schools.tools.reasonPh') }}"
                       class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                             px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30"></textarea>
+                             px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30"></textarea>
             <div class="flex justify-end">
               {{-- Same x-confirm modal used everywhere else in the codebase
                    for destructive actions. Replaces the alert()-style
@@ -437,7 +437,7 @@
             <textarea name="reason" rows="2" maxlength="500"
                       placeholder="{{ __('admin.schools.tools.reasonPh') }}"
                       class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                             px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-success)]/30"></textarea>
+                             px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-success)]/30"></textarea>
             <div class="flex justify-end">
               <x-button type="submit">{{ __('admin.schools.tools.unsuspend.cta') }}</x-button>
             </div>
@@ -462,19 +462,19 @@
           <form method="POST" action="{{ route('admin.schools.destroy', $school->id) }}" class="space-y-2">
             @csrf
             @method('DELETE')
-            <label class="block text-xs font-medium text-[var(--color-ink-muted)]">
+            <label class="block text-sm font-medium text-[var(--color-ink)]">
               {{ __('admin.schools.tools.delete.reason.label') }}
             </label>
             <textarea name="reason" rows="2" maxlength="500" required minlength="5"
                       placeholder="{{ __('admin.schools.tools.reasonPh') }}"
                       class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                             px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30"></textarea>
-            <label class="block text-xs font-medium text-[var(--color-ink-muted)] mt-2">
+                             px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30"></textarea>
+            <label class="block text-sm font-medium text-[var(--color-ink)] mt-2">
               {{ __('admin.schools.tools.delete.confirm.label', ['name' => $school->name]) }}
             </label>
             <input type="text" name="confirm_name" required autocomplete="off"
                    class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                          px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30">
+                          px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30">
             <div class="flex justify-end">
               <x-confirm
                 :title="__('admin.schools.tools.delete.title')"
@@ -496,7 +496,7 @@
 
 {{-- Recent admin actions on this school. Last 10. --}}
 <x-card padding="lg" class="mt-4">
-  <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.schools.actionLog.title') }}</div>
+  <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.schools.actionLog.title') }}</div>
   @if ($adminActions->isEmpty())
     <div class="text-sm text-[var(--color-ink-subtle)] text-center py-4">{{ __('admin.schools.actionLog.empty') }}</div>
   @else
@@ -513,10 +513,10 @@
                 <span class="text-[var(--color-ink-muted)] tabular-nums">· +{{ $a->payload['days'] }} days</span>
               @endif
               @if ($a->reason)
-                <div class="text-[11px] text-[var(--color-ink-muted)] mt-0.5">{{ $a->reason }}</div>
+                <div class="text-xs text-[var(--color-ink-muted)] mt-0.5">{{ $a->reason }}</div>
               @endif
             </div>
-            <div class="text-[11px] text-[var(--color-ink-subtle)] shrink-0 tabular-nums">
+            <div class="text-xs text-[var(--color-ink-subtle)] shrink-0 tabular-nums">
               {{ optional($a->admin)->name ?? '—' }} · {{ ec_date($a->created_at, 'short') }} {{ $a->created_at->format('H:i') }}
             </div>
           </div>

@@ -24,7 +24,7 @@
 
         @if (session('error'))
           <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 text-[var(--color-danger)]
-                      rounded-md px-3 py-2 text-sm mb-4">{{ session('error') }}</div>
+                      rounded-md px-3.5 py-2.5 text-sm mb-4">{{ session('error') }}</div>
         @endif
 
         <form method="POST" action="{{ route('two-factor.challenge') }}" class="space-y-4">
@@ -41,7 +41,7 @@
           <x-button type="submit" full>{{ __('auth.tfa.continue') }}</x-button>
         </form>
 
-        <div class="mt-5 pt-5 border-t border-[var(--color-border)] text-xs text-[var(--color-ink-subtle)]">
+        <div class="mt-5 pt-5 border-t border-[var(--color-border)] text-sm text-[var(--color-ink-subtle)]">
           {{ __('auth.tfa.recoveryHint') }}
         </div>
       </x-card>

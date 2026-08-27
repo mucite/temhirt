@@ -28,11 +28,11 @@
 
         @if (session('toast'))
           <div class="bg-[var(--color-success-bg)] border border-[var(--color-success)]/30 text-[var(--color-success)]
-                      rounded-md px-3 py-2 text-sm mb-4">{{ session('toast') }}</div>
+                      rounded-md px-3.5 py-2.5 text-sm mb-4">{{ session('toast') }}</div>
         @endif
         @if (session('error'))
           <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 text-[var(--color-danger)]
-                      rounded-md px-3 py-2 text-sm mb-4">{{ session('error') }}</div>
+                      rounded-md px-3.5 py-2.5 text-sm mb-4">{{ session('error') }}</div>
         @endif
 
         <form method="POST" action="{{ route('verify.phone.submit') }}" class="space-y-4"
@@ -63,7 +63,7 @@
                     class="text-[var(--color-accent)] hover:underline disabled:opacity-60 disabled:cursor-wait">
               <span x-show="!resending">{{ __('auth.verify.resend') }}</span>
               <span x-show="resending" class="inline-flex items-center gap-1.5" style="display:none">
-                <x-icon name="spinner" class="w-3 h-3 animate-spin" />
+                <x-icon name="spinner" class="w-4 h-4 animate-spin" />
                 {{ __('auth.verify.resending') }}
               </span>
             </button>
@@ -77,7 +77,7 @@
         </div>
       </x-card>
 
-      <p class="text-xs text-[var(--color-ink-subtle)] text-center mt-6">
+      <p class="text-sm text-[var(--color-ink-subtle)] text-center mt-6">
         {{ __('auth.verify.fineprint') }}
       </p>
     </div>

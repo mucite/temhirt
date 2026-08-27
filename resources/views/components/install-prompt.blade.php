@@ -37,12 +37,12 @@
         <div class="font-medium text-sm text-[var(--color-ink)] leading-tight">
           {{ __('pwa.install.title') }}
         </div>
-        <div class="text-xs text-[var(--color-ink-muted)] mt-0.5">
+        <div class="text-sm text-[var(--color-ink-muted)] mt-0.5">
           {{ __('pwa.install.subtitle') }}
         </div>
       </div>
       <button type="button" @click="$store.install.installNative()"
-              class="px-3 py-1.5 text-xs font-medium rounded-[var(--radius-sm)]
+              class="px-4 py-2.5 text-sm font-medium rounded-[var(--radius-sm)]
                      bg-[var(--color-accent)] text-white hover:opacity-90 transition-opacity shrink-0">
         {{ __('pwa.install.cta') }}
       </button>
@@ -80,7 +80,7 @@
           <div class="font-serif text-lg text-[var(--color-ink)] leading-tight">
             {{ __('pwa.install.iosTitle') }}
           </div>
-          <p class="text-xs text-[var(--color-ink-muted)] mt-1">{{ __('pwa.install.iosSubtitle') }}</p>
+          <p class="text-sm text-[var(--color-ink-muted)] mt-1">{{ __('pwa.install.iosSubtitle') }}</p>
         </div>
         <button type="button" @click="$store.install.iosSheetOpen = false"
                 aria-label="{{ __('btn.dismiss') }}"
@@ -95,10 +95,10 @@
       <ol class="space-y-3 mb-5">
         <li class="flex items-start gap-3">
           <div class="w-7 h-7 rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]
-                      flex items-center justify-center text-xs font-semibold shrink-0">1</div>
+                      flex items-center justify-center text-sm font-semibold shrink-0">1</div>
           <div class="flex-1 min-w-0 pt-0.5">
             <div class="text-sm text-[var(--color-ink)]">{{ __('pwa.install.iosStep1') }}</div>
-            <div class="mt-1 inline-flex items-center gap-1.5 text-xs text-[var(--color-ink-muted)]
+            <div class="mt-1 inline-flex items-center gap-1.5 text-sm text-[var(--color-ink-muted)]
                         bg-[var(--color-elevated)] border border-[var(--color-border)]
                         rounded-[var(--radius-sm)] px-2 py-1">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
@@ -110,10 +110,10 @@
         </li>
         <li class="flex items-start gap-3">
           <div class="w-7 h-7 rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]
-                      flex items-center justify-center text-xs font-semibold shrink-0">2</div>
+                      flex items-center justify-center text-sm font-semibold shrink-0">2</div>
           <div class="flex-1 min-w-0 pt-0.5">
             <div class="text-sm text-[var(--color-ink)]">{{ __('pwa.install.iosStep2') }}</div>
-            <div class="mt-1 inline-flex items-center gap-1.5 text-xs text-[var(--color-ink-muted)]
+            <div class="mt-1 inline-flex items-center gap-1.5 text-sm text-[var(--color-ink-muted)]
                         bg-[var(--color-elevated)] border border-[var(--color-border)]
                         rounded-[var(--radius-sm)] px-2 py-1">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
@@ -126,7 +126,7 @@
         </li>
         <li class="flex items-start gap-3">
           <div class="w-7 h-7 rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]
-                      flex items-center justify-center text-xs font-semibold shrink-0">3</div>
+                      flex items-center justify-center text-sm font-semibold shrink-0">3</div>
           <div class="flex-1 min-w-0 pt-0.5">
             <div class="text-sm text-[var(--color-ink)]">{{ __('pwa.install.iosStep3') }}</div>
           </div>

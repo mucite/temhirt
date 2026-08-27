@@ -239,9 +239,9 @@
         <x-brand class="font-serif text-lg text-[var(--color-ink)]" />
       </a>
       <nav class="flex items-center gap-1.5 sm:gap-3">
-        <a href="#features"  class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-2 py-1">{{ __('landing.nav.features') }}</a>
-        <a href="#pricing"   class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-2 py-1">{{ __('landing.nav.pricing') }}</a>
-        <a href="#faq"       class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-2 py-1">{{ __('landing.nav.faq') }}</a>
+        <a href="#features"  class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-3 py-2.5">{{ __('landing.nav.features') }}</a>
+        <a href="#pricing"   class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-3 py-2.5">{{ __('landing.nav.pricing') }}</a>
+        <a href="#faq"       class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-3 py-2.5">{{ __('landing.nav.faq') }}</a>
 
         {{-- URL-based language switch — distinct URL per language so each
              gets its own SEO weight. This is a plain link, so it does NOT
@@ -251,16 +251,16 @@
            hreflang="{{ $isAm ? 'en' : 'am' }}"
            rel="alternate"
            aria-label="{{ $isAm ? 'Switch to English' : 'ወደ አማርኛ ቀይር' }}"
-           class="inline-flex items-center text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] px-2 py-1 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)] border border-[var(--color-border)]/60">
+           class="inline-flex items-center text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] px-3 py-2 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)] border border-[var(--color-border)]/60">
           {{ $isAm ? 'EN' : 'አማ' }}
         </a>
 
         <a href="{{ route('login') }}"
-           class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] px-3 py-1.5 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)]">
+           class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] px-3.5 py-2.5 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)]">
           {{ __('btn.signIn') }}
         </a>
         <a href="{{ route('register') }}"
-           class="text-sm font-medium px-3.5 py-1.5 rounded-[var(--radius-sm)]
+           class="text-sm font-medium px-4 py-2.5 rounded-[var(--radius-sm)]
                   bg-[var(--color-ink)] text-[var(--color-bg)] hover:opacity-90 transition-opacity">
           {{ __('landing.nav.start') }}
         </a>
@@ -276,7 +276,7 @@
 
       {{-- Headline column --}}
       <div class="lg:col-span-7">
-        <div class="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider
+        <div class="inline-flex items-center gap-2 text-sm font-mono uppercase tracking-wider
                     text-[var(--color-ink-subtle)] mb-6">
           <span class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--color-success)]"></span>
           {{ __('landing.hero.eyebrow') }}
@@ -304,7 +304,7 @@
           </a>
         </div>
 
-        <p class="text-xs text-[var(--color-ink-subtle)] mt-5 flex items-center gap-2">
+        <p class="text-sm text-[var(--color-ink-subtle)] mt-5 flex items-center gap-2">
           <span class="text-[var(--color-success)]">✓</span> {{ __('landing.hero.trial') }}
         </p>
       </div>
@@ -315,7 +315,7 @@
           <div class="absolute -inset-4 bg-gradient-to-br from-[var(--color-accent-soft)] to-transparent rounded-[3rem] blur-2xl opacity-60" aria-hidden="true"></div>
           <div class="relative bg-[var(--color-surface)] border border-[var(--color-border)]
                       rounded-[2rem] shadow-[var(--shadow-lg)] p-5 sm:p-6">
-            <div class="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+            <div class="flex items-center justify-between text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
               <span>{{ __('landing.preview.from', ['name' => 'BOLE PRIMARY']) }}</span>
               <span class="tabular-nums">{{ __('landing.preview.time') }}</span>
             </div>
@@ -329,7 +329,7 @@
               </div>
             </div>
 
-            <div class="mt-5 pt-4 border-t border-[var(--color-border)] flex items-center justify-between text-[11px] text-[var(--color-ink-subtle)]">
+            <div class="mt-5 pt-4 border-t border-[var(--color-border)] flex items-center justify-between text-sm text-[var(--color-ink-subtle)]">
               <span>{{ __('landing.preview.sent') }}</span>
               <span class="flex items-center gap-1.5"><span class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--color-success)]"></span> {{ __('landing.preview.delivered') }}</span>
             </div>
@@ -350,7 +350,7 @@
       ] as $t)
         <div class="min-w-[120px]">
           <div class="font-serif text-base text-[var(--color-ink)]">{{ $t['stat'] }}</div>
-          <div class="text-[11px] text-[var(--color-ink-muted)] mt-0.5 leading-tight">{{ $t['desc'] }}</div>
+          <div class="text-sm text-[var(--color-ink-muted)] mt-0.5 leading-tight">{{ $t['desc'] }}</div>
         </div>
       @endforeach
     </div>
@@ -359,7 +359,7 @@
   {{-- ── Features — three deep-dives, alternating layout ──── --}}
   <section id="features" class="max-w-6xl mx-auto px-6 py-24">
     <div class="max-w-2xl mb-16">
-      <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+      <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.features.eyebrow') }}
       </div>
       <h2 class="font-serif text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.features.title') }}</h2>
@@ -377,7 +377,7 @@
       </div>
       <div class="lg:col-span-7">
         <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] p-5 shadow-sm">
-          <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+          <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
             {{ __('landing.demo.attendance.heading') }}
           </div>
           @foreach ([
@@ -389,16 +389,16 @@
             <div class="flex items-center justify-between py-2 border-b border-[var(--color-border)]/50 last:border-0">
               <div class="font-serif text-sm text-[var(--color-ink)]">{{ $s['name'] }}</div>
               <div class="flex items-center gap-2">
-                <span class="text-xs font-medium {{ $s['present'] ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]' }}">
+                <span class="text-sm font-medium {{ $s['present'] ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]' }}">
                   {{ $s['present'] ? __('att.filter.present') : __('att.filter.absent') }}
                 </span>
-                <div class="relative inline-flex h-5 w-9 items-center rounded-full {{ $s['present'] ? 'bg-[var(--color-success)]' : 'bg-[var(--color-border)]' }}">
-                  <span class="inline-block h-3 w-3 rounded-full bg-white transition-transform {{ $s['present'] ? 'translate-x-5' : 'translate-x-1' }}"></span>
+                <div class="relative inline-flex h-8 w-14 items-center rounded-full {{ $s['present'] ? 'bg-[var(--color-success)]' : 'bg-[var(--color-border)]' }}">
+                  <span class="inline-block h-6 w-6 rounded-full bg-white shadow-sm transition-transform {{ $s['present'] ? 'translate-x-7' : 'translate-x-1' }}"></span>
                 </div>
               </div>
             </div>
           @endforeach
-          <div class="mt-3 pt-3 border-t border-[var(--color-border)] text-[11px] text-[var(--color-ink-muted)] flex items-center gap-1.5">
+          <div class="mt-3 pt-3 border-t border-[var(--color-border)] text-sm text-[var(--color-ink-muted)] flex items-center gap-1.5">
             <span class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--color-success)]"></span>
             {{ __('landing.demo.attendance.note') }}
           </div>
@@ -420,7 +420,7 @@
           <div class="sms-bubble from-school text-sm leading-relaxed mx-auto">
             {{ __('landing.demo.gradesSms') }}
           </div>
-          <div class="text-[11px] text-center text-[var(--color-ink-subtle)]">
+          <div class="text-sm text-center text-[var(--color-ink-subtle)]">
             {{ __('landing.demo.gradesNote') }}
           </div>
         </div>
@@ -440,21 +440,21 @@
         <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] p-5 shadow-sm">
           <div class="grid grid-cols-2 gap-3 mb-4">
             <div class="bg-[var(--color-elevated)] rounded-[var(--radius-md)] p-3">
-              <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('landing.demo.announce.date') }}</div>
+              <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('landing.demo.announce.date') }}</div>
               <div class="font-serif text-base text-[var(--color-ink)]">{{ __('landing.demo.announce.dateValue') }}</div>
             </div>
             <div class="bg-[var(--color-elevated)] rounded-[var(--radius-md)] p-3">
-              <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('landing.demo.announce.audience') }}</div>
+              <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('landing.demo.announce.audience') }}</div>
               <div class="font-serif text-base text-[var(--color-ink)]">{{ __('landing.demo.announce.audienceValue') }}</div>
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="grid grid-cols-2 gap-3 text-sm">
             <div class="border border-[var(--color-border)] rounded-[var(--radius-sm)] p-2.5">
-              <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">አማርኛ</div>
+              <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">አማርኛ</div>
               <div class="text-[var(--color-ink)] leading-relaxed">{{ __('landing.demo.announce.am') }}</div>
             </div>
             <div class="border border-[var(--color-border)] rounded-[var(--radius-sm)] p-2.5">
-              <div class="text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">English</div>
+              <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">English</div>
               <div class="text-[var(--color-ink)] leading-relaxed">{{ __('landing.demo.announce.en') }}</div>
             </div>
           </div>
@@ -485,7 +485,7 @@
        as a defined panel instead of loose text on the page bg. --}}
   <section id="how" class="max-w-3xl mx-auto px-6 py-24">
     <div class="text-center mb-12">
-      <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+      <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.how.eyebrow') }}
       </div>
       <h2 class="font-serif text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.how.title') }}</h2>
@@ -521,7 +521,7 @@
        palette here to keep the visual identity tight. --}}
   <section id="roles" class="max-w-6xl mx-auto px-6 py-24">
     <div class="text-center max-w-2xl mx-auto mb-12">
-      <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+      <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.roles.eyebrow') }}
       </div>
       <h2 class="font-serif text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.roles.title') }}</h2>
@@ -553,10 +553,10 @@
                serif name underneath — same shape as the pricing card's
                (LABEL · BADGE) → big number layout. --}}
           <div class="flex items-baseline justify-between gap-3">
-            <div class="font-mono text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] truncate">
+            <div class="font-mono text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] truncate">
               {{ __("landing.roles.{$role['key']}.am") }}
             </div>
-            <div class="text-[10px] uppercase tracking-wider {{ $role['badge'] }} px-2 py-0.5 rounded-full whitespace-nowrap">
+            <div class="text-sm uppercase tracking-wider {{ $role['badge'] }} px-2 py-0.5 rounded-full whitespace-nowrap">
               {{ __("landing.roles.{$role['key']}.cadence") }}
             </div>
           </div>
@@ -570,7 +570,7 @@
                 <span class="text-[var(--color-success)] flex-shrink-0 mt-0.5">✓</span>
                 <div class="flex-1 min-w-0">
                   <div class="font-medium leading-snug">{{ __("landing.roles.{$role['key']}.b{$i}.title") }}</div>
-                  <div class="text-xs text-[var(--color-ink-muted)] mt-1 leading-relaxed">{{ __("landing.roles.{$role['key']}.b{$i}.desc") }}</div>
+                  <div class="text-sm text-[var(--color-ink-muted)] mt-1 leading-relaxed">{{ __("landing.roles.{$role['key']}.b{$i}.desc") }}</div>
                 </div>
               </div>
             @endfor
@@ -583,7 +583,7 @@
   {{-- ── Pricing — single confident card ───────────────────── --}}
   <section id="pricing" class="bg-[var(--color-elevated)]/30 border-y border-[var(--color-border)]">
     <div class="max-w-3xl mx-auto px-6 py-24 text-center">
-      <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+      <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.pricing.eyebrow') }}
       </div>
       <h2 class="font-serif text-4xl text-[var(--color-ink)] leading-tight mb-4">{{ __('landing.pricing.title') }}</h2>
@@ -591,8 +591,8 @@
 
       <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] p-8 max-w-md mx-auto text-left shadow-sm">
         <div class="flex items-baseline justify-between mb-1">
-          <div class="font-mono text-xs uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('landing.pricing.label') }}</div>
-          <div class="text-[10px] uppercase tracking-wider text-[var(--color-success)] bg-[var(--color-success-bg)] px-2 py-0.5 rounded-full">
+          <div class="font-mono text-sm uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('landing.pricing.label') }}</div>
+          <div class="text-sm uppercase tracking-wider text-[var(--color-success)] bg-[var(--color-success-bg)] px-2 py-0.5 rounded-full">
             {{ __('landing.pricing.badge') }}
           </div>
         </div>
@@ -616,7 +616,7 @@
                   hover:opacity-90 transition-opacity">
           {{ __('landing.pricing.cta') }}
         </a>
-        <p class="text-[11px] text-center text-[var(--color-ink-subtle)] mt-3">{{ __('landing.pricing.fineprint') }}</p>
+        <p class="text-sm text-center text-[var(--color-ink-subtle)] mt-3">{{ __('landing.pricing.fineprint') }}</p>
       </div>
     </div>
   </section>
@@ -624,7 +624,7 @@
   {{-- ── FAQ ────────────────────────────────────────────────── --}}
   <section id="faq" class="max-w-3xl mx-auto px-6 py-24">
     <div class="text-center mb-12">
-      <div class="text-xs font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+      <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.faq.eyebrow') }}
       </div>
       <h2 class="font-serif text-4xl text-[var(--color-ink)]">{{ __('landing.faq.title') }}</h2>
@@ -676,11 +676,11 @@
         </div>
         <div>
           <x-brand class="font-serif text-sm text-[var(--color-ink)]" />
-          <div class="text-[11px] text-[var(--color-ink-muted)]">{{ __('landing.footer.tagline') }}</div>
+          <div class="text-sm text-[var(--color-ink-muted)]">{{ __('landing.footer.tagline') }}</div>
         </div>
       </div>
 
-      <div class="flex items-center gap-5 sm:justify-end text-xs text-[var(--color-ink-muted)] flex-wrap">
+      <div class="flex items-center gap-5 sm:justify-end text-sm text-[var(--color-ink-muted)] flex-wrap">
         <a href="/terms" class="hover:text-[var(--color-ink)]">{{ __('legal.terms.title') }}</a>
         <a href="/privacy" class="hover:text-[var(--color-ink)]">{{ __('legal.privacy.title') }}</a>
         <a href="/dpa" class="hover:text-[var(--color-ink)]">{{ __('legal.dpa.title') }}</a>

@@ -14,7 +14,7 @@
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
   <div class="min-h-screen flex items-center justify-center p-6">
     <div class="w-full max-w-md text-center">
-      <div class="font-mono text-xs text-[var(--color-ink-subtle)] mb-3">{{ $code ?? '' }}</div>
+      <div class="font-mono text-sm text-[var(--color-ink-subtle)] mb-3">{{ $code ?? '' }}</div>
       <h1 class="font-serif text-3xl text-[var(--color-ink)] leading-tight">
         {{ $headline ?? __('errors.generic.headline') }}
       </h1>

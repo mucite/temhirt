@@ -10,7 +10,7 @@
 --}}
 @if ($paginator->hasPages())
   @php
-    $btn = 'inline-flex items-center justify-center gap-2 h-9 px-4 text-sm font-medium '
+    $btn = 'inline-flex items-center justify-center gap-2 h-11 px-5 text-sm font-medium '
         . 'rounded-[var(--radius-md)] transition-colors';
     $active = 'bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-ink)] '
         . 'hover:bg-[var(--color-elevated)] hover:border-[var(--color-ink-faint)]';

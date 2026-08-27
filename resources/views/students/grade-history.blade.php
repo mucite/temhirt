@@ -35,7 +35,7 @@
       <x-card class="flex items-center gap-4">
         <div class="flex-1 min-w-0">
           <div class="font-serif text-base text-[var(--color-ink)]">{{ $g->subject }}</div>
-          <div class="text-xs text-[var(--color-ink-subtle)]">
+          <div class="text-sm text-[var(--color-ink-subtle)]">
             @if ($g->term){{ $g->term }} · @endif {{ ec_date($g->created_at, 'short') }}
           </div>
         </div>

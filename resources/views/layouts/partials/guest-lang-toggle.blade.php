@@ -6,11 +6,11 @@
   @csrf
   <input type="hidden" name="lang" value="{{ $current === 'am' ? 'en' : 'am' }}">
   <button type="submit"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-sm)]
+          class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-[var(--radius-sm)]
                  bg-[var(--color-surface)] border border-[var(--color-border)]
-                 text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]
+                 text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]
                  hover:bg-[var(--color-elevated)] shadow-sm transition-colors">
-    <x-icon name="languages" class="w-3.5 h-3.5" />
+    <x-icon name="languages" class="w-4 h-4" />
     {{ $current === 'am' ? 'English' : 'አማርኛ' }}
   </button>
 </form>

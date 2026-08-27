@@ -2,7 +2,7 @@
 <x-slot:title>{{ __('grades.title') }}</x-slot:title>
 
 <header class="mb-6">
-  <div class="text-xs text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.grades') }}</div>
+  <div class="text-sm text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.grades') }}</div>
   <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('grades.title') }}</h1>
   <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('grades.subtitle') }}</p>
 </header>
@@ -45,8 +45,8 @@
         <div class="flex-1 min-w-0">
           <div class="text-sm font-medium text-[var(--color-ink)]">{{ __('grades.subjects.usingDefaults') }}</div>
           <a href="{{ route('settings.subjects') }}"
-             class="inline-flex items-center gap-1.5 mt-1.5 text-xs text-[var(--color-accent)] hover:underline">
-            <x-icon name="arrow-right" class="w-3 h-3" />
+             class="inline-flex items-center gap-1.5 mt-1.5 text-sm text-[var(--color-accent)] hover:underline">
+            <x-icon name="arrow-right" class="w-4 h-4" />
             {{ __('grades.subjects.manageLink') }}
           </a>
         </div>
@@ -87,9 +87,9 @@
                x-text="picked.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase()"></div>
           <div class="flex-1">
             <div class="font-serif text-base text-[var(--color-ink)]" x-text="picked.name"></div>
-            <div class="text-xs text-[var(--color-ink-muted)]" x-text="picked.className"></div>
+            <div class="text-sm text-[var(--color-ink-muted)]" x-text="picked.className"></div>
           </div>
-          <button type="button" @click="picked = null" class="text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
+          <button type="button" @click="picked = null" class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
             {{ __('grades.change') }}
           </button>
         </div>
@@ -99,19 +99,19 @@
         <div>
           <div class="relative mb-3">
             <input x-model="search" placeholder="{{ __('att.searchPlaceholder') }}"
-                   class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] pl-9 pr-3 py-2 text-sm
+                   class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] pl-11 pr-3.5 py-3 text-sm
                           placeholder:text-[var(--color-ink-faint)] hover:border-[var(--color-ink-faint)] focus:border-[var(--color-accent)] focus:outline-none">
-            <x-icon name="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-ink-subtle)] pointer-events-none" />
+            <x-icon name="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--color-ink-subtle)] pointer-events-none" />
           </div>
           <div class="max-h-[280px] overflow-y-auto space-y-1 border border-[var(--color-border)] rounded-md p-1">
             <template x-for="s in students.filter(x => !search || x.name.toLowerCase().includes(search.toLowerCase()))" :key="s.id">
               <button type="button" @click="picked = s; rows = [{ subject: (subjectsByClass[s.classId] || [''])[0] || '', score: '', max: '100' }]"
-                      class="w-full flex items-center gap-3 px-2 py-1.5 rounded-md text-left hover:bg-[var(--color-elevated)]">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold bg-[#E0EAFB] text-[#1F3F73]"
+                      class="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-[var(--color-elevated)]">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold bg-[#E0EAFB] text-[#1F3F73]"
                      x-text="s.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase()"></div>
                 <div class="flex-1 min-w-0">
                   <div class="text-sm text-[var(--color-ink)] truncate" x-text="s.name"></div>
-                  <div class="text-xs text-[var(--color-ink-subtle)]" x-text="s.className"></div>
+                  <div class="text-sm text-[var(--color-ink-subtle)]" x-text="s.className"></div>
                 </div>
               </button>
             </template>
@@ -140,20 +140,20 @@
         <x-card padding="lg" class="mb-4">
           <div class="flex items-baseline justify-between mb-3 flex-wrap gap-2">
             <div class="font-serif text-base text-[var(--color-ink)]">{{ __('grades.step2.title') }}</div>
-            <div class="text-xs text-[var(--color-ink-subtle)]">{{ __('grades.step2.hint') }}</div>
+            <div class="text-sm text-[var(--color-ink-subtle)]">{{ __('grades.step2.hint') }}</div>
           </div>
 
           <div class="space-y-2">
             <template x-for="(r, i) in rows" :key="i">
               <div class="flex gap-2 items-end flex-wrap sm:flex-nowrap">
                 <div class="flex-1 min-w-[140px] relative" @click.outside="openSubjectIdx === i && (openSubjectIdx = null)">
-                  <label x-show="i === 0" class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('grades.field.subject') }}</label>
+                  <label x-show="i === 0" class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('grades.field.subject') }}</label>
 
                   {{-- Strict subject picker (no free typing) --}}
                   <button type="button"
                           @click="openSubjectIdx = openSubjectIdx === i ? null : i"
                           class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                                 rounded-[var(--radius-md)] px-3 py-2 text-sm hover:border-[var(--color-ink-faint)]
+                                 rounded-[var(--radius-md)] px-3.5 py-3 text-sm hover:border-[var(--color-ink-faint)]
                                  focus:border-[var(--color-accent)] focus:outline-none transition-colors">
                     <span class="truncate text-left"
                           :class="r.subject ? 'text-[var(--color-ink)]' : 'text-[var(--color-ink-faint)]'"
@@ -173,7 +173,7 @@
                       <button type="button"
                               @click="r.subject = s; openSubjectIdx = null"
                               :class="r.subject === s ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]' : 'text-[var(--color-ink)] hover:bg-[var(--color-elevated)]'"
-                              class="w-full text-left px-3 py-2 text-sm flex items-center justify-between gap-2 transition-colors">
+                              class="w-full text-left px-3.5 py-3 text-sm flex items-center justify-between gap-2 transition-colors">
                         <span x-text="s"></span>
                         <x-icon name="check" class="w-4 h-4 shrink-0" x-show="r.subject === s" />
                       </button>
@@ -181,7 +181,7 @@
                   </div>
                 </div>
                 <div class="w-20">
-                  <label x-show="i === 0" class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('grades.field.score') }}</label>
+                  <label x-show="i === 0" class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('grades.field.score') }}</label>
                   {{-- Score must not exceed Out-of. Bound `:max` to the
                        row's `max` field so HTML5 validation kicks in
                        when the principal types e.g. 150 with Out-of=100;
@@ -195,15 +195,15 @@
                          :class="(r.score !== '' && Number(r.score) > Number(r.max))
                            ? 'border-[var(--color-danger)] bg-[var(--color-danger-bg)]'
                            : 'border-[var(--color-border)] bg-[var(--color-surface)]'"
-                         class="w-full rounded-[var(--radius-md)] px-3 py-2 text-sm border focus:border-[var(--color-accent)] focus:outline-none">
+                         class="w-full rounded-[var(--radius-md)] px-3.5 py-3 text-sm border focus:border-[var(--color-accent)] focus:outline-none">
                 </div>
                 <div class="w-20">
-                  <label x-show="i === 0" class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('grades.field.outOf') }}</label>
+                  <label x-show="i === 0" class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('grades.field.outOf') }}</label>
                   <input type="number" x-model="r.max" min="1" step="1"
-                         class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] px-3 py-2 text-sm focus:border-[var(--color-accent)] focus:outline-none">
+                         class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] px-3.5 py-3 text-sm focus:border-[var(--color-accent)] focus:outline-none">
                 </div>
                 <button type="button" @click="rows.length > 1 && rows.splice(i, 1)" :disabled="rows.length === 1"
-                        class="w-9 h-9 rounded-md flex items-center justify-center text-[var(--color-ink-subtle)] hover:text-[var(--color-danger)] hover:bg-[var(--color-elevated)] disabled:opacity-30 mb-0.5"
+                        class="w-11 h-11 rounded-md flex items-center justify-center text-[var(--color-ink-subtle)] hover:text-[var(--color-danger)] hover:bg-[var(--color-elevated)] disabled:opacity-30 mb-0.5"
                         aria-label="{{ __('common.remove') }}">
                   <x-icon name="trash" class="w-4 h-4" />
                 </button>
@@ -232,7 +232,7 @@
         @php $validJs = "rows.filter(r => r.subject && r.score !== '' && Number(r.score) >= 0 && Number(r.score) <= Number(r.max) && Number(r.max) > 0).length"; @endphp
         <div class="flex items-center justify-end gap-3 flex-wrap">
           <span x-show="rows.some(r => r.score !== '' && Number(r.score) > Number(r.max))"
-                class="text-xs text-[var(--color-danger)]">
+                class="text-sm text-[var(--color-danger)]">
             {{ __('grades.error.scoreOverMaxInline') }}
           </span>
           <x-button type="submit" size="lg" x-bind:disabled="{{ $validJs }} === 0">
@@ -253,7 +253,7 @@
         <x-card class="flex items-center gap-4">
           <div class="flex-1 min-w-0">
             <div class="font-serif text-base text-[var(--color-ink)] truncate">{{ $g->student->name ?? '' }}</div>
-            <div class="text-xs text-[var(--color-ink-subtle)]">
+            <div class="text-sm text-[var(--color-ink-subtle)]">
               {{ $g->subject }}{{ $g->term ? ' · '.$g->term : '' }} · {{ ec_date($g->created_at, 'short') }}
             </div>
           </div>

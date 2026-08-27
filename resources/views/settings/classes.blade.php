@@ -38,13 +38,13 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {{-- Grade dropdown --}}
         <div class="relative" @click.outside="gradeOpen = false">
-          <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('set.classes.grade') }}</label>
+          <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('set.classes.grade') }}</label>
           <button type="button" @click="gradeOpen = !gradeOpen"
                   class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                         rounded-[var(--radius-md)] px-3 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
+                         rounded-[var(--radius-md)] px-3.5 py-3 text-sm hover:border-[var(--color-ink-faint)]
                          focus:border-[var(--color-accent)] focus:outline-none transition-colors">
             <span x-text="grade ? `Grade ${grade}` : '—'" class="text-[var(--color-ink)]"></span>
-            <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="gradeOpen && 'rotate-180'"
+            <svg class="w-5 h-5 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="gradeOpen && 'rotate-180'"
                  fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
             </svg>
@@ -56,10 +56,10 @@
             @foreach ($gradeLevels as $g)
               <button type="button" @click="grade = '{{ $g }}'; gradeOpen = false"
                       :class="grade === '{{ $g }}' ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)]'"
-                      class="w-full text-left px-3 py-2 text-sm rounded-[var(--radius-sm)] flex items-center justify-between">
+                      class="w-full text-left px-3.5 py-3 text-sm rounded-[var(--radius-sm)] flex items-center justify-between">
                 <span>Grade {{ $g }}</span>
                 <template x-if="grade === '{{ $g }}'">
-                  <x-icon name="check" class="w-4 h-4 text-[var(--color-accent)] shrink-0" />
+                  <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0" />
                 </template>
               </button>
             @endforeach
@@ -68,13 +68,13 @@
 
         {{-- Section dropdown --}}
         <div class="relative" @click.outside="sectionOpen = false">
-          <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">{{ __('set.classes.section') }}</label>
+          <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('set.classes.section') }}</label>
           <button type="button" @click="sectionOpen = !sectionOpen"
                   class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                         rounded-[var(--radius-md)] px-3 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
+                         rounded-[var(--radius-md)] px-3.5 py-3 text-sm hover:border-[var(--color-ink-faint)]
                          focus:border-[var(--color-accent)] focus:outline-none transition-colors">
             <span x-text="section || '—'" class="text-[var(--color-ink)]"></span>
-            <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="sectionOpen && 'rotate-180'"
+            <svg class="w-5 h-5 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="sectionOpen && 'rotate-180'"
                  fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
             </svg>
@@ -86,10 +86,10 @@
             @foreach ($sections as $sec)
               <button type="button" @click="section = '{{ $sec }}'; sectionOpen = false"
                       :class="section === '{{ $sec }}' ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)]'"
-                      class="w-full text-left px-3 py-2 text-sm rounded-[var(--radius-sm)] flex items-center justify-between">
+                      class="w-full text-left px-3.5 py-3 text-sm rounded-[var(--radius-sm)] flex items-center justify-between">
                 <span>{{ $sec }}</span>
                 <template x-if="section === '{{ $sec }}'">
-                  <x-icon name="check" class="w-4 h-4 text-[var(--color-accent)] shrink-0" />
+                  <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0" />
                 </template>
               </button>
             @endforeach
@@ -98,7 +98,7 @@
       </div>
 
       <div class="flex items-center justify-between gap-3 flex-wrap">
-        <div class="text-xs text-[var(--color-ink-muted)]">
+        <div class="text-sm text-[var(--color-ink-muted)]">
           {{ __('set.classes.preview') }}:
           <span class="font-serif text-sm text-[var(--color-ink)]" x-text="className || '—'"></span>
         </div>
@@ -109,7 +109,7 @@
 @else
   {{-- No structure configured yet. Show free-text fallback + nudge to /settings/structure. --}}
   <div class="bg-[var(--color-accent-soft)]/40 border border-[var(--color-accent)]/20
-              rounded-[var(--radius-md)] p-3 mb-4 text-xs text-[var(--color-ink-muted)] flex items-center gap-2 flex-wrap">
+              rounded-[var(--radius-md)] p-3 mb-4 text-sm text-[var(--color-ink-muted)] flex items-center gap-2 flex-wrap">
     <span>{{ __('set.classes.noStructure') }}</span>
     <a href="{{ route('settings.structure') }}" class="text-[var(--color-accent)] hover:underline">
       {{ __('set.classes.noStructure.cta') }} →
@@ -130,7 +130,7 @@
     <x-card class="flex items-center gap-4">
       <div class="flex-1">
         <div class="font-serif text-base text-[var(--color-ink)]">{{ $c->name }}</div>
-        <div class="text-xs text-[var(--color-ink-subtle)] mt-0.5">
+        <div class="text-sm text-[var(--color-ink-subtle)] mt-0.5">
           @if ($c->grade_level) Grade {{ $c->grade_level }} · @endif
           {{ $c->student_count }} {{ __('nav.students') }}
         </div>

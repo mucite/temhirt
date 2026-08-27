@@ -57,20 +57,20 @@
         role="dialog" aria-modal="true"
       >
         <div class="flex items-start gap-3 mb-5">
-          <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 {{ $iconBg }}">
-            <x-icon :name="$icon" class="w-5 h-5" />
+          <div class="w-12 h-12 rounded-full flex items-center justify-center shrink-0 {{ $iconBg }}">
+            <x-icon :name="$icon" class="w-6 h-6" />
           </div>
           <div class="min-w-0 flex-1">
-            <h3 class="font-serif text-lg text-[var(--color-ink)] leading-tight">{{ $title }}</h3>
-            <p class="text-sm text-[var(--color-ink-muted)] mt-1.5">{{ $message }}</p>
+            <h3 class="font-serif text-xl text-[var(--color-ink)] leading-tight">{{ $title }}</h3>
+            <p class="text-base text-[var(--color-ink-muted)] mt-2">{{ $message }}</p>
           </div>
         </div>
 
-        <div class="flex justify-end gap-2">
-          <x-button type="button" variant="secondary" size="sm" @click="open = false">
+        <div class="flex justify-end gap-3">
+          <x-button type="button" variant="secondary" @click="open = false">
             {{ $cancelText }}
           </x-button>
-          <x-button type="submit" :variant="$variant === 'accent' ? 'primary' : $variant" size="sm">
+          <x-button type="submit" :variant="$variant === 'accent' ? 'primary' : $variant">
             {{ $confirmText }}
           </x-button>
         </div>

@@ -55,14 +55,14 @@
       <div class="font-medium text-[var(--color-ink)] mb-1">
         {{ __('ann.compose.followUp.title', ['title' => $followUpSource->title]) }}
       </div>
-      <div class="text-xs">
+      <div class="text-sm">
         {{ __('ann.compose.followUp.desc', [
           'date' => ec_date($followUpSource->sent_at ?? $followUpSource->created_at, 'date_time'),
         ]) }}
       </div>
     </div>
     <a href="{{ route('sms-log') }}?related={{ $followUpSource->id }}&reason=expired"
-       class="text-xs text-[var(--color-accent)] hover:underline shrink-0">
+       class="text-sm text-[var(--color-accent)] hover:underline shrink-0">
       {{ __('ann.compose.followUp.viewExpired') }} →
     </a>
   </div>
@@ -114,7 +114,7 @@
                 :class="type === '{{ $id }}'
                   ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border-[var(--color-accent)]'
                   : 'bg-[var(--color-surface)] text-[var(--color-ink-muted)] border-[var(--color-border)] hover:border-[var(--color-ink-faint)]'"
-                class="text-sm font-medium text-left px-3 py-2 rounded-[var(--radius-md)] border transition-colors min-w-[120px]">
+                class="text-sm font-medium text-left px-3.5 py-3 rounded-[var(--radius-md)] border transition-colors min-w-[120px]">
           {{ $label }}
         </button>
       @endforeach
@@ -144,7 +144,7 @@
         :ec-months="$ecMonths"
         :ec-years="$ecYears"
       />
-      <div x-show="needsDate" class="text-[11px] text-[var(--color-ink-subtle)]">
+      <div x-show="needsDate" class="text-sm text-[var(--color-ink-subtle)]">
         {{ __('ann.compose.dateHint') }}
       </div>
     </div>
@@ -153,24 +153,24 @@
   <x-card padding="lg" class="mb-4">
     <div class="font-serif text-base text-[var(--color-ink)] mb-1">{{ __('ann.compose.audience') }}</div>
     @if (! $canBroadcastSchoolWide)
-      <p class="text-xs text-[var(--color-ink-subtle)] mb-3">{{ __('ann.compose.teacherNote') }}</p>
+      <p class="text-sm text-[var(--color-ink-subtle)] mb-3">{{ __('ann.compose.teacherNote') }}</p>
     @endif
     <div class="space-y-2 mt-3">
       @if ($canBroadcastSchoolWide)
-        <label class="flex items-center gap-3 p-3 rounded-md border border-[var(--color-border)] hover:border-[var(--color-ink-faint)] cursor-pointer">
+        <label class="flex items-center gap-3 p-4 rounded-md border border-[var(--color-border)] hover:border-[var(--color-ink-faint)] cursor-pointer">
           <input type="radio" name="audience_choice" value="" x-model="classId" :checked="classId === ''">
           <div class="flex-1">
             <div class="text-sm text-[var(--color-ink)]">{{ __('ann.compose.allParents') }}</div>
-            <div class="text-xs text-[var(--color-ink-subtle)]">{{ __('ann.compose.familyCount', ['count' => $totalStudents]) }}</div>
+            <div class="text-sm text-[var(--color-ink-subtle)]">{{ __('ann.compose.familyCount', ['count' => $totalStudents]) }}</div>
           </div>
         </label>
       @endif
       @foreach ($classes as $c)
-        <label class="flex items-center gap-3 p-3 rounded-md border border-[var(--color-border)] hover:border-[var(--color-ink-faint)] cursor-pointer">
+        <label class="flex items-center gap-3 p-4 rounded-md border border-[var(--color-border)] hover:border-[var(--color-ink-faint)] cursor-pointer">
           <input type="radio" name="audience_choice" value="{{ $c->id }}" x-model="classId">
           <div class="flex-1">
             <div class="text-sm text-[var(--color-ink)]">{{ __('ann.compose.classOnly', ['class' => $c->name]) }}</div>
-            <div class="text-xs text-[var(--color-ink-subtle)]">{{ __('ann.compose.parentCount', ['count' => $c->student_count ?? 0]) }}</div>
+            <div class="text-sm text-[var(--color-ink-subtle)]">{{ __('ann.compose.parentCount', ['count' => $c->student_count ?? 0]) }}</div>
           </div>
         </label>
       @endforeach

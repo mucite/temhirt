@@ -48,7 +48,7 @@
   >
 
     {{-- ── Desktop sidebar ── --}}
-    <aside class="hidden md:flex sticky top-0 left-0 w-64 h-screen shrink-0
+    <aside class="hidden md:flex sticky top-0 left-0 w-72 h-screen shrink-0
                   bg-[var(--color-surface)] border-r border-[var(--color-border)] flex-col">
       @include('layouts.partials.sidebar')
     </aside>
@@ -62,7 +62,7 @@
       x-transition:leave="transition ease-in duration-200"
       x-transition:leave-start="translate-x-0"
       x-transition:leave-end="-translate-x-full"
-      class="md:hidden fixed top-0 left-0 z-40 w-64 h-screen
+      class="md:hidden fixed top-0 left-0 z-40 w-72 h-screen
              bg-[var(--color-surface)] border-r border-[var(--color-border)] flex flex-col"
       @click.outside="mobileOpen = false"
       style="display: none"
@@ -86,15 +86,15 @@
         <button
           @click="mobileOpen = true"
           aria-label="{{ __('shell.openMenu') }}"
-          class="w-9 h-9 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)]
+          class="w-11 h-11 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)]
                  flex items-center justify-center transition-colors"
         >
           {{-- hamburger icon --}}
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
           </svg>
         </button>
-        <div class="font-serif text-base">{{ __('common.appName') }}</div>
+        <div class="font-serif text-lg">{{ __('common.appName') }}</div>
       </div>
 
       <div class="p-6 md:p-10 max-w-5xl mx-auto animate-[fade-in_0.2s_ease-out]">
@@ -112,10 +112,10 @@
     <div
       x-data="{ shown: true }"
       x-show="shown"
-      x-init="setTimeout(() => shown = false, 4000)"
+      x-init="setTimeout(() => shown = false, 8000)"
       class="fixed top-4 left-1/2 -translate-x-1/2 z-50
              bg-[var(--color-surface)] border border-[var(--color-border)]
-             rounded-[var(--radius-md)] px-4 py-2 text-sm text-[var(--color-ink)]
+             rounded-[var(--radius-md)] px-5 py-3 text-base text-[var(--color-ink)]
              shadow-[var(--shadow-md)]"
       style="display: none"
     >

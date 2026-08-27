@@ -4,7 +4,7 @@
 
 <header class="mb-6 flex items-start justify-between gap-3 flex-wrap">
   <div>
-    <div class="text-xs uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">{{ __('admin.label') }}</div>
+    <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">{{ __('admin.label') }}</div>
     <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('admin.schools.title') }}</h1>
     <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('admin.schools.subtitle') }}</p>
   </div>
@@ -30,11 +30,11 @@
       <x-icon name="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-ink-faint)] pointer-events-none" />
       <input type="search" name="q" value="{{ $q }}" placeholder="{{ __('admin.schools.searchPlaceholder') }}"
              class="w-full bg-[var(--color-bg)] border border-[var(--color-border)] rounded-[var(--radius-md)]
-                    pl-9 pr-3 h-9 text-sm hover:border-[var(--color-ink-faint)] focus:border-[var(--color-accent)] focus:outline-none">
+                    pl-11 pr-3.5 h-12 text-sm hover:border-[var(--color-ink-faint)] focus:border-[var(--color-accent)] focus:outline-none">
     </div>
     @if ($q)
       <a href="{{ route('admin.schools', array_filter(['status' => $status, 'view' => $attention ? 'attention' : null, 'sort' => $sort !== 'urgent' ? $sort : null])) }}"
-         class="inline-flex items-center justify-center px-3 h-9 text-sm rounded-[var(--radius-md)] border border-[var(--color-border)] text-[var(--color-ink-muted)] hover:bg-[var(--color-elevated)]">
+         class="inline-flex items-center justify-center px-3.5 h-12 text-sm rounded-[var(--radius-md)] border border-[var(--color-border)] text-[var(--color-ink-muted)] hover:bg-[var(--color-elevated)]">
         {{ __('btn.clear') }}
       </a>
     @endif
@@ -60,13 +60,13 @@
     @endphp
     @foreach ($chips as $c)
       <a href="{{ $c['href'] }}"
-         class="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-colors
+         class="inline-flex items-center gap-1.5 text-sm px-4 py-2.5 rounded-full border transition-colors
                 {{ $c['active']
                   ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border-[var(--color-accent)]'
                   : 'bg-[var(--color-bg)] text-[var(--color-ink-muted)] border-[var(--color-border)] hover:border-[var(--color-ink-faint)]' }}">
         <span>{{ $c['label'] }}</span>
         @if ($c['count'] !== null)
-          <span class="text-[10px] tabular-nums {{ $c['active'] ? 'opacity-80' : 'text-[var(--color-ink-faint)]' }}">{{ $c['count'] }}</span>
+          <span class="text-xs tabular-nums {{ $c['active'] ? 'opacity-80' : 'text-[var(--color-ink-faint)]' }}">{{ $c['count'] }}</span>
         @endif
       </a>
     @endforeach
@@ -74,22 +74,22 @@
     @if ($attentionCount > 0 || $attention)
       <span class="px-1 text-[var(--color-ink-faint)]">|</span>
       <a href="{{ route('admin.schools', ['view' => 'attention']) }}"
-         class="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-colors
+         class="inline-flex items-center gap-1.5 text-sm px-4 py-2.5 rounded-full border transition-colors
                 {{ $attention
                   ? 'bg-[var(--color-danger)] text-white border-[var(--color-danger)]'
                   : 'bg-[var(--color-danger-bg)] text-[var(--color-danger)] border-[var(--color-danger)]/40 hover:bg-[var(--color-danger)] hover:text-white' }}">
         <span>{{ __('admin.schools.attention.label') }}</span>
-        <span class="text-[10px] tabular-nums {{ $attention ? 'opacity-90' : 'opacity-100' }}">{{ $attentionCount }}</span>
+        <span class="text-xs tabular-nums {{ $attention ? 'opacity-90' : 'opacity-100' }}">{{ $attentionCount }}</span>
       </a>
     @endif
 
     {{-- Sort dropdown — pushed right --}}
     <div x-data="{ open: false }" @click.outside="open = false" class="relative ml-auto">
       <button type="button" @click="open = !open"
-              class="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-[var(--color-border)]
+              class="inline-flex items-center gap-1.5 text-sm px-4 py-2.5 rounded-md border border-[var(--color-border)]
                      text-[var(--color-ink-muted)] hover:border-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">
         <span>{{ __('admin.schools.sort.'.$sort) }}</span>
-        <svg class="w-3 h-3 transition-transform" :class="open && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+        <svg class="w-4 h-4 transition-transform" :class="open && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
         </svg>
       </button>
@@ -107,7 +107,7 @@
             ]);
           @endphp
           <a href="{{ route('admin.schools', $params) }}"
-             class="block px-3 py-1.5 text-sm rounded-[var(--radius-sm)]
+             class="block px-3.5 py-2.5 text-sm rounded-[var(--radius-sm)]
                     {{ $sort === $opt ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'text-[var(--color-ink)] hover:bg-[var(--color-elevated)]' }}">
             {{ __('admin.schools.sort.'.$opt) }}
           </a>
@@ -148,14 +148,14 @@
                  value="{{ $platformDefaultIsCustom ? $platformDefaultSender : '' }}"
                  placeholder="{{ __('admin.schools.tools.sender.placeholder') }}"
                  class="w-40 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
-                        px-3 py-2 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+                        px-3.5 py-3 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
         </div>
       </div>
-      <div class="text-[10px] text-[var(--color-ink-faint)]">{{ __('admin.schools.platformDefault.hint') }}</div>
+      <div class="text-xs text-[var(--color-ink-faint)]">{{ __('admin.schools.platformDefault.hint') }}</div>
       <textarea name="reason" rows="2" maxlength="500" required minlength="3"
                 placeholder="{{ __('admin.schools.tools.reasonPh') }}"
                 class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
-                       px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+                       px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
       <div class="flex items-center justify-end gap-3">
         <x-button type="submit">
           {{ __('admin.schools.platformDefault.applyCta') }}
@@ -212,14 +212,14 @@
             <input type="text" name="sender" maxlength="11" pattern="[A-Za-z0-9]{3,11}"
                    placeholder="{{ __('admin.schools.tools.sender.placeholder') }}"
                    class="w-40 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
-                          px-3 py-2 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+                          px-3.5 py-3 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
           </div>
         </div>
-        <div class="text-[10px] text-[var(--color-ink-faint)]">{{ __('admin.schools.tools.sender.hint') }}</div>
+        <div class="text-xs text-[var(--color-ink-faint)]">{{ __('admin.schools.tools.sender.hint') }}</div>
         <textarea name="reason" rows="2" maxlength="500" required minlength="3"
                   placeholder="{{ __('admin.schools.tools.reasonPh') }}"
                   class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
-                         px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
+                         px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30"></textarea>
         <div class="flex items-center justify-end gap-3 flex-wrap">
           <x-button type="submit">
             {{ __('admin.schools.bulk.applyCta') }}
@@ -328,7 +328,7 @@
 
           {{-- Created date + chevron --}}
           <div class="hidden lg:flex items-center gap-3 shrink-0 text-[var(--color-ink-faint)]">
-            <span class="text-[11px] tabular-nums">{{ ec_date($s->created_at, 'short') }}</span>
+            <span class="text-xs tabular-nums">{{ ec_date($s->created_at, 'short') }}</span>
             <x-icon name="arrow-right" class="w-4 h-4" />
           </div>
         </a>

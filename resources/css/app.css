@@ -77,6 +77,33 @@
    ───────────────────────────────────────────────────────────── */
 
 @theme {
+  /* ── Type scale ──
+     Deliberately one notch larger than Tailwind's defaults. The primary
+     users are Ethiopian school principals and teachers, many of them in
+     their 50s-60s reading on a cheap Android in a bright office — 14px
+     body text and 12px labels were the single most common complaint.
+     Overriding the scale here lifts every `text-sm` / `text-xs` in the
+     ~700 places the views already use them, instead of touching each one.
+     Rule of thumb when writing new views:
+       text-xs  → dense chrome only (badges, table meta, timestamps)
+       text-sm  → the default for body copy, labels, inputs, buttons
+       text-base+ → emphasis and headings
+     Nothing user-facing should render below 13px. */
+  --text-xs:    0.8125rem;  /* 13px — was 12px */
+  --text-xs--line-height:   1.45;
+  --text-sm:    1rem;       /* 16px — was 14px */
+  --text-sm--line-height:   1.55;
+  --text-base:  1.125rem;   /* 18px — was 16px */
+  --text-base--line-height: 1.6;
+  --text-lg:    1.25rem;    /* 20px — was 18px */
+  --text-lg--line-height:   1.55;
+  --text-xl:    1.375rem;   /* 22px — was 20px */
+  --text-xl--line-height:   1.45;
+  --text-2xl:   1.625rem;   /* 26px — was 24px */
+  --text-2xl--line-height:  1.35;
+  --text-3xl:   2rem;       /* 32px — was 30px */
+  --text-3xl--line-height:  1.25;
+
   /* ── Fonts ── */
   --font-serif: 'Lora', 'Tiempos Text', Georgia, serif;
   --font-sans:  'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -184,8 +211,10 @@
   }
 
   body {
-    font-size: 14px;
-    line-height: 1.6;
+    /* 16px floor. Anything that inherits (bare <p>, <li>, <td>) now lands
+       at a size an older reader can take in without zooming. */
+    font-size: 16px;
+    line-height: 1.65;
   }
 
   .font-serif {
@@ -217,6 +246,20 @@
   input, textarea, select, button {
     font: inherit;
     color: inherit;
+  }
+
+  /* Native checkbox / radio controls render at ~13px on Android Chrome,
+     which is well under the tap-target floor and hard to see at all for
+     an older user. Scaling them here catches every one — the class-day
+     picker, the teacher-assignment grid, the announcement audience
+     radios — without touching each call site. */
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+    accent-color: var(--color-accent);
+    cursor: pointer;
   }
 
   /* Native <summary> click-target hardening. Two real-world issues:

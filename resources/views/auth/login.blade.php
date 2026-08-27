@@ -33,7 +33,7 @@
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
   @include("layouts.partials.guest-lang-toggle")
   <div class="min-h-screen flex items-center justify-center p-6">
-    <div class="w-full max-w-sm">
+    <div class="w-full max-w-md">
       <div class="text-center mb-10">
         <x-brand class="font-serif text-2xl text-[var(--color-ink)] block" />
       </div>
@@ -48,7 +48,7 @@
           @csrf
 
           <div>
-            <label class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5">
+            <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">
               {{ __('auth.login.email') }}
             </label>
             <input
@@ -56,13 +56,13 @@
               value="{{ old('email') }}"
               placeholder="you@school.et"
               class="w-full bg-[var(--color-surface)] border border-[var(--color-border)]
-                     rounded-[var(--radius-md)] px-3 py-2.5 text-sm
+                     rounded-[var(--radius-md)] px-3.5 py-3 text-sm
                      placeholder:text-[var(--color-ink-faint)]
                      hover:border-[var(--color-ink-faint)]
                      focus:border-[var(--color-accent)] focus:outline-none"
             >
             @error('email')
-              <p class="mt-1 text-xs text-[var(--color-danger)]">{{ $message }}</p>
+              <p class="mt-1 text-sm text-[var(--color-danger)]">{{ $message }}</p>
             @enderror
           </div>
 
@@ -70,8 +70,8 @@
                       autocomplete="current-password" required />
 
           @if (session('error'))
-            <div class="text-xs text-[var(--color-danger)] bg-[var(--color-danger-bg)]
-                        border border-[var(--color-danger)]/20 rounded-md px-3 py-2">
+            <div class="text-sm text-[var(--color-danger)] bg-[var(--color-danger-bg)]
+                        border border-[var(--color-danger)]/20 rounded-md px-3.5 py-2.5">
               {{ session('error') }}
             </div>
           @endif
@@ -82,7 +82,7 @@
 
           <div class="text-center">
             <a href="{{ route('password.request') }}"
-               class="font-sans text-xs text-[var(--color-ink-subtle)] hover:text-[var(--color-accent)] hover:underline">
+               class="font-sans text-sm text-[var(--color-ink-subtle)] hover:text-[var(--color-accent)] hover:underline">
               {{ __('auth.login.forgot') }}
             </a>
           </div>

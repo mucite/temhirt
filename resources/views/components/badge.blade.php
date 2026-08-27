@@ -14,7 +14,7 @@
 @endphp
 
 <span {{ $attributes->class([
-    'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium',
+    'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium',
     $cls,
 ]) }}>
   {{ $slot }}
