@@ -15,13 +15,25 @@ class PricingCopyTest extends TestCase
 {
     public function test_marketing_pages_quote_config_prices(): void
     {
-        foreach (['/', '/am', '/school-sms-ethiopia', '/terms', '/signup'] as $url) {
+        foreach (['/', '/am', '/school-sms-ethiopia', '/terms', '/privacy', '/dpa', '/signup', '/login'] as $url) {
             $html = $this->get($url)->assertOk()->getContent();
             $this->assertStringNotContainsString(':topup', $html, "unreplaced :topup placeholder on {$url}");
             $this->assertStringNotContainsString(':price', $html, "unreplaced :price placeholder on {$url}");
             $this->assertStringNotContainsString(':cap', $html, "unreplaced :cap placeholder on {$url}");
             $this->assertStringNotContainsString(':monthly', $html, "unreplaced :monthly placeholder on {$url}");
             $this->assertStringNotContainsString(':daily', $html, "unreplaced :daily placeholder on {$url}");
+
+            // Figures that were hardcoded into translation strings before
+            // the allowances moved to placeholders, and that no longer
+            // match what the gate enforces. If one comes back, the public
+            // page is advertising terms we won't honour.
+            //
+            // "1,000 / day" is deliberately NOT in this list: the daily
+            // allowance is still 1,000 messages (2,000 segments at the
+            // 2-segment average), so the string is current, not stale.
+            foreach (['11,800', '5,000 SMS'] as $stale) {
+                $this->assertStringNotContainsString($stale, $html, "stale figure '{$stale}' on {$url}");
+            }
         }
 
         $html = $this->get('/')->getContent();

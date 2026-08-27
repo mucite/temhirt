@@ -1421,7 +1421,7 @@ final class SmsService
         $plan = BillingGate::status($schoolId);
         $needed = $normalized->sum(fn ($r) => Segments::count($bodyByLang[$r['language']]));
 
-        $trialOvershoot = ($plan['plan'] ?? null) === 'trial'
+        $trialOvershoot = $plan['plan'] === 'trial'
             && isset($plan['smsUsed'], $plan['smsCap'])
             && (($plan['smsUsed'] + $needed) > $plan['smsCap']);
 
@@ -1429,8 +1429,8 @@ final class SmsService
         // balance), not just the monthly bucket. A school at 4,800/5,000
         // used with a 1,000-credit top-up has 1,200 effective sends left
         // and should be allowed an 800-recipient broadcast.
-        $paidOvershoot = ($plan['plan'] ?? null) !== 'trial'
-            && ($plan['active'] ?? false)
+        $paidOvershoot = $plan['plan'] !== 'trial'
+            && $plan['active']
             && isset($plan['effectiveRemaining'])
             && ($needed > $plan['effectiveRemaining']);
 
@@ -1438,7 +1438,7 @@ final class SmsService
         if (! $plan['active'] || $wouldOvershoot) {
             if ($trialOvershoot) {
                 $reason = __('sms.gate.broadcastOverCap', [
-                    'remaining' => max(0, ($plan['smsCap'] ?? 0) - ($plan['smsUsed'] ?? 0)),
+                    'remaining' => max(0, $plan['smsCap'] - $plan['smsUsed']),
                     'needed' => $needed,
                 ]);
             } elseif ($paidOvershoot) {
@@ -1591,7 +1591,7 @@ final class SmsService
         // balance. priorUsed is the monthlyUsed snapshot from the gate
         // call at the top of this method — we billed N segments since
         // then, so the helper figures out how many landed past the cap.
-        if (($plan['plan'] ?? null) !== 'trial' && isset($plan['monthlyUsed']) && $succeededSegments > 0) {
+        if ($plan['plan'] !== 'trial' && isset($plan['monthlyUsed']) && $succeededSegments > 0) {
             $this->chargeTopupOverage($schoolId, (int) $plan['monthlyUsed'], $succeededSegments);
         }
 
@@ -1723,19 +1723,19 @@ final class SmsService
         $plan = BillingGate::status($schoolId);
         $needed = Segments::total($rendered->pluck('body'));
 
-        $trialOvershoot = ($plan['plan'] ?? null) === 'trial'
+        $trialOvershoot = $plan['plan'] === 'trial'
             && isset($plan['smsUsed'], $plan['smsCap'])
             && (($plan['smsUsed'] + $needed) > $plan['smsCap']);
 
-        $paidOvershoot = ($plan['plan'] ?? null) !== 'trial'
-            && ($plan['active'] ?? false)
+        $paidOvershoot = $plan['plan'] !== 'trial'
+            && $plan['active']
             && isset($plan['effectiveRemaining'])
             && ($needed > $plan['effectiveRemaining']);
 
         if (! $plan['active'] || $trialOvershoot || $paidOvershoot) {
             if ($trialOvershoot) {
                 $reason = __('sms.gate.broadcastOverCap', [
-                    'remaining' => max(0, ($plan['smsCap'] ?? 0) - ($plan['smsUsed'] ?? 0)),
+                    'remaining' => max(0, $plan['smsCap'] - $plan['smsUsed']),
                     'needed' => $needed,
                 ]);
             } elseif ($paidOvershoot) {
@@ -1854,7 +1854,7 @@ final class SmsService
             $succeededSegments = 0;
         }
 
-        if (($plan['plan'] ?? null) !== 'trial' && isset($plan['monthlyUsed']) && $succeededSegments > 0) {
+        if ($plan['plan'] !== 'trial' && isset($plan['monthlyUsed']) && $succeededSegments > 0) {
             $this->chargeTopupOverage($schoolId, (int) $plan['monthlyUsed'], $succeededSegments);
         }
 

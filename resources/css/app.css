@@ -78,31 +78,25 @@
 
 @theme {
   /* ── Type scale ──
-     Deliberately one notch larger than Tailwind's defaults. The primary
-     users are Ethiopian school principals and teachers, many of them in
-     their 50s-60s reading on a cheap Android in a bright office — 14px
-     body text and 12px labels were the single most common complaint.
-     Overriding the scale here lifts every `text-sm` / `text-xs` in the
-     ~700 places the views already use them, instead of touching each one.
+     Tailwind's defaults, deliberately un-overridden: text-xs 12px,
+     text-sm 14px, text-base 16px, and so on up. The site should read at
+     the size every other site does.
+
+     History, so nobody re-derives it from scratch: this file used to lift
+     the whole scale one notch (sm→16px, base→18px, xs→13px) because
+     principals and teachers — many in their 50s-60s, on cheap Androids in
+     bright rooms — reported 14px body copy and 12px labels as the most
+     common complaint. That bump was removed on request in favour of a
+     conventional scale. If the legibility complaints come back, the fix
+     is NOT to reinstate the global bump (it made marketing pages read as
+     oversized against every other site); prefer raising the specific
+     views the complaints name, or offering a user-level text-size
+     preference.
+
      Rule of thumb when writing new views:
        text-xs  → dense chrome only (badges, table meta, timestamps)
        text-sm  → the default for body copy, labels, inputs, buttons
-       text-base+ → emphasis and headings
-     Nothing user-facing should render below 13px. */
-  --text-xs:    0.8125rem;  /* 13px — was 12px */
-  --text-xs--line-height:   1.45;
-  --text-sm:    1rem;       /* 16px — was 14px */
-  --text-sm--line-height:   1.55;
-  --text-base:  1.125rem;   /* 18px — was 16px */
-  --text-base--line-height: 1.6;
-  --text-lg:    1.25rem;    /* 20px — was 18px */
-  --text-lg--line-height:   1.55;
-  --text-xl:    1.375rem;   /* 22px — was 20px */
-  --text-xl--line-height:   1.45;
-  --text-2xl:   1.625rem;   /* 26px — was 24px */
-  --text-2xl--line-height:  1.35;
-  --text-3xl:   2rem;       /* 32px — was 30px */
-  --text-3xl--line-height:  1.25;
+       text-base+ → emphasis and headings */
 
   /* ── Fonts ── */
   --font-serif: 'Lora', 'Tiempos Text', Georgia, serif;
@@ -211,10 +205,10 @@
   }
 
   body {
-    /* 16px floor. Anything that inherits (bare <p>, <li>, <td>) now lands
-       at a size an older reader can take in without zooming. */
+    /* The conventional 16px root. Anything that inherits (bare <p>, <li>,
+       <td>) lands here; Tailwind's own scale handles everything else. */
     font-size: 16px;
-    line-height: 1.65;
+    line-height: 1.6;
   }
 
   .font-serif {

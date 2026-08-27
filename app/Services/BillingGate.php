@@ -210,9 +210,24 @@ final class BillingGate
     }
 
     /**
+     * The six common keys are always present. The rest depend on which
+     * branch the school falls into: trial schools carry the trial
+     * allowance pair, paid schools carry the monthly/daily buckets, and
+     * every paid shape carries `inGracePeriod`.
+     *
+     * Declaring the optional keys rather than only the common six is what
+     * lets callers read them without a phpstan baseline entry per call
+     * site — the previous six-key shape was simply wrong about what this
+     * method returns.
+     *
      * @return array{
      *   active:bool, state:string, plan:string,
-     *   expiresAt:?\DateTimeInterface, daysLeft:int, reason:?string
+     *   expiresAt:?\DateTimeInterface, daysLeft:int, reason:?string,
+     *   smsUsed?:int, smsCap?:int,
+     *   monthlyUsed?:int, monthlyCap?:int, monthlyRemaining?:int,
+     *   dailyUsed?:int, dailyCap?:int, dailyRemaining?:int,
+     *   topupBalance?:int, effectiveRemaining?:int,
+     *   inGracePeriod?:bool
      * }
      */
     public static function status(string $schoolId): array
