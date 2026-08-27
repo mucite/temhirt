@@ -49,12 +49,6 @@ parameters:
 			path: app/Http/Controllers/Admin/SchoolsController.php
 
 		-
-			message: '#^Comparison operation "\>" between 5000 and 0 is always true\.$#'
-			identifier: greater.alwaysTrue
-			count: 1
-			path: app/Http/Controllers/Admin/SchoolsController.php
-
-		-
 			message: '#^Offset 0 on non\-empty\-list\<string\> on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 2

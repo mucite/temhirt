@@ -57,8 +57,16 @@ class GradesController extends Controller
             }
         }
 
+        // Keyed by class, so compute it per class — not per student. The
+        // previous loop walked the whole roster and recomputed the same
+        // list for every child in a class, which on an 800-student school
+        // meant 800 effectiveSubjects() calls (plus the array_map /
+        // array_filter passes below) to produce a handful of entries.
         $subjectsByClass = [];
         foreach ($students as $s) {
+            if (isset($subjectsByClass[$s->class_id])) {
+                continue;
+            }
             $grade = $s->class_->grade_level ?? null;
             $schoolList = $me->school->effectiveSubjects($grade);
             if (! $me->isPrincipal() && isset($teacherSubjectsByClass[$s->class_id])) {

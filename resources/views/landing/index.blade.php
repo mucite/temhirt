@@ -8,8 +8,27 @@
   // Single price source: services.billing.school_price_etb (.env-driven).
   // Pre-format once so meta description, the pricing card, and the JSON-LD
   // structured data all show identical comma-grouped digits.
-  $schoolPriceFormatted = number_format((int) config('services.billing.school_price_etb', 11800));
-  $description  = __('landing.meta.description', ['price' => $schoolPriceFormatted]);
+  $schoolPriceFormatted = number_format((int) config('services.billing.school_price_etb', 19900));
+  // Same single-source rule for the top-up bundle: the pricing fine print
+  // and the FAQ both quote it, and a stale hardcoded number in copy is a
+  // pricing bug the moment .env changes.
+  $topupPriceFormatted  = number_format((int) config('services.billing.topup_1k_price_etb', 1750));
+  // Every number the marketing copy quotes about the plan, in one array
+  // passed to every __() on this page. Price, allowances and the trial
+  // cap were previously typed straight into the translation strings —
+  // eight strings carried a literal "300", seven a literal "5,000" — so
+  // changing what the gate enforces silently left the public page
+  // advertising the old terms. These are the values BillingGate actually
+  // enforces; PricingCopyTest fails if any placeholder reaches the HTML
+  // unreplaced.
+  $planVars = [
+    'price'   => $schoolPriceFormatted,
+    'topup'   => $topupPriceFormatted,
+    'cap'     => \App\Services\BillingGate::trialMessageAllowance(),
+    'monthly' => number_format(\App\Services\BillingGate::monthlyMessageAllowance()),
+    'daily'   => number_format(\App\Services\BillingGate::dailyMessageAllowance()),
+  ];
+  $description  = __('landing.meta.description', $planVars);
   // Crawler-facing URLs come from APP_URL via Seo, not from the request —
   // see App\Support\Seo for why the platform deploy domain would otherwise
   // self-canonicalize into a duplicate copy of the site.
@@ -139,7 +158,7 @@
         'mainEntity' => collect(range(1, 11))->map(fn ($n) => [
           '@type' => 'Question',
           'name'  => __("landing.faq.q{$n}"),
-          'acceptedAnswer' => ['@type' => 'Answer', 'text' => __("landing.faq.a{$n}")],
+          'acceptedAnswer' => ['@type' => 'Answer', 'text' => __("landing.faq.a{$n}", $planVars)],
         ])->all(),
       ],
       // WebSite — site identity + URL pattern for sitelinks search box.
@@ -158,7 +177,7 @@
         'step' => collect([1, 2, 3, 4, 5])->map(fn ($n) => [
           '@type' => 'HowToStep', 'position' => $n,
           'name' => __("landing.how.step{$n}.title"),
-          'text' => __("landing.how.step{$n}.desc"),
+          'text' => __("landing.how.step{$n}.desc", $planVars),
           'url'  => $url.'#how',
         ])->all(),
       ],
@@ -504,7 +523,7 @@
             </div>
             <div class="flex-1 pt-1">
               <h3 class="font-serif text-xl text-[var(--color-ink)] mb-1.5">{{ __("landing.how.step{$n}.title") }}</h3>
-              <p class="text-[var(--color-ink-muted)] leading-relaxed">{{ __("landing.how.step{$n}.desc") }}</p>
+              <p class="text-[var(--color-ink-muted)] leading-relaxed">{{ __("landing.how.step{$n}.desc", $planVars) }}</p>
             </div>
           </li>
         @endforeach
@@ -597,7 +616,7 @@
           </div>
         </div>
         <div class="font-serif mt-2 mb-6 flex items-baseline gap-2">
-          <span class="text-5xl text-[var(--color-ink)] tabular-nums">{{ __('landing.pricing.amount', ['price' => $schoolPriceFormatted]) }}</span>
+          <span class="text-5xl text-[var(--color-ink)] tabular-nums">{{ __('landing.pricing.amount', $planVars) }}</span>
           <span class="text-base text-[var(--color-ink-muted)]">{{ __('landing.pricing.unit') }}</span>
         </div>
 
@@ -605,7 +624,7 @@
           @foreach (['bullet1', 'bullet2', 'bullet3', 'bullet4'] as $b)
             <div class="flex items-start gap-2.5 text-sm text-[var(--color-ink)]">
               <span class="text-[var(--color-success)] flex-shrink-0 mt-0.5">✓</span>
-              <span>{{ __("landing.pricing.{$b}") }}</span>
+              <span>{{ __("landing.pricing.{$b}", $planVars) }}</span>
             </div>
           @endforeach
         </div>
@@ -616,7 +635,7 @@
                   hover:opacity-90 transition-opacity">
           {{ __('landing.pricing.cta') }}
         </a>
-        <p class="text-sm text-center text-[var(--color-ink-subtle)] mt-3">{{ __('landing.pricing.fineprint') }}</p>
+        <p class="text-sm text-center text-[var(--color-ink-subtle)] mt-3">{{ __('landing.pricing.fineprint', $planVars) }}</p>
       </div>
     </div>
   </section>
@@ -638,7 +657,7 @@
             <span class="text-[var(--color-ink-faint)] text-sm font-mono shrink-0 transition-transform group-open:rotate-45">+</span>
           </summary>
           <div class="px-5 pb-5 -mt-1 text-sm text-[var(--color-ink-muted)] leading-relaxed">
-            {{ __("landing.faq.a{$n}") }}
+            {{ __("landing.faq.a{$n}", $planVars) }}
           </div>
         </details>
       @endforeach
@@ -657,7 +676,7 @@
     <div aria-hidden="true" class="dot-grid absolute inset-0 opacity-10 pointer-events-none"></div>
     <div class="relative max-w-3xl mx-auto px-6 py-20 text-center">
       <h2 class="font-serif text-4xl sm:text-5xl leading-tight mb-4">{{ __('landing.finalCta.title') }}</h2>
-      <p class="text-base opacity-75 mb-8 max-w-xl mx-auto">{{ __('landing.finalCta.subtitle') }}</p>
+      <p class="text-base opacity-75 mb-8 max-w-xl mx-auto">{{ __('landing.finalCta.subtitle', $planVars) }}</p>
       <a href="{{ route('register') }}"
          class="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium
                 bg-[var(--color-bg)] text-[var(--color-ink)] rounded-[var(--radius-md)] hover:opacity-90 transition-opacity">

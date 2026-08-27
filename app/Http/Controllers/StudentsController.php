@@ -899,9 +899,7 @@ class StudentsController extends Controller
         // residue on a now-cleared row).
         $studentIds = TuitionPeriod::whereIn('id', $periodIds)
             ->pluck('student_id')->unique();
-        foreach ($studentIds as $sid) {
-            self::recomputeOverdueFor($sid);
-        }
+        self::recomputeOverdueForMany($studentIds);
         Student::whereIn('id', $studentIds)
             ->whereNotNull('tuition_note')
             ->update(['tuition_note' => null]);
@@ -1070,5 +1068,40 @@ class StudentsController extends Controller
             ->whereNull('cleared_at')
             ->exists();
         Student::where('id', $studentId)->update(['tuition_overdue' => $hasUnpaid]);
+    }
+
+    /**
+     * Batch form of recomputeOverdueFor. The bulk-clear path can touch up
+     * to 500 students in one submit; calling the single-row version in a
+     * loop fired 2 queries per student (an EXISTS plus an UPDATE), so a
+     * full-class "mark paid" click cost ~1000 round-trips. This resolves
+     * the same state in three statements regardless of N: one grouped
+     * lookup of who still owes, then one UPDATE per boolean value.
+     *
+     * @param  iterable<int,string>  $studentIds
+     */
+    private static function recomputeOverdueForMany(iterable $studentIds): void
+    {
+        $ids = collect($studentIds)->unique()->values();
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        $stillUnpaid = TuitionPeriod::whereIn('student_id', $ids)
+            ->whereNull('cleared_at')
+            ->distinct()
+            ->pluck('student_id')
+            ->all();
+
+        // whereNotIn with an empty list is a no-op filter in Laravel, so
+        // the "everyone is cleared" case still updates the whole set.
+        Student::whereIn('id', $ids)
+            ->whereNotIn('id', $stillUnpaid)
+            ->update(['tuition_overdue' => false]);
+
+        if (! empty($stillUnpaid)) {
+            Student::whereIn('id', $stillUnpaid)
+                ->update(['tuition_overdue' => true]);
+        }
     }
 }

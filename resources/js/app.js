@@ -3,7 +3,9 @@
  *   - Alpine.js for declarative interactivity (dropdowns, toggles, forms).
  *   - Theme toggle (system / light / dark) persisted in localStorage.
  *
- * Total bundle size after build: ≈ 15 kB minified+gzipped.
+ * Chart.js is deliberately NOT part of this bundle — see loadChart()
+ * below. It is code-split into its own chunk so only the admin
+ * dashboard pays for it.
  */
 
 import Alpine from "alpinejs";
@@ -31,16 +33,28 @@ window.Alpine = Alpine;
 Alpine.start();
 
 // ── Chart.js — admin profit curve ───────────────────────────
-// Tree-shaken: only the controllers/elements we actually use, so the
-// admin-only chart doesn't bloat every other page.
-import {
-  Chart, LineController, LineElement, PointElement,
-  LinearScale, CategoryScale, Tooltip, Filler,
-} from "chart.js";
-Chart.register(
-  LineController, LineElement, PointElement,
-  LinearScale, CategoryScale, Tooltip, Filler,
-);
+// Loaded on demand, not at module scope. Chart.js is ~150 kB minified
+// and the only screen that draws a chart is the admin dashboard, so a
+// static import shipped it inside app.js to every visitor — including
+// the public landing pages, where it is pure LCP cost. The dynamic
+// import below lets Rollup emit it as a separate chunk that is fetched
+// the first time tmhRenderProfitChart() is called.
+//
+// Registration is memoized: repeated calls reuse the same module
+// promise, so the chunk is fetched (and Chart.register run) once.
+let chartModulePromise = null;
+function loadChart() {
+  chartModulePromise ??= import("chart.js").then((m) => {
+    m.Chart.register(
+      m.LineController, m.LineElement, m.PointElement,
+      m.LinearScale, m.CategoryScale, m.Tooltip, m.Filler,
+    );
+
+    return m.Chart;
+  });
+
+  return chartModulePromise;
+}
 
 /**
  * Initialize the admin profit-curve chart. Called from the dashboard
@@ -48,10 +62,13 @@ Chart.register(
  *
  * @param {string} canvasId
  * @param {{labels:string[], revenue:number[], totalCost:number[], net:number[]}} data
+ * @returns {Promise<void>} resolves once the Chart.js chunk is loaded and drawn
  */
-window.tmhRenderProfitChart = function (canvasId, data) {
+window.tmhRenderProfitChart = async function (canvasId, data) {
   const el = document.getElementById(canvasId);
   if (!el) return;
+
+  const Chart = await loadChart();
 
   // Pull theme colors from CSS vars so the chart re-tints under
   // light/dark without us hardcoding hex. Fallback to neutrals if a

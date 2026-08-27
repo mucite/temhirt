@@ -377,14 +377,20 @@ class DashboardController extends Controller
                 ->whereIn('status', ['sent', 'delivered'])
                 ->selectRaw(
                     'COUNT(*) AS mtd, '.
-                    'SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today',
-                    [$startOfDay]
+                    'SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today, '.
+                    'SUM(segments) AS mtd_segments, '.
+                    'SUM(CASE WHEN created_at >= ? THEN segments ELSE 0 END) AS today_segments',
+                    [$startOfDay, $startOfDay]
                 )
                 ->first();
+            // Message counts drive the volume display (a principal counts
+            // messages); segment sums drive the money (AfroMessage bills
+            // segments).
             $today = (int) ($row->today ?? 0);
             $mtd = (int) ($row->mtd ?? 0);
+            $todaySegments = (int) ($row->today_segments ?? 0);
+            $mtdSegments = (int) ($row->mtd_segments ?? 0);
 
-            $unit = (float) config('services.sms.unit_cost_etb', 0.1725);
             $vat = 1 + ((float) config('services.sms.vat_pct', 15) / 100);
             $cap = (int) config('services.sms.daily_cap', 1000);
             $tier = (string) config('services.sms.tier', 'small');
@@ -393,6 +399,7 @@ class DashboardController extends Controller
             // Days elapsed in the month (use 1 minimum so day-1 doesn't divide-by-zero).
             $daysIn = max(1, (int) now()->day);
             $projectedMonth = (int) round(($mtd / $daysIn) * (int) now()->daysInMonth);
+            $projectedSegments = (int) round(($mtdSegments / $daysIn) * (int) now()->daysInMonth);
 
             return [
                 'tier' => $tier,
@@ -401,9 +408,12 @@ class DashboardController extends Controller
                 'projectedMonth' => $projectedMonth,
                 'cap' => $cap,
                 'capPct' => $cap > 0 ? min(100, (int) round(($today / $cap) * 100)) : 0,
-                'todayCostEtb' => round($today * $unit * $vat, 2),
-                'mtdCostEtb' => round($mtd * $unit * $vat, 2),
-                'projMonthCostEtb' => round($projectedMonth * $unit * $vat, 2),
+                // Priced off the summed segment counts stored on each
+                // row — exact, where multiplying messages by an average
+                // would be an estimate.
+                'todayCostEtb' => SmsService::costEtbForSegments($todaySegments),
+                'mtdCostEtb' => SmsService::costEtbForSegments($mtdSegments),
+                'projMonthCostEtb' => SmsService::costEtbForSegments($projectedSegments),
                 'planFeeEtb' => round($plan * $vat, 2),
             ];
         });

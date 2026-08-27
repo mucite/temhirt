@@ -56,14 +56,16 @@ below is yours to fill. Every value marked below is required for prod.
 | `SMS_API_KEY` | live AfroMessage API key (JWT — identifier is embedded) |
 | `SMS_SENDER` | your registered sender ID (e.g., `TEMHIRT`) |
 | `SMS_TIER` | `small` / `medium` / `enterprise` (current AfroMessage plan) |
+| `SMS_UNIT_COST_ETB` | `0.345` — price of one billed *segment*, pre-VAT (×1.15 = 0.39675 live rate) |
+| `SMS_AVG_SEGMENTS` | `2` — **display only**. Billing reads the per-row `segments` column; this just converts a segment allowance into the message count quoted to schools |
 | `CHAPA_SECRET_KEY` | live Chapa secret (`CHASECK-...`, NOT `CHASECK_TEST-...`) |
 | `CHAPA_WEBHOOK_SECRET` | live Chapa webhook secret |
 | `SUPPORT_EMAIL` | a real inbox you check (default `info@easymaz.com`) |
 | `SUPPORT_PHONE` | E.164 format, e.g., `+251911000000` |
 | `SESSION_DAYS` | `30` (or tighter for higher-stakes deploys) |
 | `IDLE_MINUTES` | `60` (humane for school admin; drop to `30` for tighter security) |
-| `BILLING_SCHOOL_PRICE_ETB` | `11800` — quarterly school plan price (whole birr, inclusive of Chapa processing fee) |
-| `BILLING_TOPUP_1K_PRICE_ETB` | `850` — one-time top-up bundle price (inclusive of Chapa fee) |
+| `BILLING_SCHOOL_PRICE_ETB` | `19900` — quarterly school plan price (whole birr, inclusive of Chapa processing fee) |
+| `BILLING_TOPUP_1K_PRICE_ETB` | `1750` — one-time top-up bundle price (inclusive of Chapa fee) |
 | `BILLING_TRIAL_DAYS` | `14` — free-trial length for new schools |
 | `SMS_SEND_START_TIME` | `06:00` — daily SMS window start (Addis Ababa) |
 | `SMS_SEND_END_TIME` | `21:00` — daily SMS window end |

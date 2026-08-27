@@ -44,14 +44,22 @@ final class ChapaService
         return [
             'school' => [
                 'name' => 'School Pass',
-                'price' => (int) config('services.billing.school_price_etb', 11800),
+                'price' => (int) config('services.billing.school_price_etb', 19900),
                 'cadenceMonths' => 3,
             ],
+            // Sold as 1,000 messages because that is the unit a principal
+            // thinks in; credited as segments because that is what the
+            // gateway bills and what sms_topup_balance is denominated in.
+            // 1,000 messages × 2 segments = 793.50 ETB of gateway cost
+            // against a 1,750 price, i.e. ~55% margin. A school that
+            // spends the bundle on very long announcements gets fewer
+            // than 1,000 messages out of it — correct, since it costs us
+            // the same either way, and why the copy says "up to".
             'topup_1k' => [
                 'name' => 'SMS Top-up · 1,000',
-                'price' => (int) config('services.billing.topup_1k_price_etb', 850),
+                'price' => (int) config('services.billing.topup_1k_price_etb', 1750),
                 'cadenceMonths' => 0,
-                'smsCredits' => 1000,
+                'smsCredits' => 2000,
             ],
         ];
     }

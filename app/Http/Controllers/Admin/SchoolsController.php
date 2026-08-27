@@ -91,10 +91,13 @@ class SchoolsController extends Controller
         // Monthly SMS usage per school — same window as BillingGate uses
         // (calendar month in Africa/Addis_Ababa). Cheap aggregate.
         $monthStart = now()->setTimezone('Africa/Addis_Ababa')->startOfMonth();
+        // SUM(segments), not count(*) — this figure is compared against
+        // BillingGate::MONTHLY_SEGMENT_CAP, which budgets segments. A row
+        // count here would render a school at 60% of its cap as 30%.
         $monthlyUsed = SmsMessage::whereIn('school_id', $schoolIds)
             ->whereIn('status', ['sent', 'delivered'])
             ->where('created_at', '>=', $monthStart)
-            ->selectRaw('school_id, count(*) as c')
+            ->selectRaw('school_id, sum(segments) as c')
             ->groupBy('school_id')
             ->pluck('c', 'school_id');
 
@@ -108,10 +111,13 @@ class SchoolsController extends Controller
             // Per-school SMS usage decoration. Only meaningful for paid
             // schools (trial uses a different gate). Trial rows get null
             // and the view skips the badge.
-            $cap = BillingGate::MONTHLY_SMS_CAP;
+            // The cap is a positive constant, so no divide-by-zero guard
+            // is needed here — the old `$cap > 0 ? … : 0` ternary was dead
+            // in both directions.
+            $cap = BillingGate::MONTHLY_SEGMENT_CAP;
             $s->monthly_sms_used = $s->plan === 'trial' ? null : (int) ($monthlyUsed[$s->id] ?? 0);
             $s->monthly_sms_pct = $s->plan === 'trial' ? null
-                : ($cap > 0 ? (int) round((($monthlyUsed[$s->id] ?? 0) / $cap) * 100) : 0);
+                : (int) round((($monthlyUsed[$s->id] ?? 0) / $cap) * 100);
 
             // Lifecycle state — same shape as BillingGate::status() returns
             // but cheap (no extra query, just compute from columns we have).
@@ -928,12 +934,15 @@ class SchoolsController extends Controller
             School::whereIn('id', $schools->pluck('id'))
                 ->update(['sms_sender' => $persisted]);
 
-            foreach ($schools as $row) {
-                $this->logAdminAction($me, $row, 'set_sender_bulk', [
-                    'previous' => $row->sms_sender,
-                    'new' => $persisted,
-                ], $data['reason']);
-            }
+            $this->logAdminActionsBulk(
+                $me,
+                $schools->map(fn ($row) => [
+                    'school' => $row,
+                    'payload' => ['previous' => $row->sms_sender, 'new' => $persisted],
+                ])->all(),
+                'set_sender_bulk',
+                $data['reason'],
+            );
         });
 
         return back()->with('toast', __('admin.schools.toast.senderBulkUpdated', [
@@ -999,5 +1008,37 @@ class SchoolsController extends Controller
             'reason' => $reason ? mb_substr($reason, 0, 500) : null,
             'created_at' => now(),
         ]);
+    }
+
+    /**
+     * Batch form of logAdminAction. setSenderBulk() accepts up to 500
+     * schools and previously wrote one INSERT per school inside the same
+     * transaction, so the audit trail — not the actual UPDATE — dominated
+     * the request and held the transaction open for the whole run. One
+     * multi-row INSERT writes the same rows.
+     *
+     * `payload` is json_encoded by hand because insert() bypasses
+     * Eloquent's 'array' cast; `created_at` is stamped once so every row
+     * in the batch shares the operation's timestamp.
+     *
+     * @param  array<int,array{school:School, payload:array<string,mixed>}>  $entries
+     */
+    private function logAdminActionsBulk(User $admin, array $entries, string $action, ?string $reason): void
+    {
+        if (empty($entries)) {
+            return;
+        }
+
+        $now = now();
+        $truncatedReason = $reason ? mb_substr($reason, 0, 500) : null;
+
+        AdminAction::insert(array_map(fn ($e) => [
+            'admin_id' => $admin->id,
+            'school_id' => $e['school']->id,
+            'action' => $action,
+            'payload' => json_encode($e['payload']),
+            'reason' => $truncatedReason,
+            'created_at' => $now,
+        ], $entries));
     }
 }

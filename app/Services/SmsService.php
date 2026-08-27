@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\School;
 use App\Models\SmsMessage;
 use App\Services\Sms\SmsGateway;
+use App\Sms\Segments;
 use App\Sms\Templates;
 use App\Support\EthiopianPhone;
 use App\Support\TenantContext;
@@ -184,6 +185,53 @@ final class SmsService
     public static function isQuietNow(): bool
     {
         return self::quietReason() !== null;
+    }
+
+    /**
+     * What N billed segments cost us, in birr, VAT included. Prefer this
+     * over costEtb() wherever the segment total is known — every row
+     * stores its own count, so SUM(segments) is exact where the
+     * avg_segments estimate is not.
+     */
+    public static function costEtbForSegments(int|float $segments): float
+    {
+        return round($segments * self::segmentCostEtb(), 2);
+    }
+
+    /**
+     * What N logged messages actually cost us, in birr, VAT included.
+     *
+     * `sms_messages` holds one row per recipient, but AfroMessage bills
+     * per segment, and Amharic (UCS-2) fits only 70 characters in a
+     * single segment — every parent-facing template except
+     * announce_general runs past that, so a message is normally two
+     * billed segments. Every cost readout must go through here rather
+     * than multiplying a row count by the unit rate, which under-reports
+     * the real bill by roughly half.
+     *
+     * Estimate only — it applies the services.sms.avg_segments average.
+     * Use costEtbForSegments() when you have the real total.
+     *
+     * @param  int|float  $messages  row count from sms_messages
+     */
+    public static function costEtb(int|float $messages): float
+    {
+        return round($messages * self::billedSegmentsPerMessage() * self::segmentCostEtb(), 2);
+    }
+
+    /** Cost of a single billed segment, VAT included. */
+    public static function segmentCostEtb(): float
+    {
+        $unit = (float) config('services.sms.unit_cost_etb', 0.345);
+        $vat = 1 + ((float) config('services.sms.vat_pct', 15) / 100);
+
+        return $unit * $vat;
+    }
+
+    /** Average billed segments per logged message. See config/services.php. */
+    public static function billedSegmentsPerMessage(): float
+    {
+        return max(1.0, (float) config('services.sms.avg_segments', 2));
     }
 
     /**
@@ -398,6 +446,10 @@ final class SmsService
             'recipient_name' => $recipientName,
             'recipient_phone' => $recipientPhone,
             'body' => $body,
+            // Stamped at composition time so the billing gates can
+            // SUM(segments) instead of counting rows — a row is not a
+            // fixed amount of money, a segment is. See App\Sms\Segments.
+            'segments' => Segments::count($body),
             'type' => $type,
             'related_id' => $relatedId,
             'sent_by' => $sentBy,
@@ -736,11 +788,11 @@ final class SmsService
             'sent_at' => $result['success'] ? now() : null,
         ]);
 
-        // If this single send landed past the monthly cap, deduct one
-        // credit from the top-up balance. Only paid plans have a topup
+        // If this single send landed past the monthly cap, deduct its
+        // segments from the top-up balance. Only paid plans have a topup
         // ledger — trial sends never touch this path.
         if ($result['success']) {
-            $this->chargeTopupIfApplicable($schoolId, $plan, 1);
+            $this->chargeTopupIfApplicable($schoolId, $plan, Segments::count($body));
         }
 
         return ['id' => $smsId, 'ok' => $result['success'], 'error' => $result['error'] ?? null];
@@ -754,10 +806,10 @@ final class SmsService
      *
      * @param  array<string, mixed>  $plan  BillingGate::status() return
      */
-    private function chargeTopupIfApplicable(string $schoolId, array $plan, int $succeeded): void
+    private function chargeTopupIfApplicable(string $schoolId, array $plan, int $succeededSegments): void
     {
         if (($plan['plan'] ?? null) !== 'trial' && isset($plan['monthlyUsed'])) {
-            $this->chargeTopupOverage($schoolId, (int) $plan['monthlyUsed'], $succeeded);
+            $this->chargeTopupOverage($schoolId, (int) $plan['monthlyUsed'], $succeededSegments);
         }
     }
 
@@ -805,7 +857,7 @@ final class SmsService
             ->where('scheduled_for', '<=', now())
             ->orderBy('scheduled_for')
             ->limit($batch)
-            ->get(['id', 'school_id', 'recipient_phone', 'body', 'type', 'created_at'])
+            ->get(['id', 'school_id', 'recipient_phone', 'body', 'segments', 'type', 'created_at'])
         );
 
         if ($due->isEmpty()) {
@@ -900,7 +952,29 @@ final class SmsService
                 continue;
             }
 
-            $sendable = $schoolDue->take($remaining);
+            // Fill the remaining budget by segments, not by row count.
+            // $remaining is what the school can still be billed for
+            // today, and rows vary from one segment to twelve — taking
+            // N rows would overshoot on long messages and under-use the
+            // budget on short ones. Rows that don't fit stay 'scheduled'
+            // and roll to the next tick.
+            $budget = $remaining;
+            $sendable = $schoolDue->takeWhile(function ($row) use (&$budget) {
+                $cost = max(1, (int) $row->segments);
+                if ($cost > $budget) {
+                    return false;
+                }
+                $budget -= $cost;
+
+                return true;
+            });
+            if ($sendable->isEmpty()) {
+                // The head of the queue is a message too large for what's
+                // left today. Stopping here (rather than skipping past it)
+                // keeps delivery in scheduled_for order and lets tomorrow's
+                // fuller budget carry it.
+                continue;
+            }
             $sendableIds = $sendable->pluck('id')->all();
 
             // Atomic batch claim, restricted to the cap-fitting subset.
@@ -919,7 +993,7 @@ final class SmsService
             $schoolRows = TenantContext::runWithout(fn () => SmsMessage::query()
                 ->whereIn('id', $sendableIds)
                 ->where('status', 'pending')
-                ->get(['id', 'school_id', 'recipient_phone', 'body'])
+                ->get(['id', 'school_id', 'recipient_phone', 'body', 'segments'])
             );
 
             $count = $schoolRows->count();
@@ -986,7 +1060,11 @@ final class SmsService
                     ])
                 );
                 $sent += $count;
-                $this->chargeTopupIfApplicable($schoolId, $plan, $count);
+                $this->chargeTopupIfApplicable(
+                    $schoolId,
+                    $plan,
+                    (int) $schoolRows->sum(fn ($r) => max(1, (int) $r->segments)),
+                );
             } else {
                 TenantContext::runWithout(fn () => SmsMessage::query()
                     ->whereIn('id', $claimedIds)
@@ -1096,6 +1174,7 @@ final class SmsService
             'recipient_name' => $stale->recipient_name,
             'recipient_phone' => $stale->recipient_phone,
             'body' => $stale->body,
+            'segments' => Segments::count((string) $stale->body),
             'type' => $type,
             'status' => 'scheduled',
             // 'send' gets scheduled_for = now() so the very next deliverDue
@@ -1149,8 +1228,15 @@ final class SmsService
     }
 
     /**
-     * After $succeeded billable sends complete for $schoolId, deduct any
-     * overage past MONTHLY_SMS_CAP from the school's sms_topup_balance.
+     * After $succeededSegments billable segments complete for $schoolId,
+     * deduct any overage past MONTHLY_SEGMENT_CAP from the school's
+     * sms_topup_balance.
+     *
+     * Everything here is denominated in segments, including the
+     * `sms_topup_balance` column: a top-up buys gateway capacity, and
+     * capacity is segments. The bundle is still *sold* as "1,000
+     * messages" because that is the unit a principal thinks in — see
+     * ChapaService::plans(), which credits the segment equivalent.
      *
      * $priorUsed is the monthlyUsed snapshot taken from BillingGate at
      * the top of the originating send call — we treat the new sends as
@@ -1162,29 +1248,35 @@ final class SmsService
      * No-op when the new sends fit entirely inside the free monthly
      * bucket (the common case for any healthy school).
      */
-    private function chargeTopupOverage(string $schoolId, int $priorUsed, int $succeeded): void
+    private function chargeTopupOverage(string $schoolId, int $priorUsed, int $succeededSegments): void
     {
-        if ($succeeded <= 0) {
+        if ($succeededSegments <= 0) {
             return;
         }
 
-        $cap = BillingGate::MONTHLY_SMS_CAP;
-        // How many of the new sends fell inside the free bucket vs past it.
-        $monthlyAddition = max(0, min($priorUsed + $succeeded, $cap) - min($priorUsed, $cap));
-        $topupDeduct = $succeeded - $monthlyAddition;
+        $cap = BillingGate::MONTHLY_SEGMENT_CAP;
+        // How much of the new spend fell inside the free bucket vs past it.
+        $monthlyAddition = max(0, min($priorUsed + $succeededSegments, $cap) - min($priorUsed, $cap));
+        $topupDeduct = $succeededSegments - $monthlyAddition;
         if ($topupDeduct <= 0) {
             return;
         }
 
         // Atomic, floored at 0. The broadcast gate refuses overshoots so
         // we shouldn't underflow in normal operation, but a race between
-        // two concurrent requests could otherwise; GREATEST is the cheap
+        // two concurrent requests could otherwise; the floor is the cheap
         // safety net.
+        //
+        // CASE WHEN rather than GREATEST: GREATEST is MySQL-only and this
+        // statement runs under SQLite in tests, where it raised
+        // "no such function: GREATEST". Same portability rule the billing
+        // aggregates already follow.
         DB::table('schools')
             ->where('id', $schoolId)
             ->update([
                 'sms_topup_balance' => DB::raw(
-                    "GREATEST(sms_topup_balance - {$topupDeduct}, 0)"
+                    "CASE WHEN sms_topup_balance - {$topupDeduct} > 0 ".
+                    "THEN sms_topup_balance - {$topupDeduct} ELSE 0 END"
                 ),
             ]);
     }
@@ -1304,17 +1396,30 @@ final class SmsService
             );
         }
 
+        // Render up-front: the plan gate needs the bodies, because what
+        // it has to budget is billed segments and only the rendered text
+        // knows how many that is. One render per language, reused below.
+        $bodyByLang = [];
+        foreach ($normalized as $r) {
+            $lang = $r['language'];
+            $bodyByLang[$lang] ??= Templates::render($templateId, $variables, $lang);
+        }
+
         // Plan gate — refuse before any gateway calls. Three refusal paths:
         //   1. Plan is already inactive (trial expired, sub lapsed, monthly cap hit)
         //   2. Plan is active but this broadcast would push a TRIAL school
-        //      over the trial SMS cap. Without #2, a school at 250/300 used
-        //      could broadcast to 200 parents and end the day at 450 used.
+        //      over the trial allowance.
         //   3. Plan is active but this broadcast would push a PAID school
         //      past their monthly bucket. One announcement to 800 parents
-        //      from a school at 4,400/5,000 used would otherwise blow the
-        //      cap silently — much better to refuse and surface a top-up CTA.
+        //      from a school near its cap would otherwise blow through it
+        //      silently — much better to refuse and surface a top-up CTA.
+        //
+        // `$needed` is segments, not recipients. A 500-character
+        // announcement to 800 parents is 9,600 segments, not 800 units of
+        // anything; gating on the recipient count is what let a single
+        // click bill more than a month of revenue.
         $plan = BillingGate::status($schoolId);
-        $needed = $normalized->count();
+        $needed = $normalized->sum(fn ($r) => Segments::count($bodyByLang[$r['language']]));
 
         $trialOvershoot = ($plan['plan'] ?? null) === 'trial'
             && isset($plan['smsUsed'], $plan['smsCap'])
@@ -1348,7 +1453,7 @@ final class SmsService
                     ? __('sms.gate.broadcastOverDaily', [
                         'remaining' => $plan['dailyRemaining'],
                         'needed' => $needed,
-                        'cap' => $plan['dailyCap'] ?? BillingGate::DAILY_SMS_CAP,
+                        'cap' => $plan['dailyCap'] ?? BillingGate::DAILY_SEGMENT_CAP,
                     ])
                     : __('sms.gate.broadcastOverMonthly', [
                         'remaining' => $plan['effectiveRemaining'],
@@ -1367,12 +1472,6 @@ final class SmsService
                 ]),
                 $schoolId, $type, $sentBy, 'failed', $reason,
             );
-        }
-
-        $bodyByLang = [];
-        foreach ($normalized as $r) {
-            $lang = $r['language'];
-            $bodyByLang[$lang] ??= Templates::render($templateId, $variables, $lang);
         }
 
         // Anti-spam: split recipients into "ok to send" and "skip (already
@@ -1441,6 +1540,10 @@ final class SmsService
 
         $succeeded = 0;
         $failed = 0;
+        // Separate tally: $succeeded is messages (what the caller's toast
+        // reports), $succeededSegments is what we were billed and what
+        // the top-up ledger is denominated in.
+        $succeededSegments = 0;
 
         foreach ($byLang as $lang => $langRows) {
             $phones = array_column($langRows, 'recipient_phone');
@@ -1468,6 +1571,9 @@ final class SmsService
                     'error_message' => null,
                 ]);
                 $succeeded += count($langRows);
+                // Every row in a language group shares one body, so one
+                // segment count covers the group.
+                $succeededSegments += count($langRows) * Segments::count($body);
             } else {
                 SmsMessage::whereIn('id', $ids)->update([
                     'status' => 'failed',
@@ -1483,11 +1589,10 @@ final class SmsService
 
         // Charge any overage past the monthly cap to the school's top-up
         // balance. priorUsed is the monthlyUsed snapshot from the gate
-        // call at the top of this method — we billed N successful sends
-        // since then, so the helper figures out how many of those landed
-        // past the cap.
-        if (($plan['plan'] ?? null) !== 'trial' && isset($plan['monthlyUsed']) && $succeeded > 0) {
-            $this->chargeTopupOverage($schoolId, (int) $plan['monthlyUsed'], $succeeded);
+        // call at the top of this method — we billed N segments since
+        // then, so the helper figures out how many landed past the cap.
+        if (($plan['plan'] ?? null) !== 'trial' && isset($plan['monthlyUsed']) && $succeededSegments > 0) {
+            $this->chargeTopupOverage($schoolId, (int) $plan['monthlyUsed'], $succeededSegments);
         }
 
         return [
@@ -1612,8 +1717,11 @@ final class SmsService
         // sending it would overshoot the trial cap, the daily cap, or the
         // paid monthly+topup bucket. Logs each recipient as failed so the
         // SMS log explains why nobody got the message.
+        // Segments, not recipients — see the note in broadcast(). Each
+        // rendered row carries its own body here, so per-recipient
+        // personalisation is priced individually rather than averaged.
         $plan = BillingGate::status($schoolId);
-        $needed = $rendered->count();
+        $needed = Segments::total($rendered->pluck('body'));
 
         $trialOvershoot = ($plan['plan'] ?? null) === 'trial'
             && isset($plan['smsUsed'], $plan['smsCap'])
@@ -1637,7 +1745,7 @@ final class SmsService
                     ? __('sms.gate.broadcastOverDaily', [
                         'remaining' => $plan['dailyRemaining'],
                         'needed' => $needed,
-                        'cap' => $plan['dailyCap'] ?? BillingGate::DAILY_SMS_CAP,
+                        'cap' => $plan['dailyCap'] ?? BillingGate::DAILY_SEGMENT_CAP,
                     ])
                     : __('sms.gate.broadcastOverMonthly', [
                         'remaining' => $plan['effectiveRemaining'],
@@ -1734,16 +1842,20 @@ final class SmsService
                 'error_message' => null,
             ]);
             $succeeded = count($pendingIds);
+            // Personalised sends each carry their own body, so the billed
+            // total has to be summed per row rather than multiplied out.
+            $succeededSegments = Segments::total(array_column($items, 'body'));
         } else {
             SmsMessage::whereIn('id', $pendingIds)->update([
                 'status' => 'failed',
                 'error_message' => $result['error'] ?? 'unknown error',
             ]);
             $failed = count($pendingIds);
+            $succeededSegments = 0;
         }
 
-        if (($plan['plan'] ?? null) !== 'trial' && isset($plan['monthlyUsed']) && $succeeded > 0) {
-            $this->chargeTopupOverage($schoolId, (int) $plan['monthlyUsed'], $succeeded);
+        if (($plan['plan'] ?? null) !== 'trial' && isset($plan['monthlyUsed']) && $succeededSegments > 0) {
+            $this->chargeTopupOverage($schoolId, (int) $plan['monthlyUsed'], $succeededSegments);
         }
 
         $blocked = count($blockedRows);

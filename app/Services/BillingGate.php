@@ -35,42 +35,91 @@ final class BillingGate
     public const STATE_MISSING = 'missing';
 
     /**
-     * Trial SMS cap. Schools in trial can send at most this many SMS
-     * before they have to verify + subscribe. Sized to be enough to feel
-     * the product (a few attendance days, some grades, one announcement
-     * to a class) but not enough to free-ride at the founder's expense.
+     * Trial segment allowance. Schools in trial can send at most this
+     * many billed segments before they have to verify + subscribe.
+     *
+     * Every trial is unrecovered spend, so this is the per-signup
+     * exposure, and it is denominated in segments because segments are
+     * what AfroMessage invoices:
+     *
+     *   400 segments × 0.39675 ETB = 158.70 ETB per signup
+     *
+     * At the ~2 segments a normal Amharic template costs, that is about
+     * MESSAGE_ALLOWANCE_DIVISOR-worth of messages — roughly 200 — which
+     * covers the story the marketing copy promises: one grade run for a
+     * week (an attendance week, one class announcement, one grade round,
+     * a few parent notes). A school that spends it on twelve-segment
+     * announcements instead gets fewer messages, which is correct: the
+     * cost to us is the same either way.
+     *
+     * Public copy quotes the message-equivalent via trialMessageAllowance()
+     * and the `:cap` placeholder — see lang/*.json. Don't hardcode it.
      */
-    public const TRIAL_SMS_CAP = 300;
+    public const TRIAL_SEGMENT_CAP = 400;
 
     /**
-     * Monthly SMS cap for paid (non-trial) plans. Sized to cover daily
-     * attendance + grades + ~5 announcements/mo at any school size up to
-     * STUDENT_CAP (800). Schools that legitimately send more buy a top-up
-     * bundle — that's the upsell path, not a punishment.
+     * Monthly segment allowance for paid (non-trial) plans.
      *
-     * The cap is per *calendar* month. Resets at 00:00 on the 1st in
+     * This constant is the margin control, not a usage guess: the plan is
+     * one flat quarterly fee, so the allowance is the only thing standing
+     * between the price and an unbounded gateway bill. It is therefore
+     * derived from the price and a target gross margin.
+     *
+     *   plan price                     19,900 ETB / quarter
+     *   ÷ 3                          =  6,633 ETB / month of revenue
+     *   allowed SMS cost at 50% GM   =  3,317 ETB / month
+     *   ÷ 0.39675 ETB per segment    =  8,360 segments
+     *
+     * 8,000 holds ~52% gross margin for a school that empties the bucket
+     * every month — and unlike a message cap, that is a guarantee rather
+     * than an assumption about how long the messages are. The typical
+     * month measured across every send site (20 attendance days, two
+     * announcements, one grade round, fee reminders) is ~7,000 segments,
+     * leaving ~58%. The plan works out to 8.29 ETB per student per month
+     * at STUDENT_CAP.
+     *
+     * Counting rows here instead of segments was a real hole: an
+     * announcement composed at the validator's ceiling is twelve segments,
+     * so 4,000 such messages would have passed a 4,000-message cap while
+     * billing 19,044 ETB against 6,633 of revenue. One school-wide
+     * maximum-length announcement cost 3,808 ETB from a single click and
+     * consumed 20% of the old cap.
+     *
+     * Schools that legitimately send more buy a top-up bundle, which
+     * carries its own ~55% margin — that's the upsell path, not a
+     * punishment, and it is what keeps heavy users from being priced on
+     * the same flat fee as light ones.
+     *
+     * If you change the price, change this with it. The two are one
+     * decision; public copy quotes the message-equivalent via
+     * monthlyMessageAllowance() and the `:monthly` placeholder.
+     *
+     * Per *calendar* month. Resets at 00:00 on the 1st in
      * Africa/Addis_Ababa (matches school-billing-cycle convention).
      */
-    public const MONTHLY_SMS_CAP = 5000;
+    public const MONTHLY_SEGMENT_CAP = 8000;
 
     /**
-     * Daily SMS cap for paid plans — anti-runaway guard. The monthly
-     * average works out to ~227/day (5000/22 school days), but real
-     * usage is bursty: most days are quiet (just attendance, ~50 SMS)
-     * and announcement days spike to ~800 in a single click. A flat-
-     * average daily cap would refuse every broadcast.
+     * Daily segment ceiling for paid plans — anti-runaway guard. The
+     * monthly average works out to ~360 segments/day (8000/22 school
+     * days), but real usage is bursty: most days are quiet (just
+     * attendance, ~100 segments) and announcement days spike to 1,600 in
+     * a single click. A flat-average daily ceiling would refuse every
+     * broadcast.
      *
-     * 1,000 = one full broadcast (800 parents) + a typical attendance
-     * day (~40 absent) + headroom for a grade burst or fee reminders.
-     * Stops a runaway day (somebody sending the same announcement four
-     * times by mistake) from eating 30% of the monthly bucket before
-     * support notices.
+     * 2,000 = one full short broadcast (800 parents × 2 segments) + a
+     * typical attendance day (~40 absent × 2) + headroom for a grade
+     * burst or fee reminders. Stops a runaway day (somebody sending the
+     * same announcement four times by mistake) from eating a quarter of
+     * the monthly bucket before support notices — and now also stops a
+     * single very long announcement, which the old message-based ceiling
+     * waved straight through.
      *
      * Unlike the monthly cap, top-ups DO NOT extend this. The daily cap
      * is a hard ceiling per calendar day in Africa/Addis_Ababa — its
      * job is to bound damage, not to be a paywall.
      */
-    public const DAILY_SMS_CAP = 1000;
+    public const DAILY_SEGMENT_CAP = 2000;
 
     /**
      * Grace period after a paid plan's `current_period_end` during which
@@ -85,6 +134,52 @@ final class BillingGate
      * inside this many hours from now get the 1-day-left SMS reminder.
      */
     public const EXPIRING_SOON_HOURS = 36;
+
+    /**
+     * Allowances expressed in whole messages, for anything a school
+     * reads.
+     *
+     * The gates budget segments because that is what we are billed, but
+     * "segment" is a telecoms term no principal should have to learn.
+     * Public copy, the pricing page and the legal terms therefore quote
+     * the message-equivalent: the segment allowance divided by what a
+     * normal template costs (services.sms.avg_segments, 2 for Amharic).
+     *
+     * The number is honest for ordinary use and deliberately conservative
+     * for abuse — a school sending twelve-segment announcements gets
+     * fewer messages than advertised, which is the correct behaviour and
+     * why the copy says "up to".
+     */
+    public static function monthlyMessageAllowance(): int
+    {
+        return self::asMessages(self::MONTHLY_SEGMENT_CAP);
+    }
+
+    public static function dailyMessageAllowance(): int
+    {
+        return self::asMessages(self::DAILY_SEGMENT_CAP);
+    }
+
+    public static function trialMessageAllowance(): int
+    {
+        return self::asMessages(self::TRIAL_SEGMENT_CAP);
+    }
+
+    /**
+     * Convert any segment figure to the message-equivalent a school
+     * should see — top-up bundle sizes, remaining balances, allowances.
+     */
+    public static function segmentsToMessages(int $segments): int
+    {
+        return self::asMessages($segments);
+    }
+
+    private static function asMessages(int $segments): int
+    {
+        $per = max(1.0, (float) config('services.sms.avg_segments', 2));
+
+        return (int) floor($segments / $per);
+    }
 
     /**
      * Per-process memo of status() results, keyed by school_id. Avoids
@@ -162,14 +257,16 @@ final class BillingGate
             $ends = $school->trial_ends_at;
             $expired = $ends !== null && $ends->lessThanOrEqualTo($now);
 
-            // Trial SMS cap — count successful sends so far in trial; if
-            // we're over, treat the trial as inactive even when the date
-            // window is still open. This bounds the founder's exposure
-            // per signup at TRIAL_SMS_CAP × per-SMS rate.
-            $smsUsed = SmsMessage::where('school_id', $schoolId)
+            // Trial allowance — sum the billed segments sent so far in
+            // trial; if we're over, treat the trial as inactive even when
+            // the date window is still open. Summing `segments` rather
+            // than counting rows is what bounds the founder's exposure at
+            // TRIAL_SEGMENT_CAP × the per-segment rate: a row is not a
+            // fixed amount of money, a segment is.
+            $smsUsed = (int) SmsMessage::where('school_id', $schoolId)
                 ->whereIn('status', ['sent', 'delivered'])
-                ->count();
-            $smsExhausted = $smsUsed >= self::TRIAL_SMS_CAP;
+                ->sum('segments');
+            $smsExhausted = $smsUsed >= self::TRIAL_SEGMENT_CAP;
 
             $blocked = $expired || $smsExhausted;
 
@@ -180,7 +277,7 @@ final class BillingGate
                 'expiresAt' => $ends,
                 'daysLeft' => $ends ? max(0, (int) ceil($now->diffInSeconds($ends, false) / 86400)) : 0,
                 'smsUsed' => $smsUsed,
-                'smsCap' => self::TRIAL_SMS_CAP,
+                'smsCap' => self::TRIAL_SEGMENT_CAP,
                 'reason' => $smsExhausted
                     ? 'Trial SMS limit reached. Activate a plan to keep sending.'
                     : ($expired ? 'Trial has ended. Activate a plan to keep sending SMS.' : null),
@@ -216,27 +313,28 @@ final class BillingGate
             $monthStart = $localNow->copy()->startOfMonth();
             $dayStart = $localNow->copy()->startOfDay();
 
-            // One aggregate query for both windows. The previous version
-            // pulled every monthly billable row into PHP and counted them
-            // there — at MONTHLY_SMS_CAP (5,000), that meant materialising
-            // up to 5K rows per gate check on every SMS send. SUM(IF(...))
-            // pushes both counts into the SQL engine instead, which uses
-            // the (school_id, status) index and never leaves the DB.
+            // One aggregate query for both windows, summing billed
+            // segments rather than counting rows — see the note on
+            // MONTHLY_SEGMENT_CAP for why the distinction is the whole
+            // point of these buckets. Pushing both sums into SQL keeps
+            // the gate off the row set entirely; it uses the
+            // (school_id, status, created_at) index and never leaves
+            // the DB.
             $counts = DB::table('sms_messages')
                 ->where('school_id', $schoolId)
                 ->whereIn('status', ['sent', 'delivered'])
                 ->where('created_at', '>=', $monthStart)
                 ->selectRaw(
-                    'COUNT(*) AS monthly_used, '.
-                    'SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS daily_used',
+                    'SUM(segments) AS monthly_used, '.
+                    'SUM(CASE WHEN created_at >= ? THEN segments ELSE 0 END) AS daily_used',
                     [$dayStart]
                 )
                 ->first();
             $monthlyUsed = (int) ($counts->monthly_used ?? 0);
             $dailyUsed = (int) ($counts->daily_used ?? 0);
 
-            $monthlyRemaining = max(0, self::MONTHLY_SMS_CAP - $monthlyUsed);
-            $dailyRemaining = max(0, self::DAILY_SMS_CAP - $dailyUsed);
+            $monthlyRemaining = max(0, self::MONTHLY_SEGMENT_CAP - $monthlyUsed);
+            $dailyRemaining = max(0, self::DAILY_SEGMENT_CAP - $dailyUsed);
             $topupBalance = (int) ($school->sms_topup_balance ?? 0);
 
             // Effective remaining = (monthly bucket + top-up balance), but
@@ -261,10 +359,10 @@ final class BillingGate
                 'daysLeft' => max(0, (int) ceil($now->diffInSeconds($ends, false) / 86400)),
                 'inGracePeriod' => false,
                 'monthlyUsed' => $monthlyUsed,
-                'monthlyCap' => self::MONTHLY_SMS_CAP,
+                'monthlyCap' => self::MONTHLY_SEGMENT_CAP,
                 'monthlyRemaining' => $monthlyRemaining,
                 'dailyUsed' => $dailyUsed,
-                'dailyCap' => self::DAILY_SMS_CAP,
+                'dailyCap' => self::DAILY_SEGMENT_CAP,
                 'dailyRemaining' => $dailyRemaining,
                 'topupBalance' => $topupBalance,
                 'effectiveRemaining' => $effectiveRemaining,
