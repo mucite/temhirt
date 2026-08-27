@@ -36,6 +36,27 @@ class PricingCopyTest extends TestCase
             }
         }
 
+        // The SMS supplier's name belongs in the legal documents, which
+        // have to disclose sub-processors, and nowhere else — a school
+        // has no relationship with them, and naming them on a marketing
+        // page discloses the commercial arrangement for no reader benefit.
+        foreach (['/', '/am', '/school-sms-ethiopia', '/signup', '/login'] as $url) {
+            $this->assertStringNotContainsString(
+                'AfroMessage',
+                $this->get($url)->getContent(),
+                "supplier named on {$url}; use the neutral \"SMS gateway\" wording",
+            );
+        }
+
+        // ...and it must stay in the ones that are a compliance commitment.
+        foreach (['/terms', '/dpa'] as $url) {
+            $this->assertStringContainsString(
+                'AfroMessage',
+                $this->get($url)->getContent(),
+                "sub-processor must remain named on {$url}",
+            );
+        }
+
         $html = $this->get('/')->getContent();
         $this->assertStringContainsString(
             number_format((int) config('services.billing.school_price_etb')),
