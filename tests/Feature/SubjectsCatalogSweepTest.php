@@ -147,7 +147,7 @@ class SubjectsCatalogSweepTest extends TestCase
             'email' => 'newteacher@example.test',
             'name' => 'New Teacher',
             'role' => 'teacher',
-            'expires_at' => now()->addDays(14),
+            'expires_at' => now()->addHours((int) config('auth.invite_expiry_hours')),
             'assigned_classes' => json_encode([[
                 'class_id' => $ctx['class']->id,
                 'subjects' => ['Mathematics', 'Science'],

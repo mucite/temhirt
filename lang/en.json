@@ -1361,7 +1361,6 @@
   "tch.invite.creating": "Creating…",
   "tch.invite.ready": "Invite ready",
   "tch.invite.shareLink": "Share this link with",
-  "tch.invite.expiresIn": ". It expires in 14 days.",
   "tch.invite.shareWa": "Share on WhatsApp",
   "tch.invite.singleUse": "This invite is single-use. Once the teacher sets their password, the link stops working.",
   "tch.invite.done": "Done",

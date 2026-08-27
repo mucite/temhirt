@@ -864,7 +864,7 @@ class SettingsController extends Controller
             'name' => $data['name'],
             'role' => $data['role'] ?? 'teacher',
             'invited_by' => $me->id,
-            'expires_at' => now()->addDays(14),
+            'expires_at' => now()->addHours((int) config('auth.invite_expiry_hours')),
             'assigned_classes' => json_encode($structured),
         ]);
 

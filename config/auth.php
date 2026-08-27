@@ -28,4 +28,21 @@ return [
     // sensitive data (e.g. medical records). Bump to 120 if school
     // principals complain. Override via IDLE_MINUTES in .env.
     'idle_minutes' => (int) env('IDLE_MINUTES', 60),
+
+    // How long a teacher invite link stays usable.
+    //
+    // The link is a bearer credential: anyone holding it becomes a teacher
+    // at that school, with the roster and the SMS quota behind them. There
+    // is no second factor tying acceptance to the invited person, so the
+    // window IS the exposure — a link forwarded, screenshotted, or left in
+    // a chat thread stays live for exactly this long.
+    //
+    // 48 hours is enough for a principal to send it and a teacher to act
+    // on it the next working day, and short enough that a leaked link is
+    // usually dead before anyone finds it. It was 14 days, which is a
+    // fortnight of standing access to anyone who came across the URL.
+    //
+    // The invite list shows a real expiry date rather than a fixed phrase,
+    // so this needs no copy change — see tch.invite.expires.
+    'invite_expiry_hours' => (int) env('INVITE_EXPIRY_HOURS', 48),
 ];

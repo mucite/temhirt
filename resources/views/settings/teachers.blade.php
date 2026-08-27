@@ -233,8 +233,11 @@
               <div class="font-serif text-sm text-[var(--color-ink)]">
                 {{ $i->name }} <span class="text-[var(--color-ink-muted)]">{{ $i->email }}</span>
               </div>
+              {{-- date_time, not short: the window is 48 hours, so a
+                   bare date can't tell a principal whether the link has
+                   minutes or a day left on it. --}}
               <div class="text-sm text-[var(--color-ink-subtle)] mt-0.5">
-                {{ __('tch.invite.expires', ['date' => ec_date($i->expires_at, 'short')]) }}
+                {{ __('tch.invite.expires', ['date' => ec_date($i->expires_at, 'date_time')]) }}
               </div>
             </div>
             @if ($me->isPrincipal())

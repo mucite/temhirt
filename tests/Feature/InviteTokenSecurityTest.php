@@ -58,7 +58,7 @@ class InviteTokenSecurityTest extends TestCase
             'email' => 'hiwot@example.test',
             'name' => 'Hiwot Assefa',
             'role' => 'teacher',
-            'expires_at' => now()->addDays(14),
+            'expires_at' => now()->addHours((int) config('auth.invite_expiry_hours')),
             'assigned_classes' => json_encode([
                 ['class_id' => $class->id, 'subjects' => ['Mathematics'], 'is_primary' => true],
             ]),
@@ -207,6 +207,53 @@ class InviteTokenSecurityTest extends TestCase
         $this->assertSame('teacher', $user->role, 'role comes from the invite, not the form');
         $this->assertSame($schoolId, $user->school_id, 'school comes from the invite');
         $this->assertSame('Hiwot Assefa', $user->name);
+    }
+
+    /**
+     * The window is the exposure: nothing ties acceptance to the invited
+     * person, so a link that outlives its usefulness is standing access
+     * for whoever comes across it.
+     */
+    public function test_the_link_expires_in_the_configured_window(): void
+    {
+        $hours = (int) config('auth.invite_expiry_hours');
+        $this->assertSame(48, $hours, 'default window is 48 hours');
+
+        $ctx = $this->actingAsPrincipal();
+        $this->post('/settings/teachers/invite', [
+            'name' => 'Hiwot Assefa',
+            'email' => 'hiwot@example.test',
+            'role' => 'teacher',
+            'assignments' => [$ctx['class']->id => ['is_primary' => '1', 'subjects' => ['Mathematics']]],
+        ])->assertRedirect();
+
+        $invite = Invite::firstOrFail();
+        $this->assertEqualsWithDelta(
+            $hours,
+            now()->diffInHours($invite->expires_at, false),
+            1,
+            'issued invite should expire in the configured window',
+        );
+    }
+
+    /** An hour past the window, the link is dead. */
+    public function test_a_link_just_past_the_window_is_refused(): void
+    {
+        $hours = (int) config('auth.invite_expiry_hours');
+        ['token' => $token] = $this->seedInvite([
+            'expires_at' => now()->subHours(1),
+        ]);
+
+        $this->get('/join/'.$token)->assertOk()->assertSee(__('auth.join.expiredTitle'));
+        $this->post('/join/'.$token, ['password' => 'hunter2hunter2'])->assertSessionHas('error');
+        $this->assertSame(0, User::where('email', 'hiwot@example.test')->count());
+
+        // ...and comfortably inside it, still alive.
+        ['token' => $live] = $this->seedInvite([
+            'email' => 'second@example.test',
+            'expires_at' => now()->addHours($hours - 1),
+        ]);
+        $this->get('/join/'.$live)->assertOk()->assertSee('Hiwot Assefa');
     }
 
     /** A taken address gets a message, not a duplicate-key 500. */

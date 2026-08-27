@@ -64,6 +64,7 @@ below is yours to fill. Every value marked below is required for prod.
 | `SUPPORT_PHONE` | E.164 format, e.g., `+251911000000` |
 | `SESSION_DAYS` | `30` (or tighter for higher-stakes deploys) |
 | `IDLE_MINUTES` | `60` (humane for school admin; drop to `30` for tighter security) |
+| `INVITE_EXPIRY_HOURS` | `48` — how long a teacher invite link stays usable. It is a bearer credential with no second factor, so this window is the exposure |
 | `BILLING_SCHOOL_PRICE_ETB` | `19900` — quarterly school plan price (whole birr, inclusive of Chapa processing fee) |
 | `BILLING_TOPUP_1K_PRICE_ETB` | `1750` — one-time top-up bundle price (inclusive of Chapa fee) |
 | `BILLING_TRIAL_DAYS` | `14` — free-trial length for new schools |
