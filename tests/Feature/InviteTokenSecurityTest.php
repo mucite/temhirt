@@ -256,6 +256,53 @@ class InviteTokenSecurityTest extends TestCase
         $this->get('/join/'.$live)->assertOk()->assertSee('Hiwot Assefa');
     }
 
+    /**
+     * Shortening the window only helps if the links already in circulation
+     * come down too — those are the ones that have had time to be
+     * forwarded. The migration caps them; it must never lengthen one.
+     */
+    public function test_the_migration_caps_invites_issued_under_the_old_window(): void
+    {
+        $hours = (int) config('auth.invite_expiry_hours');
+
+        // Issued under the old 14-day window.
+        ['invite' => $stale] = $this->seedInvite(['expires_at' => now()->addDays(14)]);
+
+        // Already shorter than the window — must keep its own date.
+        ['invite' => $soon] = $this->seedInvite([
+            'email' => 'soon@example.test',
+            'expires_at' => now()->addHours(2),
+        ]);
+        $soonExpiry = $soon->expires_at;
+
+        // Dead rows are left alone whatever the column says.
+        ['invite' => $accepted] = $this->seedInvite([
+            'email' => 'accepted@example.test',
+            'expires_at' => now()->addDays(14),
+            'accepted_at' => now(),
+        ]);
+        $acceptedExpiry = $accepted->expires_at;
+
+        (require database_path('migrations/2026_08_27_000200_cap_pending_invite_expiry.php'))->up();
+
+        $this->assertEqualsWithDelta(
+            $hours,
+            now()->diffInHours($stale->fresh()->expires_at, false),
+            1,
+            'a 14-day invite should be capped to the current window',
+        );
+        $this->assertEquals(
+            $soonExpiry->timestamp,
+            $soon->fresh()->expires_at->timestamp,
+            'an invite expiring sooner must not be extended',
+        );
+        $this->assertEquals(
+            $acceptedExpiry->timestamp,
+            $accepted->fresh()->expires_at->timestamp,
+            'accepted invites are untouched',
+        );
+    }
+
     /** A taken address gets a message, not a duplicate-key 500. */
     public function test_duplicate_email_is_handled_gracefully(): void
     {
