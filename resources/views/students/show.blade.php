@@ -370,7 +370,9 @@
         @endforeach
       </div>
     </x-card>
-    {{-- Profile shows the 60 most recent days as a compact heatmap;
+    {{-- Profile shows the 60 most recent class days as a compact heatmap
+         — rows only exist for days attendance was taken, so this spans
+         roughly a term rather than 60 calendar days;
          the dedicated history page lays each day out row-per-day with
          the full date and status name, paginated. --}}
     <div class="mt-3 text-right">
