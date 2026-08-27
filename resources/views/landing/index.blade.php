@@ -358,18 +358,24 @@
     </div>
   </section>
 
-  {{-- ── Trust strip — quiet, single line ─────────────────── --}}
+  {{-- ── Trust strip — quiet, single line ───────────────────
+       A grid, not flex-wrap. With `justify-around` + `flex-wrap` the
+       four items only stayed on one line while their text happened to
+       fit: at 1440px the fourth wrapped and `justify-around` centred it
+       alone under the other three, which read as a layout bug. A grid
+       fixes the column count, so the breakpoints are 2-up then 4-up and
+       nothing can orphan regardless of how long a translation runs. --}}
   <section class="border-y border-[var(--color-border)] bg-[var(--color-elevated)]/50">
-    <div class="max-w-5xl mx-auto px-6 py-7 flex items-center justify-around gap-6 flex-wrap text-center">
+    <div class="max-w-5xl mx-auto px-6 py-7 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-6 text-center">
       @foreach ([
         ['stat' => __('landing.trust.amharic.stat'),  'desc' => __('landing.trust.amharic.desc')],
         ['stat' => __('landing.trust.noapp.stat'),    'desc' => __('landing.trust.noapp.desc')],
         ['stat' => __('landing.trust.pay.stat'),      'desc' => __('landing.trust.pay.desc')],
         ['stat' => __('landing.trust.ethio.stat'),    'desc' => __('landing.trust.ethio.desc')],
       ] as $t)
-        <div class="min-w-[120px]">
+        <div>
           <div class="font-serif text-base text-[var(--color-ink)]">{{ $t['stat'] }}</div>
-          <div class="text-sm text-[var(--color-ink-muted)] mt-0.5 leading-tight">{{ $t['desc'] }}</div>
+          <div class="text-sm text-[var(--color-ink-muted)] mt-0.5 leading-tight text-balance">{{ $t['desc'] }}</div>
         </div>
       @endforeach
     </div>
