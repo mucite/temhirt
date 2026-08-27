@@ -376,6 +376,16 @@ Artisan::command('school:verify {id} {--note=}', function (string $id) {
  * Reads MySQL's information_schema; works on MySQL 8 + MariaDB 10.6+.
  */
 Artisan::command('db:size', function () {
+    // information_schema is MySQL/MariaDB-only. Say so plainly rather
+    // than letting a local SQLite run surface a raw "no such table:
+    // information_schema.tables" QueryException.
+    $driver = DB::connection()->getDriverName();
+    if ($driver !== 'mysql') {
+        $this->warn("db:size reads MySQL's information_schema; this connection is '{$driver}'. Nothing to report.");
+
+        return;
+    }
+
     $db = DB::connection()->getDatabaseName();
     // `rows` is a reserved word in MySQL 8 — alias as `row_count` instead.
     $rows = DB::select('
