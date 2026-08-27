@@ -10,7 +10,17 @@
   $pageUrl     = \App\Support\Seo::route('guide.schoolSms');
   $pageTitle   = __('guide.meta.title').' · Temhirt by Easymaz';
   $description = __('guide.meta.description');
-  $price       = number_format((int) config('services.billing.school_price_etb', 11800));
+  $price       = number_format((int) config('services.billing.school_price_etb', 19900));
+  // One array of every plan number the copy quotes — see the same block
+  // in landing/index.blade.php for why these are not typed into the
+  // translation strings.
+  $planVars = [
+    'price'   => $price,
+    'topup'   => number_format((int) config('services.billing.topup_1k_price_etb', 1750)),
+    'cap'     => \App\Services\BillingGate::trialMessageAllowance(),
+    'monthly' => number_format(\App\Services\BillingGate::monthlyMessageAllowance()),
+    'daily'   => number_format(\App\Services\BillingGate::dailyMessageAllowance()),
+  ];
   $faq         = [1, 2, 3, 4, 5];
 @endphp
 <!doctype html>
@@ -54,7 +64,7 @@
         '@context' => 'https://schema.org', '@type' => 'FAQPage',
         'mainEntity' => array_map(fn ($i) => [
           '@type' => 'Question', 'name' => __("guide.faq.q{$i}"),
-          'acceptedAnswer' => ['@type' => 'Answer', 'text' => __("guide.faq.a{$i}")],
+          'acceptedAnswer' => ['@type' => 'Answer', 'text' => __("guide.faq.a{$i}", $planVars)],
         ], $faq),
       ],
       [
@@ -155,14 +165,14 @@
     {{-- ── Cost ────────────────────────────────────────────── --}}
     <section class="mb-12">
       <h2 class="font-serif text-2xl text-[var(--color-ink)] mb-4">{{ __('guide.s4.title') }}</h2>
-      <p class="text-[var(--color-ink)] leading-relaxed mb-4">{{ __('guide.s4.p1', ['price' => $price]) }}</p>
+      <p class="text-[var(--color-ink)] leading-relaxed mb-4">{{ __('guide.s4.p1', $planVars) }}</p>
       <p class="text-[var(--color-ink)] leading-relaxed">{{ __('guide.s4.p2') }}</p>
 
       <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
         @foreach ([1, 2, 3, 4] as $i)
           <div class="p-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]">
-            <div class="font-serif text-lg text-[var(--color-ink)]">{{ __("guide.s4.stat{$i}.value", ['price' => $price]) }}</div>
-            <div class="mt-1 text-sm text-[var(--color-ink-muted)]">{{ __("guide.s4.stat{$i}.label") }}</div>
+            <div class="font-serif text-lg text-[var(--color-ink)]">{{ __("guide.s4.stat{$i}.value", $planVars) }}</div>
+            <div class="mt-1 text-sm text-[var(--color-ink-muted)]">{{ __("guide.s4.stat{$i}.label", $planVars) }}</div>
           </div>
         @endforeach
       </div>
@@ -179,7 +189,7 @@
                          text-sm font-medium text-[var(--color-ink-muted)] flex items-center justify-center">{{ $i }}</span>
             <div>
               <div class="font-medium text-[var(--color-ink)]">{{ __("guide.s5.step{$i}.title") }}</div>
-              <p class="mt-1 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __("guide.s5.step{$i}.desc") }}</p>
+              <p class="mt-1 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __("guide.s5.step{$i}.desc", $planVars) }}</p>
             </div>
           </li>
         @endforeach
@@ -209,7 +219,7 @@
               <span>{{ __("guide.faq.q{$i}") }}</span>
               <span class="shrink-0 text-[var(--color-ink-subtle)] transition-transform group-open:rotate-45">+</span>
             </summary>
-            <p class="mt-3 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __("guide.faq.a{$i}") }}</p>
+            <p class="mt-3 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __("guide.faq.a{$i}", $planVars) }}</p>
           </details>
         @endforeach
       </div>
@@ -218,7 +228,7 @@
     {{-- ── CTA ─────────────────────────────────────────────── --}}
     <section class="p-6 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] text-center">
       <h2 class="font-serif text-2xl text-[var(--color-ink)]">{{ __('guide.cta.title') }}</h2>
-      <p class="mt-2 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __('guide.cta.body') }}</p>
+      <p class="mt-2 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __('guide.cta.body', $planVars) }}</p>
       <div class="mt-5 flex flex-wrap gap-3 justify-center">
         <a href="{{ route('register') }}"
            class="text-sm font-medium px-4 py-2 rounded-[var(--radius-sm)]

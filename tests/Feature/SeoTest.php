@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\AuthSchool;
+use App\Services\BillingGate;
 use App\Support\Seo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -109,13 +110,18 @@ class SeoTest extends TestCase
      */
     public function test_auth_pages_carry_localized_meta_and_social_tags(): void
     {
+        // The signup description quotes the enforced trial allowance via a
+        // :cap placeholder, so the expectation has to render the same
+        // replacements the view passes.
+        $replace = ['cap' => BillingGate::trialMessageAllowance()];
+
         foreach (['/signup' => 'auth.signup.meta.description', '/login' => 'auth.login.meta.description'] as $path => $key) {
             $response = $this->get($path);
 
             $response->assertOk();
             $response->assertSee('property="og:image"', false);
             $response->assertSee('name="twitter:card" content="summary_large_image"', false);
-            $response->assertSee('name="description" content="'.e(__($key)).'"', false);
+            $response->assertSee('name="description" content="'.e(__($key, $replace)).'"', false);
         }
     }
 

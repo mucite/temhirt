@@ -507,7 +507,7 @@
             <div>
               <span class="font-medium text-[var(--color-ink)]">{{ __('admin.schools.actionLog.action.'.$a->action) }}</span>
               @if (! empty($a->payload['credits']))
-                <span class="text-[var(--color-ink-muted)] tabular-nums">· +{{ number_format($a->payload['credits']) }} SMS</span>
+                <span class="text-[var(--color-ink-muted)] tabular-nums">· +{{ number_format($a->payload['credits']) }} seg</span>
               @endif
               @if (! empty($a->payload['days']))
                 <span class="text-[var(--color-ink-muted)] tabular-nums">· +{{ $a->payload['days'] }} days</span>

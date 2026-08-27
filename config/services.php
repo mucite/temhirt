@@ -30,8 +30,26 @@ return [
         // These come from the AfroMessage tier you're currently on; update
         // SMS_TIER in .env when you upgrade. Per-SMS rate is in birr,
         // pre-VAT. Daily cap is the gateway's hard cap on total sends.
+        //
+        // unit_cost_etb is the price of ONE BILLED SEGMENT, pre-VAT.
+        // 0.345 × 1.15 VAT = 0.39675 ETB, the live AfroMessage rate.
+        //
+        // avg_segments is now only a *display* conversion, not a billing
+        // input: every sms_messages row stores its own `segments` count
+        // (App\Sms\Segments), the caps budget SUM(segments), and cost
+        // readouts price the real total. What it still does is turn a
+        // segment allowance into the message-equivalent shown to schools
+        // — BillingGate::monthlyMessageAllowance() and friends — because
+        // "segment" is a telecoms term no principal should have to learn.
+        //
+        // 2 is the measured average across every send site for a normal
+        // Amharic template mix (UCS-2: 70 characters per segment, 67 once
+        // multipart, and every parent-facing template but announce_general
+        // is longer than that). Changing it changes advertised message
+        // counts — not what is enforced, and not what anything costs.
         'tier' => env('SMS_TIER', 'small'),         // small | medium | enterprise
-        'unit_cost_etb' => (float) env('SMS_UNIT_COST_ETB', 0.1725),
+        'unit_cost_etb' => (float) env('SMS_UNIT_COST_ETB', 0.345),
+        'avg_segments' => (float) env('SMS_AVG_SEGMENTS', 2),
         'plan_fee_etb' => (float) env('SMS_PLAN_FEE_ETB', 1999),
         'daily_cap' => (int) env('SMS_DAILY_CAP', 1000),
         'vat_pct' => (float) env('SMS_VAT_PCT', 15),
@@ -40,6 +58,15 @@ return [
         // 'skipped' with an after-hours reason and never reaches the
         // gateway. Times are Africa/Addis_Ababa "HH:MM" — string compare
         // works because that format is lexicographically ordered.
+        // How long the SMS audit log keeps each row before the daily
+        // prune deletes it. This is a PUBLISHED commitment, not just an
+        // operational knob: the Privacy Policy and the DPA both quote it
+        // (via the :retention placeholder), so changing it changes what
+        // we tell schools. Keep the two in step — a policy promising
+        // longer retention than the prune actually honours is the failure
+        // mode this centralisation exists to prevent.
+        'retention_days' => (int) env('SMS_RETENTION_DAYS', 90),
+
         'send_window_start' => env('SMS_SEND_START_TIME', '06:00'),
         'send_window_end' => env('SMS_SEND_END_TIME', '21:00'),
 
@@ -94,8 +121,41 @@ return [
     // advertised. Change the value in .env and rerun
     // `php artisan config:cache` on the host (or just clear the cache).
     'billing' => [
-        'school_price_etb' => (int) env('BILLING_SCHOOL_PRICE_ETB', 11800),
-        'topup_1k_price_etb' => (int) env('BILLING_TOPUP_1K_PRICE_ETB', 850),
+        // Priced against the real AfroMessage rate (0.39675 ETB per
+        // segment, VAT-in) and the two-segments-per-message reality of
+        // Amharic. Worst case is a school that empties its monthly
+        // allowance every month:
+        //
+        //   BillingGate::MONTHLY_SEGMENT_CAP       8,000 segments/month
+        //   × 0.39675 ETB/segment              = 3,174.00 ETB/month
+        //   × 3 months                         = 9,522.00 ETB/quarter
+        //   against 19,900 of revenue          =   ~52% gross margin
+        //
+        // That is a floor, not an estimate: the allowance is enforced in
+        // the same unit we are billed in, so no message length can push
+        // the bill past it. A typical month — ~3,450 messages at the
+        // measured ~2.03 segments each, i.e. ~7,000 segments — leaves
+        // ~58%.
+        //
+        // Price and MONTHLY_SEGMENT_CAP are one decision, not two — the cap
+        // is what bounds the gateway bill on a flat fee, so it is derived
+        // from this number and the target margin. Change one, change the
+        // other; the derivation lives on BillingGate::MONTHLY_SEGMENT_CAP.
+        //
+        // For the school, 19,900/quarter at STUDENT_CAP (800) is 8.29 ETB
+        // per student per month, covering every teacher and class.
+        //
+        // The old 11,800 was set when unit_cost_etb was 0.1725 and nothing
+        // counted segments — a cost model 4× too cheap, under which a
+        // school using its full cap cost more in SMS than it paid.
+        'school_price_etb' => (int) env('BILLING_SCHOOL_PRICE_ETB', 19900),
+        // Sold as 1,000 messages, credited as 2,000 segments ≈ 793.50 ETB
+        // of gateway cost, so ~55% margin. This is the release valve for a
+        // school that empties its monthly allowance: buy segments, keep
+        // sending, still bounded by the daily ceiling. The old 850 left 7%
+        // before Chapa's fee — a top-up that sold at a loss the moment
+        // anyone sent a long note.
+        'topup_1k_price_etb' => (int) env('BILLING_TOPUP_1K_PRICE_ETB', 1750),
         // Trial length in days. New schools (signup, admin-created,
         // demo-seeded) get this many days of trial. Change in .env to
         // run a longer-trial promo or tighten the founder's exposure.

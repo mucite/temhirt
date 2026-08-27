@@ -33,4 +33,10 @@ parameters:
     #   ./vendor/bin/phpstan analyse --generate-baseline phpstan-baseline.neon
 
     # Treat any PHP error reporting (E_DEPRECATED etc.) as analysis findings.
+    #
+    # NOTE: flipping this to true reports ~25 stale ignore entries and
+    # @phpstan-ignore comments across tests/ whose underlying errors no
+    # longer occur. Worth a dedicated cleanup — while it is false, a fixed
+    # bug can leave its baseline entry behind indefinitely (fourteen such
+    # entries had accumulated for BillingGate::status() offsets alone).
     reportUnmatchedIgnoredErrors: false

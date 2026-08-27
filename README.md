@@ -91,8 +91,8 @@ Once one is live, `schedule:run` invokes the registered tasks: `drain-queue` (1 
 
 | Key | Default | What it controls |
 |---|---|---|
-| `BILLING_SCHOOL_PRICE_ETB` | `11800` | Quarter price (inclusive of Chapa fee) — propagates to Chapa checkout, landing tile, legal terms, SEO meta |
-| `BILLING_TOPUP_1K_PRICE_ETB` | `850` | Top-up bundle price (inclusive of Chapa fee) |
+| `BILLING_SCHOOL_PRICE_ETB` | `19900` | Quarter price (inclusive of Chapa fee) — propagates to Chapa checkout, landing tile, legal terms, SEO meta |
+| `BILLING_TOPUP_1K_PRICE_ETB` | `1750` | Top-up bundle price (inclusive of Chapa fee). Sold as 1,000 messages, credited as 2,000 SMS segments |
 | `SMS_SENDER` | _(unset)_ | Platform-default sender ID handed to AfroMessage when no per-school override is set. The admin UI on `/admin/schools` overrides this without touching `.env` (writes to the internal `platform-admin` school row's `sms_sender`); `SMS_SENDER` is the env-driven fallback. **If null at every layer, SmsService refuses every send with `sms.error.senderNotAllocated` instead of letting AfroMessage reject it generically.** |
 | `CHAPA_SANDBOX_SECRET_KEY` | _(unset)_ | When set, schools admin-flagged `chapa_sandbox=true` route checkouts through Chapa's TEST keys for sales demos. Production schools never touch these. Pair with `CHAPA_SANDBOX_WEBHOOK_SECRET`. |
 | `SMS_URGENT_MIN_INTERVAL_MINUTES` | `10` | Cooldown between urgent per-student SMS sends from the same school. Urgent bypasses the 06:00–21:00 quiet window + per-recipient daily cap, so the rate limit is the abuse guardrail. |

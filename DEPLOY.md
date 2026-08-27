@@ -56,19 +56,21 @@ below is yours to fill. Every value marked below is required for prod.
 | `SMS_API_KEY` | live AfroMessage API key (JWT — identifier is embedded) |
 | `SMS_SENDER` | your registered sender ID (e.g., `TEMHIRT`) |
 | `SMS_TIER` | `small` / `medium` / `enterprise` (current AfroMessage plan) |
+| `SMS_UNIT_COST_ETB` | `0.345` — price of one billed *segment*, pre-VAT (×1.15 = 0.39675 live rate) |
+| `SMS_AVG_SEGMENTS` | `2` — **display only**. Billing reads the per-row `segments` column; this just converts a segment allowance into the message count quoted to schools |
 | `CHAPA_SECRET_KEY` | live Chapa secret (`CHASECK-...`, NOT `CHASECK_TEST-...`) |
 | `CHAPA_WEBHOOK_SECRET` | live Chapa webhook secret |
 | `SUPPORT_EMAIL` | a real inbox you check (default `info@easymaz.com`) |
 | `SUPPORT_PHONE` | E.164 format, e.g., `+251911000000` |
 | `SESSION_DAYS` | `30` (or tighter for higher-stakes deploys) |
 | `IDLE_MINUTES` | `60` (humane for school admin; drop to `30` for tighter security) |
-| `BILLING_SCHOOL_PRICE_ETB` | `11800` — quarterly school plan price (whole birr, inclusive of Chapa processing fee) |
-| `BILLING_TOPUP_1K_PRICE_ETB` | `850` — one-time top-up bundle price (inclusive of Chapa fee) |
+| `BILLING_SCHOOL_PRICE_ETB` | `19900` — quarterly school plan price (whole birr, inclusive of Chapa processing fee) |
+| `BILLING_TOPUP_1K_PRICE_ETB` | `1750` — one-time top-up bundle price (inclusive of Chapa fee) |
 | `BILLING_TRIAL_DAYS` | `14` — free-trial length for new schools |
 | `SMS_SEND_START_TIME` | `06:00` — daily SMS window start (Addis Ababa) |
 | `SMS_SEND_END_TIME` | `21:00` — daily SMS window end |
 | `SMS_EVENING_PUSH_TIME` | `17:00` — grade + teacher-note SMS hold until this hour so parents read them when the student is home |
-| `SMS_RETENTION_DAYS` | `365` — how long the SMS audit log keeps each row |
+| `SMS_RETENTION_DAYS` | `90` — how long the SMS audit log keeps each row. Quoted verbatim in the Privacy Policy and DPA, so changing it changes what schools are told |
 | `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` | first-seed super-admin (see §5); set before the first deploy or you get the `info@easymaz.com / changeme123` default |
 | `INDEXNOW_KEY` | 32-char hex, see §2.1 (`f84766e3…` is the value generated for local dev; generate a fresh one for prod) |
 
@@ -249,11 +251,16 @@ shared cache lock, which is another reason `CACHE_STORE` must be
 
 ## 7. Storage retention
 
-**SMS log auto-prunes after 365 days by default.** `sms_messages` is the
+**SMS log auto-prunes after 90 days by default.** `sms_messages` is the
 fastest-growing table (one row per recipient per send). At ~1,900
-SMS/school/month, 12 months × 10 schools is ~228K rows ≈ ~80 MB.
+SMS/school/month, 90 days × 10 schools is ~57K rows ≈ ~20 MB.
 
-Configurable via `SMS_RETENTION_DAYS` (default 365). The prune runs daily
+The retention window is quoted verbatim to schools in the Privacy Policy
+and the DPA, both of which read it from `services.sms.retention_days`.
+Changing the env var changes the published commitment — that is
+deliberate, so the two can't drift apart.
+
+Configurable via `SMS_RETENTION_DAYS` (default 90). The prune runs daily
 at 03:00 Africa/Addis_Ababa and chunk-deletes (5,000 rows/pass) so a
 first run on a year of legacy data doesn't lock the table.
 

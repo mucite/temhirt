@@ -8,6 +8,7 @@ use App\Models\SmsMessage;
 use App\Models\Subscription;
 use App\Services\BillingGate;
 use App\Services\ChapaService;
+use App\Services\SmsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -19,6 +20,13 @@ use Illuminate\Support\Facades\DB;
  */
 class DashboardController extends Controller
 {
+    /**
+     * Expected billed segments/month for one school at
+     * App\Models\School::STUDENT_CAP, used by the break-even model. See
+     * the derivation at the call site.
+     */
+    private const TYPICAL_MONTHLY_SEGMENTS_PER_SCHOOL = 7000;
+
     public function index(Request $request)
     {
         $now = now();
@@ -75,25 +83,28 @@ class DashboardController extends Controller
         $mrr = $paidActive * ($plan['price'] / max(1, $plan['cadenceMonths']));
 
         // ── SMS economics ──────────────────────────────────
-        // `count(sent + delivered)` is what AfroMessage actually bills us
-        // for. Pending and failed don't cost money.
-        $smsUnit = (float) config('services.sms.unit_cost_etb', 0.1725);
+        // Everything here is in billed SEGMENTS, which is the unit
+        // AfroMessage invoices: Amharic is UCS-2, so almost every
+        // template spans two segments and a long announcement spans
+        // twelve. Every row stores its own count, so these sums are the
+        // real bill rather than a row count times an average.
+        // sent + delivered only — pending and failed don't cost money.
 
-        $smsThisMonthAll = SmsMessage::where('created_at', '>=', $startOfMonth)
-            ->whereIn('status', ['sent', 'delivered'])->count();
+        $smsThisMonthAll = (int) SmsMessage::where('created_at', '>=', $startOfMonth)
+            ->whereIn('status', ['sent', 'delivered'])->sum('segments');
 
-        // Trial burn: SMS sent BY trial schools this month. Join through
-        // schools so we don't double-count by sender role.
-        $smsThisMonthTrial = SmsMessage::join('schools', 'schools.id', '=', 'sms_messages.school_id')
+        // Trial burn: segments sent BY trial schools this month. Join
+        // through schools so we don't double-count by sender role.
+        $smsThisMonthTrial = (int) SmsMessage::join('schools', 'schools.id', '=', 'sms_messages.school_id')
             ->where('schools.plan', 'trial')
             ->where('sms_messages.created_at', '>=', $startOfMonth)
             ->whereIn('sms_messages.status', ['sent', 'delivered'])
-            ->count();
+            ->sum('sms_messages.segments');
         $smsThisMonthPaid = $smsThisMonthAll - $smsThisMonthTrial;
 
-        $afroSpendMonth = round($smsThisMonthAll * $smsUnit * $vat, 2);
-        $trialBurnMonth = round($smsThisMonthTrial * $smsUnit * $vat, 2);
-        $paidCogsMonth = round($smsThisMonthPaid * $smsUnit * $vat, 2);
+        $afroSpendMonth = SmsService::costEtbForSegments($smsThisMonthAll);
+        $trialBurnMonth = SmsService::costEtbForSegments($smsThisMonthTrial);
+        $paidCogsMonth = SmsService::costEtbForSegments($smsThisMonthPaid);
 
         // Net margin (rough) for the month: revenue − AfroMessage SMS −
         // AfroMessage plan fee − hosting. Excludes Chapa fees and your time.
@@ -105,27 +116,57 @@ class DashboardController extends Controller
         // Per-month: revenue, SMS cost, fixed costs (plan + hosting), net.
         // Six months is the right window — enough to see a trend, short
         // enough to fit on screen as a small SVG chart.
-        $curve = [];
+        // Two queries, not twelve. The previous shape ran a SUM plus a
+        // COUNT inside the month loop — six round-trips each, and the
+        // sms_messages COUNT scans six months of the largest table in
+        // the schema one month at a time. Both collapse into a single
+        // scan over the whole six-month window with one CASE-WHEN
+        // bucket per month. CASE WHEN is portable across MySQL (prod)
+        // and SQLite (tests); DATE_FORMAT/strftime are not.
+        $months = [];
         for ($i = 5; $i >= 0; $i--) {
             $monthStart = $now->copy()->subMonths($i)->startOfMonth();
-            $monthEnd = $monthStart->copy()->endOfMonth();
+            $months[] = ['start' => $monthStart, 'end' => $monthStart->copy()->endOfMonth()];
+        }
+        $windowStart = $months[0]['start'];
+        $windowEnd = $months[5]['end'];
 
-            $revGross = (float) Subscription::where('status', 'paid')
-                ->whereBetween('paid_at', [$monthStart, $monthEnd])
-                ->sum('amount');
-            $rev = round($revGross / $vat, 2);
+        $bucketSql = [];
+        $bucketBindings = [];
+        foreach ($months as $idx => $m) {
+            $bucketSql[] = "SUM(CASE WHEN %s BETWEEN ? AND ? THEN %s ELSE 0 END) AS m{$idx}";
+            $bucketBindings[] = $m['start'];
+            $bucketBindings[] = $m['end'];
+        }
 
-            $smsCount = (int) SmsMessage::whereBetween('created_at', [$monthStart, $monthEnd])
-                ->whereIn('status', ['sent', 'delivered'])
-                ->count();
-            $smsCost = round($smsCount * $smsUnit * $vat, 2);
+        $revRow = Subscription::where('status', 'paid')
+            ->whereBetween('paid_at', [$windowStart, $windowEnd])
+            ->selectRaw(
+                implode(', ', array_map(fn ($f) => sprintf($f, 'paid_at', 'amount'), $bucketSql)),
+                $bucketBindings,
+            )
+            ->first();
+
+        $smsRow = SmsMessage::whereIn('status', ['sent', 'delivered'])
+            ->whereBetween('created_at', [$windowStart, $windowEnd])
+            ->selectRaw(
+                implode(', ', array_map(fn ($f) => sprintf($f, 'created_at', 'segments'), $bucketSql)),
+                $bucketBindings,
+            )
+            ->first();
+
+        $curve = [];
+        foreach ($months as $idx => $m) {
+            $key = 'm'.$idx;
+            $rev = round(((float) ($revRow->{$key} ?? 0)) / $vat, 2);
+            $smsCost = SmsService::costEtbForSegments((int) ($smsRow->{$key} ?? 0));
 
             $fixed = $planFeeWithVat + $hostingFee;
             $net = round($rev - $smsCost - $fixed, 2);
 
             $curve[] = [
-                'label' => $monthStart->format('M'),
-                'date' => $monthStart->format('Y-m'),
+                'label' => $m['start']->format('M'),
+                'date' => $m['start']->format('Y-m'),
                 'revenue' => $rev,
                 'smsCost' => $smsCost,
                 'fixed' => $fixed,
@@ -136,10 +177,21 @@ class DashboardController extends Controller
 
         // Schools-to-break-even: how many paying schools cover the fixed
         // costs (AfroMessage plan + hosting) plus their own variable SMS
-        // cost. ~2K SMS/school/month is the volume estimate from the
-        // retention comment in routes/console.php.
+        // cost.
+        //
+        // The volume estimate is a school at App\Models\School::STUDENT_CAP
+        // (800) in a normal month, walked site by site: 20 attendance days
+        // at ~5% absence (800 messages), two school-wide announcements
+        // (1,600), one grade round (800 — GradesController sends one
+        // bundled SMS per student regardless of subject count), fee
+        // reminders on the overdue tail (120), ad-hoc parent notes (~100)
+        // and a handful of welcome/OTP/admin sends ≈ 3,450 messages, which
+        // at the measured ~2.03 segments each is ~7,000 segments. That
+        // sits under BillingGate::MONTHLY_SEGMENT_CAP, which is a ceiling
+        // rather than a forecast — break-even computed at the cap would
+        // flatter nobody.
         $perSchoolMrr = $plan['price'] / max(1, $plan['cadenceMonths']);
-        $perSchoolSmsCost = 2000 * $smsUnit * $vat;
+        $perSchoolSmsCost = SmsService::costEtbForSegments(self::TYPICAL_MONTHLY_SEGMENTS_PER_SCHOOL);
         $contributionPerSchool = max(1, $perSchoolMrr - $perSchoolSmsCost);
         $fixedTotal = $planFeeWithVat + $hostingFee;
         $breakEvenSchools = (int) ceil($fixedTotal / $contributionPerSchool);
@@ -158,14 +210,16 @@ class DashboardController extends Controller
             ->where('plan', '!=', 'trial')
             ->pluck('id');
 
-        // Single grouped query: monthlyUsed + dailyUsed per paid school.
+        // Single grouped query: monthlyUsed + dailyUsed per paid school,
+        // both in billed segments so they line up with the segment caps
+        // these percentages are drawn against.
         // CASE WHEN is portable across MySQL and SQLite (CI/tests).
         $usageRows = SmsMessage::whereIn('school_id', $paidSchoolIds)
             ->whereIn('status', ['sent', 'delivered'])
             ->where('created_at', '>=', $localMonthStart)
             ->selectRaw('school_id,
-                         count(*) as monthly_used,
-                         SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as daily_used',
+                         sum(segments) as monthly_used,
+                         SUM(CASE WHEN created_at >= ? THEN segments ELSE 0 END) as daily_used',
                 [$localDayStart])
             ->groupBy('school_id')
             ->get()
@@ -183,15 +237,15 @@ class DashboardController extends Controller
                     'id' => $s->id,
                     'name' => $s->name,
                     'monthlyUsed' => $monthlyUsed,
-                    'monthlyCap' => BillingGate::MONTHLY_SMS_CAP,
-                    'monthlyPct' => (int) round(($monthlyUsed / BillingGate::MONTHLY_SMS_CAP) * 100),
+                    'monthlyCap' => BillingGate::MONTHLY_SEGMENT_CAP,
+                    'monthlyPct' => (int) round(($monthlyUsed / BillingGate::MONTHLY_SEGMENT_CAP) * 100),
                     'dailyUsed' => $dailyUsed,
-                    'dailyCap' => BillingGate::DAILY_SMS_CAP,
-                    'dailyPct' => (int) round(($dailyUsed / BillingGate::DAILY_SMS_CAP) * 100),
+                    'dailyCap' => BillingGate::DAILY_SEGMENT_CAP,
+                    'dailyPct' => (int) round(($dailyUsed / BillingGate::DAILY_SEGMENT_CAP) * 100),
                     'topupBalance' => (int) ($s->sms_topup_balance ?? 0),
                     'topupAt' => $s->topup_purchased_at,
-                    'dailyExhausted' => $dailyUsed >= BillingGate::DAILY_SMS_CAP,
-                    'monthlyExhausted' => $monthlyUsed >= BillingGate::MONTHLY_SMS_CAP,
+                    'dailyExhausted' => $dailyUsed >= BillingGate::DAILY_SEGMENT_CAP,
+                    'monthlyExhausted' => $monthlyUsed >= BillingGate::MONTHLY_SEGMENT_CAP,
                 ];
             })
             ->sortByDesc('monthlyPct')   // worst first — that's what needs eyes

@@ -303,9 +303,9 @@
                             : ($s->monthly_sms_pct >= 80  ? 'text-[var(--color-warning)]' : '');
                 @endphp
                 <span class="tabular-nums {{ $smsColor }}">
-                  {{ number_format($s->monthly_sms_used) }}/{{ number_format(\App\Services\BillingGate::MONTHLY_SMS_CAP) }} SMS
+                  {{ number_format($s->monthly_sms_used) }}/{{ number_format(\App\Services\BillingGate::MONTHLY_SEGMENT_CAP) }} seg
                   @if (($s->sms_topup_balance ?? 0) > 0)
-                    <span class="text-[var(--color-ink-faint)]">+ {{ number_format($s->sms_topup_balance) }} top-up</span>
+                    <span class="text-[var(--color-ink-faint)]">+ {{ number_format($s->sms_topup_balance) }} seg top-up</span>
                   @endif
                 </span>
               @endif

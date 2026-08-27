@@ -36,7 +36,7 @@
     <x-card class="mb-4 border-[var(--color-success)]/30 bg-[var(--color-success-bg)]">
       <div class="text-sm text-[var(--color-success)]">
         ✓ {{ __('bill.topup.justCredited', [
-        'credits' => number_format(ChapaService::plans()['topup_1k']['smsCredits'] ?? 0),
+        'credits' => number_format(\App\Services\BillingGate::segmentsToMessages((int) (ChapaService::plans()['topup_1k']['smsCredits'] ?? 0))),
       ]) }}
       </div>
     </x-card>
@@ -110,10 +110,17 @@
        the subscription, and bundling them confuses principals. --}}
   @if (! empty($topupPlan) && in_array($status['state'] ?? '', ['paid_active', 'paid_monthly_exhausted', 'paid_grace']))
     @php
-      $monthlyUsed = (int) ($status['monthlyUsed'] ?? 0);
-      $monthlyCap  = (int) ($status['monthlyCap'] ?? 0);
-      $balance     = (int) ($status['topupBalance'] ?? 0);
-      $usagePct    = $monthlyCap > 0 ? (int) round(($monthlyUsed / $monthlyCap) * 100) : 0;
+      // The gate budgets billed segments; a principal thinks in
+      // messages. Show the message-equivalent everywhere on this card
+      // and keep the percentage on the raw segment figures so the bar
+      // matches what actually gets enforced.
+      $usedSegments = (int) ($status['monthlyUsed'] ?? 0);
+      $capSegments  = (int) ($status['monthlyCap'] ?? 0);
+      $balSegments  = (int) ($status['topupBalance'] ?? 0);
+      $monthlyUsed = \App\Services\BillingGate::segmentsToMessages($usedSegments);
+      $monthlyCap  = \App\Services\BillingGate::segmentsToMessages($capSegments);
+      $balance     = \App\Services\BillingGate::segmentsToMessages($balSegments);
+      $usagePct    = $capSegments > 0 ? (int) round(($usedSegments / $capSegments) * 100) : 0;
       $highUsage   = $usagePct >= 80 || $status['state'] === 'paid_monthly_exhausted';
     @endphp
     <x-card padding="lg" class="mb-4 {{ $highUsage ? 'border-[var(--color-warning)]/30' : '' }}">
@@ -141,7 +148,7 @@
                   :variant="$highUsage ? 'primary' : 'secondary'"
                   :disabled="! $checkoutOk">
           {{ __('bill.topup.cta', [
-            'credits' => number_format($topupPlan['smsCredits'] ?? 0),
+            'credits' => number_format(\App\Services\BillingGate::segmentsToMessages((int) ($topupPlan['smsCredits'] ?? 0))),
             'amount'  => number_format($topupPlan['price']),
           ]) }}
         </x-button>

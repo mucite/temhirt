@@ -706,7 +706,7 @@ class SmsServiceTest extends TestCase
         // 1000 already-sent rows TODAY → dailyRemaining = 0 →
         // effectiveRemaining = min(0, monthlyRemaining + topup) = 0 →
         // active = false, state = paid_monthly_exhausted.
-        $this->seedTodaysSentRows($s->id, BillingGate::DAILY_SMS_CAP);
+        $this->seedTodaysSentRows($s->id, BillingGate::DAILY_SEGMENT_CAP);
         $rowIds = $this->seedDueScheduledRows($s->id, 4);
         BillingGate::flush();
 

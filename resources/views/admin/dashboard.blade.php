@@ -226,9 +226,11 @@
   </x-card>
 </section>
 
-{{-- SMS caps & top-ups. Per-school view of who's pressing the 1,000/day
-     and 5,000/month limits. Sorted worst-first; rows with ≥ 80% monthly
-     are tinted red so the founder spots them at a glance. --}}
+{{-- SMS caps & top-ups. Per-school view of who's pressing the daily and
+     monthly SMS-*segment* limits (BillingGate::DAILY_SEGMENT_CAP /
+     MONTHLY_SEGMENT_CAP — segments, because that is the unit AfroMessage
+     bills). Sorted worst-first; rows with ≥ 80% monthly are tinted red so
+     the founder spots them at a glance. --}}
 <section class="mb-6">
   <h2 class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">{{ __('admin.dashboard.caps.title') }}</h2>
 
@@ -249,7 +251,7 @@
       </div>
       <div>
         <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('admin.dashboard.caps.topupBalanceTotal') }}</div>
-        <div class="font-serif text-2xl tabular-nums leading-none text-[var(--color-ink)]">{{ number_format($topupBalanceTotal) }} <span class="text-sm text-[var(--color-ink-muted)]">SMS</span></div>
+        <div class="font-serif text-2xl tabular-nums leading-none text-[var(--color-ink)]">{{ number_format($topupBalanceTotal) }} <span class="text-sm text-[var(--color-ink-muted)]">seg</span></div>
       </div>
     </div>
   </x-card>
@@ -257,7 +259,10 @@
   {{-- Per-school cap pressure table --}}
   <x-card>
     <div class="px-5 pt-4 pb-2 text-xs text-[var(--color-ink-muted)]">
-      {{ __('admin.dashboard.caps.subtitle') }}
+      {{ __('admin.dashboard.caps.subtitle', [
+        'daily'   => number_format(\App\Services\BillingGate::DAILY_SEGMENT_CAP),
+        'monthly' => number_format(\App\Services\BillingGate::MONTHLY_SEGMENT_CAP),
+      ]) }}
     </div>
     @if ($capPressure->isEmpty())
       <div class="px-5 py-8 text-sm text-[var(--color-ink-subtle)] text-center">

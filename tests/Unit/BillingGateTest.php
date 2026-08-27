@@ -78,13 +78,13 @@ class BillingGateTest extends TestCase
         $this->assertTrue($r['active']);
         $this->assertSame(BillingGate::STATE_TRIAL_ACTIVE, $r['state']);
         $this->assertSame(5, $r['smsUsed']);
-        $this->assertSame(BillingGate::TRIAL_SMS_CAP, $r['smsCap']);
+        $this->assertSame(BillingGate::TRIAL_SEGMENT_CAP, $r['smsCap']);
     }
 
     public function test_trial_blocked_when_sms_cap_hit(): void
     {
         $s = $this->makeSchool(['plan' => 'trial', 'trial_ends_at' => now()->addDays(7)]);
-        $this->logSms($s, BillingGate::TRIAL_SMS_CAP, 'sent');
+        $this->logSms($s, BillingGate::TRIAL_SEGMENT_CAP, 'sent');
 
         $r = BillingGate::status($s->id);
         $this->assertFalse($r['active'], 'trial should block once SMS cap is reached');
@@ -114,7 +114,7 @@ class BillingGateTest extends TestCase
         $this->assertSame(BillingGate::STATE_PAID_ACTIVE, $r['state']);
         $this->assertSame(100, $r['monthlyUsed']);
         $this->assertSame(100, $r['dailyUsed']);
-        $this->assertSame(BillingGate::MONTHLY_SMS_CAP - 100, $r['monthlyRemaining']);
+        $this->assertSame(BillingGate::MONTHLY_SEGMENT_CAP - 100, $r['monthlyRemaining']);
     }
 
     public function test_paid_topup_extends_effective_remaining(): void
@@ -124,19 +124,23 @@ class BillingGateTest extends TestCase
             'plan' => 'standard',
             'trial_ends_at' => null,
             'current_period_end' => now()->addDays(20),
-            'sms_topup_balance' => 1000,
+            // Deliberately larger than the daily ceiling so the daily
+            // ceiling is what binds below. When this balance was equal to
+            // the daily cap the assertion passed either way and stopped
+            // testing anything.
+            'sms_topup_balance' => BillingGate::DAILY_SEGMENT_CAP + 1000,
         ]);
         // Burn the entire monthly bucket on PREVIOUS days so the daily
         // cap doesn't double-bind. The topup is what should keep the
         // school alive today — monthly is exhausted but daily is fresh.
-        $this->logSms($s, BillingGate::MONTHLY_SMS_CAP, 'sent', now()->subDays(5));
+        $this->logSms($s, BillingGate::MONTHLY_SEGMENT_CAP, 'sent', now()->subDays(5));
 
         $r = BillingGate::status($s->id);
         $this->assertTrue($r['active'], 'topup should keep school active past monthly cap');
         $this->assertSame(0, $r['monthlyRemaining']);
-        $this->assertSame(1000, $r['topupBalance']);
-        // Daily ceiling is the binding constraint here: min(1000 daily, 0+1000 topup) = 1000.
-        $this->assertSame(BillingGate::DAILY_SMS_CAP, $r['effectiveRemaining']);
+        $this->assertSame(BillingGate::DAILY_SEGMENT_CAP + 1000, $r['topupBalance']);
+        // Daily ceiling binds: min(daily, 0 + topup) where topup > daily.
+        $this->assertSame(BillingGate::DAILY_SEGMENT_CAP, $r['effectiveRemaining']);
     }
 
     public function test_paid_daily_cap_exhausted_blocks_even_with_topup(): void
@@ -149,7 +153,7 @@ class BillingGateTest extends TestCase
             'sms_topup_balance' => 5000,
         ]);
         // Burn the daily cap today.
-        $this->logSms($s, BillingGate::DAILY_SMS_CAP, 'sent', now()->copy()->setTimezone('Africa/Addis_Ababa')->startOfDay()->addHours(8));
+        $this->logSms($s, BillingGate::DAILY_SEGMENT_CAP, 'sent', now()->copy()->setTimezone('Africa/Addis_Ababa')->startOfDay()->addHours(8));
 
         $r = BillingGate::status($s->id);
         $this->assertFalse($r['active'], 'daily cap is a hard ceiling — topup cannot bypass it');
