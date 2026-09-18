@@ -165,13 +165,13 @@
 
     <ul class="mt-5 space-y-2">
       <li class="flex items-start gap-2 text-sm"><span
-                class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet1') }}</li>
+                class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet1', \App\Support\PlanCopy::vars()) }}</li>
       <li class="flex items-start gap-2 text-sm"><span
-                class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet2') }}</li>
+                class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet2', \App\Support\PlanCopy::vars()) }}</li>
       <li class="flex items-start gap-2 text-sm"><span
-                class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet3') }}</li>
+                class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet3', \App\Support\PlanCopy::vars()) }}</li>
       <li class="flex items-start gap-2 text-sm"><span
-                class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet4') }}</li>
+                class="text-[var(--color-success)]">✓</span> {{ __('landing.pricing.bullet4', \App\Support\PlanCopy::vars()) }}</li>
     </ul>
 
     @php

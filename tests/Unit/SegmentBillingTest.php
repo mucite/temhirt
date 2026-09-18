@@ -9,6 +9,7 @@ use App\Services\ChapaService;
 use App\Services\Sms\SmsGateway;
 use App\Services\SmsService;
 use App\Sms\Segments;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\FakeSmsGateway;
@@ -30,6 +31,30 @@ use Tests\TestCase;
 class SegmentBillingTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Pin the clock inside the 06:00-21:00 Addis send window.
+        //
+        // These tests assert that a send is refused by the *billing* gate.
+        // The quiet-hour gate runs first and defers an out-of-window bulk
+        // to status='scheduled', which bulkLogAndReturn counts as a
+        // success — so every one of them passed during Addis daytime and
+        // failed at night, including in CI, which runs whenever someone
+        // pushes. 2026-04-15 07:00 UTC is 10:00 Addis on a Wednesday:
+        // inside the window, and a class day, matching the convention the
+        // rest of the suite already uses (see SmsServiceTest).
+        Carbon::setTestNow('2026-04-15 07:00:00');
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
 
     private function school(array $attrs = []): School
     {

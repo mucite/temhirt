@@ -4,23 +4,23 @@
   // engine to rank, and Google was clustering it with /login as a duplicate
   // shell. The form now lives at /signup and this URL carries real content.
   //
-  // Unlike the landing page, locale here is NOT pinned by URL — the page is
-  // one URL serving both languages from the visitor's `tmh_ui_lang` cookie,
-  // so it declares a self-referencing x-default (see legal-hreflang).
-  $pageUrl     = \App\Support\Seo::route('guide.schoolSms');
-  $pageTitle   = __('guide.meta.title').' · Temhirt by Easymaz';
+  // Locale is pinned by URL (GuideController), same as the landing page:
+  // `/school-sms-ethiopia` is English, `/am/school-sms-ethiopia` Amharic.
+  // Each declares the other as its alternate, so a cookie-less crawler
+  // gets one stable language per URL and both can rank on their own.
+  $isAm        = app()->getLocale() === 'am';
+  $urlEn       = \App\Support\Seo::url('/school-sms-ethiopia');
+  $urlAm       = \App\Support\Seo::url('/am/school-sms-ethiopia');
+  $pageUrl     = $isAm ? $urlAm : $urlEn;
+  // Short brand suffix: the full "Temhirt by Easymaz" pushed this title
+  // to 80 characters, well past where Google truncates (~60), so the
+  // brand was cut mid-word and the keyword phrase lost its tail.
+  $pageTitle   = __('guide.meta.title').' · '.__('common.appName');
   $description = __('guide.meta.description');
-  $price       = number_format((int) config('services.billing.school_price_etb', 19900));
-  // One array of every plan number the copy quotes — see the same block
-  // in landing/index.blade.php for why these are not typed into the
-  // translation strings.
-  $planVars = [
-    'price'   => $price,
-    'topup'   => number_format((int) config('services.billing.topup_1k_price_etb', 1750)),
-    'cap'     => \App\Services\BillingGate::trialMessageAllowance(),
-    'monthly' => number_format(\App\Services\BillingGate::monthlyMessageAllowance()),
-    'daily'   => number_format(\App\Services\BillingGate::dailyMessageAllowance()),
-  ];
+  // See App\Support\PlanCopy — one source for every plan number the
+  // public copy quotes, including the per-student figures this page's
+  // prose works out from the price.
+  $planVars    = \App\Support\PlanCopy::vars();
   $faq         = [1, 2, 3, 4, 5];
 @endphp
 <!doctype html>
@@ -44,7 +44,9 @@
   <meta name="description" content="{{ $description }}">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
   <link rel="canonical" href="{{ $pageUrl }}">
-  @include('layouts.partials.legal-hreflang', ['url' => $pageUrl])
+  <link rel="alternate" hreflang="en" href="{{ $urlEn }}">
+  <link rel="alternate" hreflang="am" href="{{ $urlAm }}">
+  <link rel="alternate" hreflang="x-default" href="{{ $urlEn }}">
   @include('layouts.partials.social-meta', [
     'title'       => $pageTitle,
     'description' => $description,
@@ -166,7 +168,7 @@
     <section class="mb-12">
       <h2 class="font-serif text-2xl text-[var(--color-ink)] mb-4">{{ __('guide.s4.title') }}</h2>
       <p class="text-[var(--color-ink)] leading-relaxed mb-4">{{ __('guide.s4.p1', $planVars) }}</p>
-      <p class="text-[var(--color-ink)] leading-relaxed">{{ __('guide.s4.p2') }}</p>
+      <p class="text-[var(--color-ink)] leading-relaxed">{{ __('guide.s4.p2', $planVars) }}</p>
 
       <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
         @foreach ([1, 2, 3, 4] as $i)

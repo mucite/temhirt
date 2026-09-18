@@ -617,17 +617,21 @@ class SmsServiceTest extends TestCase
 
     public function test_deliver_due_partial_sends_when_school_batch_exceeds_remaining_cap(): void
     {
-        // Trial cap is 300/day. Seed 297 already-sent rows so the school
-        // has exactly 3 SMS left in today's bucket. Then queue 5 evening-
-        // push rows. deliverDue must claim only 3, send 3, and leave 2
-        // status='scheduled' for tomorrow's rollover-to-tomorrow path.
+        // Queue 5 evening-push rows against a trial bucket with room for
+        // exactly 3 of them. deliverDue must claim only 3, send 3, and
+        // leave 2 status='scheduled' for the rollover-to-tomorrow path.
         // Without this guard, yesterday-deferred + today-fresh would push
-        // a school past its 1000/day cap on the morning after a storm.
+        // a school past its cap on the morning after a storm.
+        //
+        // The budget is counted in segments, not rows, so the seed is
+        // derived from what a grade row actually costs. It used to seed a
+        // flat 297 rows against a "300/day" trial cap — a figure from
+        // before the caps moved to segments. Under TRIAL_SEGMENT_CAP (400
+        // segments) that left 103 segments free, all 5 rows fitted, and
+        // the test failed on every run rather than asserting the partial
+        // send it was written for.
         Carbon::setTestNow('2026-04-15 19:00:00'); // Wed 22:00 Addis
         $s = $this->school();
-
-        $this->seedTodaysSentRows($s->id, 297);
-        BillingGate::flush();
 
         // Schedule 5 grade rows for Thu 17:00.
         $rowIds = [];
@@ -638,6 +642,13 @@ class SmsServiceTest extends TestCase
             ]);
             $rowIds[] = $r['id'];
         }
+
+        $perRow = (int) DB::table('sms_messages')->where('id', $rowIds[0])->value('segments');
+        $this->assertGreaterThan(0, $perRow, 'a queued grade row must carry a segment cost');
+
+        // Fill the trial bucket to within three rows of the ceiling.
+        $this->seedTodaysSentRows($s->id, BillingGate::TRIAL_SEGMENT_CAP - (3 * $perRow));
+        BillingGate::flush();
 
         Carbon::setTestNow('2026-04-16 14:30:00'); // Thu 17:30 Addis
         BillingGate::flush();

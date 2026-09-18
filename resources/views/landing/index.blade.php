@@ -5,29 +5,15 @@
   $locale       = app()->getLocale();
   $isAm         = $locale === 'am';
   $title        = __('landing.meta.title');
-  // Single price source: services.billing.school_price_etb (.env-driven).
-  // Pre-format once so meta description, the pricing card, and the JSON-LD
-  // structured data all show identical comma-grouped digits.
-  $schoolPriceFormatted = number_format((int) config('services.billing.school_price_etb', 19900));
-  // Same single-source rule for the top-up bundle: the pricing fine print
-  // and the FAQ both quote it, and a stale hardcoded number in copy is a
-  // pricing bug the moment .env changes.
-  $topupPriceFormatted  = number_format((int) config('services.billing.topup_1k_price_etb', 1750));
-  // Every number the marketing copy quotes about the plan, in one array
-  // passed to every __() on this page. Price, allowances and the trial
-  // cap were previously typed straight into the translation strings —
-  // eight strings carried a literal "300", seven a literal "5,000" — so
-  // changing what the gate enforces silently left the public page
-  // advertising the old terms. These are the values BillingGate actually
-  // enforces; PricingCopyTest fails if any placeholder reaches the HTML
-  // unreplaced.
-  $planVars = [
-    'price'   => $schoolPriceFormatted,
-    'topup'   => $topupPriceFormatted,
-    'cap'     => \App\Services\BillingGate::trialMessageAllowance(),
-    'monthly' => number_format(\App\Services\BillingGate::monthlyMessageAllowance()),
-    'daily'   => number_format(\App\Services\BillingGate::dailyMessageAllowance()),
-  ];
+  // Every plan number the marketing copy quotes — price, allowances,
+  // student cap and the per-student figures derived from them — comes
+  // from App\Support\PlanCopy so the landing page and the guide page
+  // cannot drift apart, and so nothing derived from the price is typed
+  // into a translation string. PricingCopyTest fails if any placeholder
+  // reaches the HTML unreplaced, or if a stale figure comes back.
+  $planVars = \App\Support\PlanCopy::vars();
+  $schoolPriceFormatted = $planVars['price'];
+  $topupPriceFormatted  = $planVars['topup'];
   $description  = __('landing.meta.description', $planVars);
   // Crawler-facing URLs come from APP_URL via Seo, not from the request —
   // see App\Support\Seo for why the platform deploy domain would otherwise
@@ -706,6 +692,15 @@
       </div>
 
       <div class="flex items-center gap-5 sm:justify-end text-sm text-[var(--color-ink-muted)] flex-wrap">
+        {{-- The guide page was reachable only from the sitemap: no page on the
+             site linked to it, so it got no internal link equity and Search
+             Console ranked it around position 7 on its own. It targets the
+             one query the site actually gets impressions for, so it is linked
+             from both landing locales with its own title as anchor text —
+             each pointing at the guide in the language the reader is already
+             reading, so the link never hands a crawler a language switch. --}}
+        <a href="{{ $isAm ? route('guide.schoolSms.am') : route('guide.schoolSms') }}"
+           class="hover:text-[var(--color-ink)]">{{ __('guide.h1') }}</a>
         <a href="/terms" class="hover:text-[var(--color-ink)]">{{ __('legal.terms.title') }}</a>
         <a href="/privacy" class="hover:text-[var(--color-ink)]">{{ __('legal.privacy.title') }}</a>
         <a href="/dpa" class="hover:text-[var(--color-ink)]">{{ __('legal.dpa.title') }}</a>

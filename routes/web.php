@@ -11,6 +11,7 @@ use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ClassScopeController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GradesController;
+use App\Http\Controllers\GuideController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LangController;
 use App\Http\Controllers\SettingsController;
@@ -57,7 +58,9 @@ if (config('services.cron.tick_token') !== '') {
     })->middleware('throttle:120,1');
 }
 
-Route::view('/school-sms-ethiopia', 'marketing.school-sms')->name('guide.schoolSms');
+// One URL per language, locale pinned by URL — see GuideController.
+Route::get('/school-sms-ethiopia', [GuideController::class, 'schoolSms'])->name('guide.schoolSms');
+Route::get('/am/school-sms-ethiopia', [GuideController::class, 'schoolSmsAm'])->name('guide.schoolSms.am');
 
 Route::view('/terms', 'legal.terms')->name('legal.terms');
 Route::view('/privacy', 'legal.privacy')->name('legal.privacy');

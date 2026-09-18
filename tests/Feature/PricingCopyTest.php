@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\School;
 use App\Services\BillingGate;
+use App\Support\PlanCopy;
 use Tests\TestCase;
 
 /**
@@ -15,7 +17,7 @@ class PricingCopyTest extends TestCase
 {
     public function test_marketing_pages_quote_config_prices(): void
     {
-        foreach (['/', '/am', '/school-sms-ethiopia', '/terms', '/privacy', '/dpa', '/signup', '/login'] as $url) {
+        foreach (['/', '/am', '/school-sms-ethiopia', '/am/school-sms-ethiopia', '/terms', '/privacy', '/dpa', '/signup', '/login'] as $url) {
             $html = $this->get($url)->assertOk()->getContent();
             $this->assertStringNotContainsString(':topup', $html, "unreplaced :topup placeholder on {$url}");
             $this->assertStringNotContainsString(':price', $html, "unreplaced :price placeholder on {$url}");
@@ -34,6 +36,42 @@ class PricingCopyTest extends TestCase
             foreach (['11,800', '5,000 SMS'] as $stale) {
                 $this->assertStringNotContainsString($stale, $html, "stale figure '{$stale}' on {$url}");
             }
+
+            // Placeholders introduced with App\Support\PlanCopy. A page
+            // that quotes a plan number but forgets to pass the vars
+            // renders these literally — which is exactly how the billing
+            // page shipped a raw ":monthly" to paying schools.
+            foreach ([':students', ':topupSms', ':perStudentTerm', ':perStudentMonth', ':months'] as $placeholder) {
+                $this->assertStringNotContainsString($placeholder, $html, "unreplaced {$placeholder} on {$url}");
+            }
+
+            // Figures *derived* from the price used to be typed into the
+            // translation strings: at 11,800 ETB the guide page read
+            // "14.75 ETB per student per term" and "under 5 birr a month".
+            // The price moved to 19,900 and they did not, so the page
+            // understated the real cost by 40% in both languages while
+            // :price beside them showed the new number. They are computed
+            // from the price now; assert the stale pair never returns.
+            foreach (['14.75', 'under 5 birr', 'ከ5 ብር ያነሰ'] as $staleDerived) {
+                $this->assertStringNotContainsString($staleDerived, $html, "stale derived figure '{$staleDerived}' on {$url}");
+            }
+        }
+
+        // The guide page carries the per-student arithmetic; assert it
+        // shows what the configured price actually divides to, so the
+        // next price change cannot silently leave it behind.
+        $vars = PlanCopy::vars();
+        $this->assertSame(
+            number_format((int) config('services.billing.school_price_etb') / School::STUDENT_CAP, 2),
+            number_format((float) $vars['perStudentTerm'], 2),
+            'per-student-per-term figure does not divide out of the configured price',
+        );
+        foreach (['/school-sms-ethiopia', '/am/school-sms-ethiopia'] as $url) {
+            $this->assertStringContainsString(
+                $vars['perStudentTerm'],
+                $this->get($url)->getContent(),
+                "guide page does not quote the derived per-student price on {$url}",
+            );
         }
 
         // The SMS supplier's name belongs in the legal documents, which

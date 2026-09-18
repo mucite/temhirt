@@ -41,12 +41,7 @@
       <p>{{ __('legal.terms.s2.body') }}</p>
 
       <h2 class="font-serif text-xl text-[var(--color-ink)] mt-6">{{ __('legal.terms.s3.title') }}</h2>
-      <p>{{ __('legal.terms.s3.body', [
-        'price' => number_format((int) config('services.billing.school_price_etb', 19900)),
-        'cap' => \App\Services\BillingGate::trialMessageAllowance(),
-        'monthly' => number_format(\App\Services\BillingGate::monthlyMessageAllowance()),
-        'daily' => number_format(\App\Services\BillingGate::dailyMessageAllowance()),
-      ]) }}</p>
+      <p>{{ __('legal.terms.s3.body', \App\Support\PlanCopy::vars()) }}</p>
 
       <h2 class="font-serif text-xl text-[var(--color-ink)] mt-6">{{ __('legal.terms.s4.title') }}</h2>
       <p>{{ __('legal.terms.s4.body') }}</p>

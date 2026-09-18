@@ -167,17 +167,75 @@ class SeoTest extends TestCase
     }
 
     /**
-     * The guide is one URL serving both languages from the cookie, so it
-     * follows the legal-page hreflang shape, not the landing page's pair.
+     * The guide now has one URL per language, like the landing page.
+     *
+     * It used to be a single URL picking its language from the
+     * `tmh_ui_lang` cookie. A cookie-less crawler therefore always got
+     * English, and the canonical always pointed at the English URL, so
+     * the finished Amharic translation had no indexable surface at all
+     * on a site whose search impressions are 86% Ethiopian.
      */
-    public function test_guide_page_renders_in_both_languages(): void
+    public function test_guide_page_has_one_url_per_language(): void
     {
-        $this->get('/school-sms-ethiopia')->assertSee('<html lang="en">', false);
+        $this->get('/school-sms-ethiopia')
+            ->assertOk()
+            ->assertSee('<html lang="en">', false)
+            ->assertSee(e(__('guide.h1', [], 'en')), false);
 
-        $this->withUnencryptedCookie(AuthSchool::LANG_COOKIE, 'am')
-            ->get('/school-sms-ethiopia')
+        $this->get('/am/school-sms-ethiopia')
+            ->assertOk()
             ->assertSee('<html lang="am">', false)
             ->assertSee(e(__('guide.h1', [], 'am')), false);
+    }
+
+    /**
+     * Locale is pinned by URL, not by cookie — the whole point. If the
+     * cookie could still flip the language, one URL would serve two
+     * languages depending on who asked and the hreflang pair would be a
+     * false claim that Google discards.
+     */
+    public function test_guide_page_locale_is_pinned_by_url_not_cookie(): void
+    {
+        $this->withUnencryptedCookie(AuthSchool::LANG_COOKIE, 'am')
+            ->get('/school-sms-ethiopia')
+            ->assertSee('<html lang="en">', false);
+
+        $this->withUnencryptedCookie(AuthSchool::LANG_COOKIE, 'en')
+            ->get('/am/school-sms-ethiopia')
+            ->assertSee('<html lang="am">', false);
+    }
+
+    /**
+     * Each guide URL self-canonicalizes and names the other as its
+     * alternate, and both are in the sitemap.
+     */
+    public function test_guide_pages_declare_the_language_pair(): void
+    {
+        $en = Seo::url('/school-sms-ethiopia');
+        $am = Seo::url('/am/school-sms-ethiopia');
+
+        foreach ([$en => '/school-sms-ethiopia', $am => '/am/school-sms-ethiopia'] as $canonical => $path) {
+            $response = $this->get($path);
+            $response->assertSee('<link rel="canonical" href="'.$canonical.'">', false);
+            $response->assertSee('hreflang="en" href="'.$en.'"', false);
+            $response->assertSee('hreflang="am" href="'.$am.'"', false);
+            $response->assertSee('hreflang="x-default" href="'.$en.'"', false);
+        }
+
+        $sitemap = $this->get('/sitemap.xml')->getContent();
+        $this->assertStringContainsString('<loc>'.$en.'</loc>', $sitemap);
+        $this->assertStringContainsString('<loc>'.$am.'</loc>', $sitemap);
+    }
+
+    /**
+     * The guide was reachable only from the sitemap — nothing on the site
+     * linked to it. Both landing locales now link it, each to the guide
+     * in the language the reader is already reading.
+     */
+    public function test_landing_pages_link_to_the_guide_in_their_own_language(): void
+    {
+        $this->get('/')->assertSee('href="'.route('guide.schoolSms').'"', false);
+        $this->get('/am')->assertSee('href="'.route('guide.schoolSms.am').'"', false);
     }
 
     public function test_legal_pages_get_descriptions_and_a_single_x_default(): void

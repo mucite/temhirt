@@ -103,10 +103,19 @@ class LandingController extends Controller
             'x-default' => Seo::url('/'),
         ];
 
+        // The guide exists in both languages too — one URL each, same
+        // shape as the landing pair. See GuideController.
+        $guideAlternates = [
+            'en' => Seo::url('/school-sms-ethiopia'),
+            'am' => Seo::url('/am/school-sms-ethiopia'),
+            'x-default' => Seo::url('/school-sms-ethiopia'),
+        ];
+
         return [
             [Seo::url('/'),        $bilingualAlternates, '1.0', 'weekly'],
             [Seo::url('/am'),      $bilingualAlternates, '1.0', 'weekly'],
-            [Seo::url('/school-sms-ethiopia'), null,     '0.8', 'monthly'],
+            [Seo::url('/school-sms-ethiopia'),    $guideAlternates, '0.8', 'monthly'],
+            [Seo::url('/am/school-sms-ethiopia'), $guideAlternates, '0.8', 'monthly'],
             [Seo::url('/terms'),   null,                 '0.3', 'yearly'],
             [Seo::url('/privacy'), null,                 '0.3', 'yearly'],
             [Seo::url('/dpa'),     null,                 '0.3', 'yearly'],
