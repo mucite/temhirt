@@ -255,6 +255,39 @@ class SeoTest extends TestCase
         }
     }
 
+    /**
+     * The platform deploy host serves the same app on a different
+     * hostname. Canonical tags point its copy at APP_URL, but a canonical
+     * is advisory — Search Console's "Duplicate, Google chose different
+     * canonical than user" is what it looks like when Google declines the
+     * hint. X-Robots-Tag is not advisory.
+     */
+    public function test_non_canonical_host_is_noindexed(): void
+    {
+        $canonical = parse_url((string) config('app.url'), PHP_URL_HOST);
+
+        $this->get('/')->assertHeaderMissing('X-Robots-Tag');
+
+        $this->get('http://temhirt-main-abc123.laravel.app/')
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $this->assertNotSame('temhirt-main-abc123.laravel.app', $canonical);
+    }
+
+    /**
+     * The duplicate host must stay crawlable. A Disallow there would stop
+     * Googlebot fetching the page, and a noindex header it never fetches
+     * is one it never obeys — the URLs would sit in the index unfetched.
+     */
+    public function test_non_canonical_host_still_serves_a_crawlable_robots_txt(): void
+    {
+        $robots = $this->get('http://temhirt-main-abc123.laravel.app/robots.txt');
+
+        $robots->assertOk();
+        $robots->assertSee('Allow: /', false);
+        $robots->assertDontSee("Disallow: /\n", false);
+    }
+
     public function test_robots_txt_comes_from_the_route_and_uses_app_url(): void
     {
         $this->assertFileDoesNotExist(

@@ -3,6 +3,7 @@
 use App\Http\Middleware\AdminStaff;
 use App\Http\Middleware\AuthSchool;
 use App\Http\Middleware\GuestUiLang;
+use App\Http\Middleware\NoindexNonCanonicalHost;
 use App\Http\Middleware\Principal;
 use App\Http\Middleware\RedirectIfAuthSchool;
 use App\Http\Middleware\SecurityHeaders;
@@ -39,6 +40,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             GuestUiLang::class,
             SecurityHeaders::class,
+            // Keeps the platform deploy host out of the index while the
+            // canonical tags point its copy back at APP_URL.
+            NoindexNonCanonicalHost::class,
         ]);
 
         // ── CSRF exclusions ──────────────────────────────────────
