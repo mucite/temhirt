@@ -28,5 +28,14 @@
     <env name="CACHE_STORE" value="array"/>
     <env name="SESSION_DRIVER" value="array"/>
     <env name="QUEUE_CONNECTION" value="sync"/>
+    <!-- The suite must not depend on a local .env. CI copies .env.example
+         to .env, which is the only reason these passed there: in a fresh
+         clone the empty SMS sender made SmsService refuse every send
+         (sms.error.senderNotAllocated) and a missing APP_KEY broke
+         encryption. The key is a fixed, test-only value — never used
+         outside phpunit. `force` so a developer's own .env can't flip
+         the result either. -->
+    <env name="APP_KEY" value="base64:dGVzdC1vbmx5LWtleS10ZW1oaXJ0LXBocHVuaXQ9PT0=" force="true"/>
+    <env name="SMS_SENDER" value="TEMHIRT" force="true"/>
   </php>
 </phpunit>
