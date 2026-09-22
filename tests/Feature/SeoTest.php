@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\TopicController;
 use App\Http\Middleware\AuthSchool;
 use App\Services\BillingGate;
 use App\Support\Seo;
@@ -345,5 +346,46 @@ class SeoTest extends TestCase
         $this->app['env'] = 'production';
 
         $this->artisan('seo:check')->assertExitCode(0);
+    }
+
+    /**
+     * Every topic page exists in both languages, pins its locale by URL,
+     * declares the pair, carries FAQ data, and is in the sitemap.
+     */
+    public function test_topic_pages_declare_the_language_pair(): void
+    {
+        $sitemap = $this->get('/sitemap.xml')->getContent();
+
+        foreach (TopicController::PAGES as $slug => $page) {
+            $en = Seo::url("/{$slug}");
+            $am = Seo::url("/am/{$slug}");
+
+            foreach (['en' => [$en, "/{$slug}"], 'am' => [$am, "/am/{$slug}"]] as $lang => [$canonical, $path]) {
+                $response = $this->get($path)->assertOk();
+                $response->assertSee('<html lang="'.$lang.'">', false);
+                $response->assertSee(e(__("topic.{$page['key']}.h1", [], $lang)), false);
+                $response->assertSee('<link rel="canonical" href="'.$canonical.'">', false);
+                $response->assertSee('hreflang="en" href="'.$en.'"', false);
+                $response->assertSee('hreflang="am" href="'.$am.'"', false);
+                $response->assertSee('"@type":"FAQPage"', false);
+                $response->assertSee('href="'.route('register').'"', false);
+                $response->assertDontSee('noindex', false);
+            }
+
+            $this->assertStringContainsString('<loc>'.$en.'</loc>', $sitemap);
+            $this->assertStringContainsString('<loc>'.$am.'</loc>', $sitemap);
+        }
+    }
+
+    /**
+     * Each topic page is linked from the landing page in the reader's own
+     * language — a page only the sitemap knows about gets no link equity.
+     */
+    public function test_landing_pages_link_to_every_topic_page_in_their_own_language(): void
+    {
+        foreach (array_keys(TopicController::PAGES) as $slug) {
+            $this->get('/')->assertSee('href="'.route("topic.{$slug}").'"', false);
+            $this->get('/am')->assertSee('href="'.route("topic.{$slug}.am").'"', false);
+        }
     }
 }

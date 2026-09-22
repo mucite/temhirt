@@ -247,6 +247,10 @@
 
     <footer class="mt-10 pt-6 border-t border-[var(--color-border)] flex flex-wrap gap-4 text-sm">
       <a href="{{ url('/') }}" class="text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">{{ __('guide.backHome') }}</a>
+      @foreach (\App\Http\Controllers\TopicController::PAGES as $topicSlug => $topic)
+        <a href="{{ $isAm ? route("topic.{$topicSlug}.am") : route("topic.{$topicSlug}") }}"
+           class="text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">{{ __("topic.{$topic['key']}.h1") }}</a>
+      @endforeach
       <a href="{{ route('legal.terms') }}" class="text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">{{ __('legal.terms.title') }}</a>
       <a href="{{ route('legal.privacy') }}" class="text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">{{ __('legal.privacy.title') }}</a>
     </footer>

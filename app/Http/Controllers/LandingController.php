@@ -129,10 +129,32 @@ class LandingController extends Controller
             [Seo::url('/am'),      $bilingualAlternates, '1.0', 'weekly', $landing],
             [Seo::url('/school-sms-ethiopia'),    $guideAlternates, '0.8', 'monthly', $guide],
             [Seo::url('/am/school-sms-ethiopia'), $guideAlternates, '0.8', 'monthly', $guide],
+            ...self::topicUrls(),
             [Seo::url('/terms'),   null,                 '0.3', 'yearly', $legal('terms')],
             [Seo::url('/privacy'), null,                 '0.3', 'yearly', $legal('privacy')],
             [Seo::url('/dpa'),     null,                 '0.3', 'yearly', $legal('dpa')],
         ];
+    }
+
+    /**
+     * Sitemap rows for every TopicController page, each an en/am pair.
+     *
+     * @return list<array{0: string, 1: array<string, string>, 2: string, 3: string, 4: list<string>}>
+     */
+    private static function topicUrls(): array
+    {
+        $rows = [];
+        foreach (array_keys(TopicController::PAGES) as $slug) {
+            $alternates = [
+                'en' => Seo::url("/{$slug}"),
+                'am' => Seo::url("/am/{$slug}"),
+                'x-default' => Seo::url("/{$slug}"),
+            ];
+            $rows[] = [$alternates['en'], $alternates, '0.8', 'monthly', TopicController::sources()];
+            $rows[] = [$alternates['am'], $alternates, '0.8', 'monthly', TopicController::sources()];
+        }
+
+        return $rows;
     }
 
     /**

@@ -374,6 +374,12 @@
       </div>
       <h2 class="font-serif text-3xl sm:text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.features.title') }}</h2>
       <p class="text-[var(--color-ink-muted)] text-lg mt-4 leading-relaxed">{{ __('landing.features.subtitle') }}</p>
+      {{-- In-body links to the reference pages. Footer links alone pass
+           little weight; a link in the section that is about the topic,
+           with the page's own title as anchor, is what tells a crawler
+           which page answers which query. --}}
+      <a href="{{ $isAm ? route('topic.school-management-system-ethiopia.am') : route('topic.school-management-system-ethiopia') }}"
+         class="inline-block mt-4 text-sm text-[var(--color-accent)] hover:underline">{{ __('topic.mgmt.h1') }} →</a>
     </div>
 
     {{-- Block 1: Attendance --}}
@@ -384,6 +390,8 @@
         </div>
         <h3 class="font-serif text-2xl text-[var(--color-ink)] mb-3">{{ __('landing.feat.attendance.title') }}</h3>
         <p class="text-[var(--color-ink-muted)] leading-relaxed">{{ __('landing.feat.attendance.desc') }}</p>
+        <a href="{{ $isAm ? route('topic.student-attendance-system-ethiopia.am') : route('topic.student-attendance-system-ethiopia') }}"
+           class="inline-block mt-3 text-sm text-[var(--color-accent)] hover:underline">{{ __('topic.att.h1') }} →</a>
       </div>
       <div class="lg:col-span-7">
         <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] p-5 shadow-sm">
@@ -700,6 +708,10 @@
              reading, so the link never hands a crawler a language switch. --}}
         <a href="{{ $isAm ? route('guide.schoolSms.am') : route('guide.schoolSms') }}"
            class="hover:text-[var(--color-ink)]">{{ __('guide.h1') }}</a>
+        @foreach (\App\Http\Controllers\TopicController::PAGES as $topicSlug => $topic)
+          <a href="{{ $isAm ? route("topic.{$topicSlug}.am") : route("topic.{$topicSlug}") }}"
+             class="hover:text-[var(--color-ink)]">{{ __("topic.{$topic['key']}.h1") }}</a>
+        @endforeach
         <a href="/terms" class="hover:text-[var(--color-ink)]">{{ __('legal.terms.title') }}</a>
         <a href="/privacy" class="hover:text-[var(--color-ink)]">{{ __('legal.privacy.title') }}</a>
         <a href="/dpa" class="hover:text-[var(--color-ink)]">{{ __('legal.dpa.title') }}</a>

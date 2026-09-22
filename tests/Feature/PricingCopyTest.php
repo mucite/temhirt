@@ -17,7 +17,10 @@ class PricingCopyTest extends TestCase
 {
     public function test_marketing_pages_quote_config_prices(): void
     {
-        foreach (['/', '/am', '/school-sms-ethiopia', '/am/school-sms-ethiopia', '/terms', '/privacy', '/dpa', '/signup', '/login'] as $url) {
+        foreach (['/', '/am', '/school-sms-ethiopia', '/am/school-sms-ethiopia',
+            '/school-management-system-ethiopia', '/am/school-management-system-ethiopia',
+            '/student-attendance-system-ethiopia', '/am/student-attendance-system-ethiopia',
+            '/terms', '/privacy', '/dpa', '/signup', '/login'] as $url) {
             $html = $this->get($url)->assertOk()->getContent();
             $this->assertStringNotContainsString(':topup', $html, "unreplaced :topup placeholder on {$url}");
             $this->assertStringNotContainsString(':price', $html, "unreplaced :price placeholder on {$url}");

@@ -17,6 +17,7 @@ use App\Http\Controllers\LangController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SmsLogController;
 use App\Http\Controllers\StudentsController;
+use App\Http\Controllers\TopicController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\WebhookController;
 use Illuminate\Http\Request;
@@ -61,6 +62,14 @@ if (config('services.cron.tick_token') !== '') {
 // One URL per language, locale pinned by URL — see GuideController.
 Route::get('/school-sms-ethiopia', [GuideController::class, 'schoolSms'])->name('guide.schoolSms');
 Route::get('/am/school-sms-ethiopia', [GuideController::class, 'schoolSmsAm'])->name('guide.schoolSms.am');
+
+// Category reference pages — same one-URL-per-language shape as the guide.
+foreach (array_keys(TopicController::PAGES) as $slug) {
+    Route::get("/{$slug}", [TopicController::class, 'show'])
+        ->defaults('slug', $slug)->defaults('locale', 'en')->name("topic.{$slug}");
+    Route::get("/am/{$slug}", [TopicController::class, 'show'])
+        ->defaults('slug', $slug)->defaults('locale', 'am')->name("topic.{$slug}.am");
+}
 
 Route::view('/terms', 'legal.terms')->name('legal.terms');
 Route::view('/privacy', 'legal.privacy')->name('legal.privacy');
