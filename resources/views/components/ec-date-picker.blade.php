@@ -110,13 +110,16 @@
       return String(this.hour24).padStart(2,'0') + ':' + String(this.minute).padStart(2,'0');
     },
     ethTime(h) {
-      // Ethiopian time: 12-hour day starting at sunrise (~6am).
-      // 6am = 12 ሌሊት, 7am = 1 ጠዋት, …, 12pm = 6 ቀን, 1–5pm = 7–11 ቀን, 6pm = 12 ምሽት
-      if (h === 6)  return '12 ሌሊት';
-      if (h <= 11)  return (h - 6) + ' ጠዋት';
-      if (h === 12) return '6 ቀን';
-      if (h <= 17)  return (h - 6) + ' ቀን';
-      return '12 ምሽት';
+      // Ethiopian clock, same rules as App\Support\EthiopianTime so the
+      // picker label matches the time the parent's SMS will state:
+      // 6am = ጠዋት 12, 9am = ጠዋት 3, 12pm = ከቀኑ 6, 5pm = ከቀኑ 11,
+      // 6pm = ምሽት 12, 9pm = ማታ 3.
+      const hour = ((h + 5) % 12) + 1;
+      const period = h >= 6 && h < 12 ? 'ጠዋት'
+        : h >= 12 && h < 18 ? 'ከቀኑ'
+        : h >= 18 && h < 21 ? 'ምሽት'
+        : h >= 21 ? 'ማታ' : 'ሌሊት';
+      return period + ' ' + hour;
     },
     monthName(n) { return this.months[n] || ''; },
   }"

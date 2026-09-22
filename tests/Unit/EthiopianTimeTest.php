@@ -24,7 +24,9 @@ class EthiopianTimeTest extends TestCase
             'noon' => ['12:00', 'ከቀኑ 6:00'],
             'grade release' => ['17:00', 'ከቀኑ 11:00'],
             'dusk' => ['18:00', 'ምሽት 12:00'],
-            'end of the SMS window' => ['21:00', 'ምሽት 3:00'],
+            'last minute before ማታ' => ['20:59', 'ምሽት 2:59'],
+            'end of the SMS window' => ['21:00', 'ማታ 3:00'],
+            'late night' => ['23:00', 'ማታ 5:00'],
             'midnight' => ['00:00', 'ሌሊት 6:00'],
             'before dawn' => ['05:45', 'ሌሊት 11:45'],
         ];

@@ -11,7 +11,7 @@ use DateTimeZone;
  *
  * Amharic readers count hours from dawn, not midnight: 06:00 is
  * "ጠዋት 12:00", 09:00 is "ጠዋት 3:00", noon is "ከቀኑ 6:00", 21:00 is
- * "ምሽት 3:00". A bare "09:00" in Amharic text is read as 3 PM by many
+ * "ማታ 3:00". A bare "09:00" in Amharic text is read as 3 PM by many
  * parents, so every time shown to an Amharic reader — UI labels and the
  * SMS bodies parents receive — goes through here. English keeps the
  * 24-hour "09:00" it has always used.
@@ -63,7 +63,10 @@ final class EthiopianTime
         return match (true) {
             $h24 >= 6 && $h24 < 12 => 'ጠዋት',
             $h24 >= 12 && $h24 < 18 => 'ከቀኑ',
-            $h24 >= 18 => 'ምሽት',
+            // Evening splits: ምሽት for the hours after dusk, ማታ from 9 PM
+            // on — "ማታ 3 ሰዓት" is how schools say the end of the SMS window.
+            $h24 >= 18 && $h24 < 21 => 'ምሽት',
+            $h24 >= 21 => 'ማታ',
             default => 'ሌሊት',
         };
     }
