@@ -91,11 +91,15 @@ final class EthiopianDate
             $spec = match ($style) {
                 'long' => 'F j, Y',
                 'short' => 'j/n/Y',
-                'date_time' => 'j/n/Y, H:i',
+                'date_time' => 'j/n/Y',
                 'weekday' => 'l፣ F j',
             };
 
-            return $eth->format($spec);
+            // Andegna prints the 24-hour clock; Amharic readers use the
+            // Ethiopian one, so the time part comes from EthiopianTime.
+            return $style === 'date_time'
+                ? $eth->format($spec).'፣ '.EthiopianTime::format($native, 'am')
+                : $eth->format($spec);
         }
 
         // Other locales (en/…): same EC numbers, with Latin transliteration

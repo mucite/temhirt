@@ -517,7 +517,7 @@
               @endif
             </div>
             <div class="text-xs text-[var(--color-ink-subtle)] shrink-0 tabular-nums">
-              {{ optional($a->admin)->name ?? '—' }} · {{ ec_date($a->created_at, 'short') }} {{ $a->created_at->format('H:i') }}
+              {{ optional($a->admin)->name ?? '—' }} · {{ ec_date($a->created_at, 'date_time') }}
             </div>
           </div>
         </li>

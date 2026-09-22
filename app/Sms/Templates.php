@@ -2,6 +2,7 @@
 
 namespace App\Sms;
 
+use App\Support\EthiopianTime;
 use InvalidArgumentException;
 
 /**
@@ -144,10 +145,13 @@ final class Templates
             'variables' => ['title', 'date', 'time', 'schoolName'],
             'body' => function (array $v, string $lang) {
                 $date = ec_date($v['date'], 'long', $lang);
+                // Parents read Amharic times on the Ethiopian clock — a bare
+                // "09:00" reads as 3 PM. See App\Support\EthiopianTime.
+                $time = EthiopianTime::format($v['time'], $lang);
 
                 return $lang === 'am'
-                    ? "{$v['title']} {$date} በ{$v['time']} ይካሄዳል። ሁሉም ወላጆች እንዲገኙ ተጋብዘዋል። — {$v['schoolName']}"
-                    : "{$v['title']} on {$date} at {$v['time']}. All parents please attend. — {$v['schoolName']}";
+                    ? "{$v['title']} {$date} {$time} ይካሄዳል። ሁሉም ወላጆች እንዲገኙ ተጋብዘዋል። — {$v['schoolName']}"
+                    : "{$v['title']} on {$date} at {$time}. All parents please attend. — {$v['schoolName']}";
             },
         ];
 

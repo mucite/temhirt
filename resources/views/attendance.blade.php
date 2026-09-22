@@ -131,7 +131,7 @@
                         bg-[var(--color-elevated)] border border-[var(--color-border)]
                         rounded-[var(--radius-sm)] px-3 py-2">
               <x-icon name="clock" class="w-4 h-4" />
-              {{ __('att.readonly.beforeSchoolDay', ['time' => $smsWindowStart]) }}
+              {{ __('att.readonly.beforeSchoolDay', ['time' => \App\Support\EthiopianTime::format($smsWindowStart)]) }}
             </div>
           @elseif (! $isPrimaryTeacher)
             {{-- Teacher viewing this class isn't the assigned attendance

@@ -8,6 +8,7 @@ use App\Services\Sms\SmsGateway;
 use App\Sms\Segments;
 use App\Sms\Templates;
 use App\Support\EthiopianPhone;
+use App\Support\EthiopianTime;
 use App\Support\TenantContext;
 use Carbon\CarbonImmutable;
 use Carbon\Constants\UnitValue;
@@ -156,7 +157,7 @@ final class SmsService
         $nowHm = $now->format('H:i');
         // Lexicographic compare on "HH:MM" matches numeric ordering.
         if ($nowHm < $start || $nowHm >= $end) {
-            return __('sms.quiet.afterHours', ['start' => $start, 'end' => $end]);
+            return __('sms.quiet.afterHours', ['start' => EthiopianTime::format($start), 'end' => EthiopianTime::format($end)]);
         }
 
         return null;
@@ -348,7 +349,7 @@ final class SmsService
     {
         $when = self::nextEveningOpen();
         $now = CarbonImmutable::now('Africa/Addis_Ababa');
-        $time = $when->format('H:i');
+        $time = EthiopianTime::format($when);
 
         if ($when->toDateString() === $now->toDateString()) {
             return __('sms.window.todayAt', ['time' => $time]);
@@ -405,7 +406,7 @@ final class SmsService
     {
         $when = self::nextWindowOpen();
         $now = CarbonImmutable::now('Africa/Addis_Ababa');
-        $time = $when->format('H:i');
+        $time = EthiopianTime::format($when);
 
         if ($when->toDateString() === $now->toDateString()) {
             return __('sms.window.todayAt', ['time' => $time]);
@@ -735,7 +736,7 @@ final class SmsService
             && self::isBeforeEveningPushHour()
         ) {
             $when = self::eveningPushOpenToday();
-            $reason = __('sms.window.eveningPush', ['time' => $when->format('H:i')]);
+            $reason = __('sms.window.eveningPush', ['time' => EthiopianTime::format($when)]);
             SmsMessage::create($row('scheduled', $reason, $when->setTimezone('UTC')));
 
             return [
@@ -1192,7 +1193,7 @@ final class SmsService
             'id' => $newId,
             'deferred' => $when !== null,
             'when' => $when,
-            'whenLabel' => $when?->setTimezone('Africa/Addis_Ababa')->format('H:i'),
+            'whenLabel' => $when ? EthiopianTime::format($when) : null,
         ];
     }
 
@@ -1383,7 +1384,7 @@ final class SmsService
             }
 
             $when = self::eveningPushOpenToday();
-            $reason = __('sms.window.eveningPush', ['time' => $when->format('H:i')]);
+            $reason = __('sms.window.eveningPush', ['time' => EthiopianTime::format($when)]);
 
             return self::bulkLogAndReturn(
                 $normalized->map(fn ($r) => [
@@ -1706,7 +1707,7 @@ final class SmsService
             && self::isBeforeEveningPushHour()
         ) {
             $when = self::eveningPushOpenToday();
-            $reason = __('sms.window.eveningPush', ['time' => $when->format('H:i')]);
+            $reason = __('sms.window.eveningPush', ['time' => EthiopianTime::format($when)]);
 
             return self::bulkLogAndReturn(
                 $rendered, $schoolId, $type, $sentBy, 'scheduled', $reason, $when,

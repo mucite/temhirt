@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\EthiopianTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -74,7 +75,7 @@ class AttendanceSaveRequest extends FormRequest
             $localNow = CarbonImmutable::now('Africa/Addis_Ababa');
             $start = (string) config('services.sms.send_window_start', '06:00');
             if ($localNow->format('H:i') < $start) {
-                $v->errors()->add('date', __('att.error.beforeSchoolDay', ['time' => $start]));
+                $v->errors()->add('date', __('att.error.beforeSchoolDay', ['time' => EthiopianTime::format($start)]));
 
                 return;
             }
