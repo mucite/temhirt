@@ -77,13 +77,21 @@ class LandingController extends Controller
 
         return $response
             ->header('Cache-Control', 'public, max-age=300, s-maxage=600, must-revalidate')
-            ->header('Last-Modified', gmdate('D, d M Y H:i:s', filemtime(resource_path('views/landing/index.blade.php'))).' GMT');
+            ->header('Last-Modified', gmdate('D, d M Y H:i:s', max(array_map('filemtime', [
+                // The copy lives in the lang files, so a copy-only deploy
+                // must move this date too.
+                resource_path('views/landing/index.blade.php'), lang_path('en.json'), lang_path('am.json'),
+            ]))).' GMT');
     }
 
     /**
      * Canonical list of publicly indexable URLs. Single source of truth
      * for the sitemap AND the IndexNow ping (`seo:indexnow` Artisan).
-     * Format: [loc, hreflang_alternates|null, priority, changefreq].
+     * Format: [loc, hreflang_alternates|null, priority, changefreq, sources].
+     *
+     * `sources` are the files the page is rendered from; their newest mtime
+     * is the sitemap <lastmod>. Google ignores lastmod once it catches a
+     * site stamping every URL with today's date, so it has to be real.
      *
      * Excluded by design:
      *   - /login, /forgot-password, /reset-password — auth-flow only,
@@ -111,14 +119,19 @@ class LandingController extends Controller
             'x-default' => Seo::url('/school-sms-ethiopia'),
         ];
 
+        $copy = [lang_path('en.json'), lang_path('am.json')];
+        $landing = [resource_path('views/landing/index.blade.php'), ...$copy];
+        $guide = [resource_path('views/marketing/school-sms.blade.php'), ...$copy];
+        $legal = fn (string $page) => [resource_path("views/legal/{$page}.blade.php"), ...$copy];
+
         return [
-            [Seo::url('/'),        $bilingualAlternates, '1.0', 'weekly'],
-            [Seo::url('/am'),      $bilingualAlternates, '1.0', 'weekly'],
-            [Seo::url('/school-sms-ethiopia'),    $guideAlternates, '0.8', 'monthly'],
-            [Seo::url('/am/school-sms-ethiopia'), $guideAlternates, '0.8', 'monthly'],
-            [Seo::url('/terms'),   null,                 '0.3', 'yearly'],
-            [Seo::url('/privacy'), null,                 '0.3', 'yearly'],
-            [Seo::url('/dpa'),     null,                 '0.3', 'yearly'],
+            [Seo::url('/'),        $bilingualAlternates, '1.0', 'weekly', $landing],
+            [Seo::url('/am'),      $bilingualAlternates, '1.0', 'weekly', $landing],
+            [Seo::url('/school-sms-ethiopia'),    $guideAlternates, '0.8', 'monthly', $guide],
+            [Seo::url('/am/school-sms-ethiopia'), $guideAlternates, '0.8', 'monthly', $guide],
+            [Seo::url('/terms'),   null,                 '0.3', 'yearly', $legal('terms')],
+            [Seo::url('/privacy'), null,                 '0.3', 'yearly', $legal('privacy')],
+            [Seo::url('/dpa'),     null,                 '0.3', 'yearly', $legal('dpa')],
         ];
     }
 
@@ -168,15 +181,15 @@ class LandingController extends Controller
      */
     public function sitemap()
     {
-        $today = now()->toDateString();
         $urls = self::publicUrls();
 
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n";
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'."\n";
-        foreach ($urls as [$loc, $alts, $priority, $freq]) {
+        foreach ($urls as [$loc, $alts, $priority, $freq, $sources]) {
+            $lastmod = gmdate('Y-m-d', max(array_map(fn ($f) => @filemtime($f) ?: 0, $sources)) ?: time());
             $xml .= "  <url>\n";
             $xml .= "    <loc>{$loc}</loc>\n";
-            $xml .= "    <lastmod>{$today}</lastmod>\n";
+            $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
             $xml .= "    <changefreq>{$freq}</changefreq>\n";
             $xml .= "    <priority>{$priority}</priority>\n";
             if ($alts) {
