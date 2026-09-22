@@ -99,8 +99,13 @@
        text-base+ → emphasis and headings */
 
   /* ── Fonts ── */
-  --font-serif: 'Lora', 'Tiempos Text', Georgia, serif;
-  --font-sans:  'Inter', ui-sans-serif, system-ui, sans-serif;
+  /* Inter and Lora ship Latin only, so every Amharic glyph comes from the
+     fallback chain. Name the Ethiopic faces each platform actually has
+     (Android: Noto Sans Ethiopic, Windows: Nyala / Ebrima, macOS/iOS: Kefa)
+     so Ge'ez gets a real font instead of whatever the browser guesses.
+     Latin text never reaches them — Inter/Lora cover it first. */
+  --font-serif: 'Lora', 'Tiempos Text', Georgia, 'Noto Serif Ethiopic', 'Abyssinica SIL', 'Nyala', 'Kefa', serif;
+  --font-sans:  'Inter', ui-sans-serif, system-ui, 'Noto Sans Ethiopic', 'Nyala', 'Ebrima', 'Kefa', sans-serif;
   --font-mono:  'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
 
   /* ── Cool neutral palette ── */

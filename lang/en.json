@@ -1560,8 +1560,8 @@
   "errors.503.headline": "Be right back",
   "errors.503.body": "We're doing a quick maintenance pass. The site will be back in a few minutes.",
 
-  "landing.meta.title": "School-to-parent SMS for Ethiopian schools · Temhirt",
-  "landing.meta.description": "Attendance, grades and announcements by SMS to every parent — in Amharic, no app needed. :price ETB / term, :monthly SMS / month. 14-day free trial.",
+  "landing.meta.title": "School Management & Parent SMS for Ethiopia · Temhirt",
+  "landing.meta.description": "Attendance, grades and notices texted to parents in Amharic or English — any phone, no app. Replaces the communication book. :price ETB/term, 14 days free.",
   "landing.meta.trialOffer": "Free 14-day trial",
 
   "landing.nav.features": "Features",
@@ -1569,14 +1569,14 @@
   "landing.nav.faq": "FAQ",
   "landing.nav.start": "Start free",
 
-  "landing.hero.eyebrow": "Replaces the communication book · Ethiopia",
-  "landing.hero.headline": "The communication book that always gets home.",
-  "landing.hero.headline.line1": "The communication book",
-  "landing.hero.headline.line2": "that always gets home.",
-  "landing.hero.subhead": "Attendance, grades and school notices reach every parent as a text message — in Amharic or English, on any phone, with no app to install. The same news the communication book carries, except it no longer depends on the student to carry it.",
+  "landing.hero.eyebrow": "For Ethiopian schools · Amharic + English",
+  "landing.hero.headline": "The communication book, now on every parent's phone.",
+  "landing.hero.headline.line1": "The communication book,",
+  "landing.hero.headline.line2": "now on every parent's phone.",
+  "landing.hero.subhead": "Absences, grades and school notices reach parents by SMS the same day — in Amharic or English, on any phone, no app needed. No more waiting for the student to bring the notebook home.",
   "landing.hero.cta": "Start free for 14 days",
   "landing.hero.secondaryCta": "See how it works",
-  "landing.hero.trial": "No payment up front. Pay once per term (every 3 months) via Telebirr, CBE, or mobile money.",
+  "landing.hero.trial": "No payment up front · Set up in 30 minutes · Pay per term with Telebirr or CBE",
 
   "landing.trust.amharic.stat": "Amharic + English",
   "landing.trust.amharic.desc": "Each parent receives in their preferred language",
@@ -1710,7 +1710,7 @@
   "landing.finalCta.title": "Ready to talk to parents over SMS?",
   "landing.finalCta.subtitle": "14 days free, up to :cap SMS. No payment up front. Cancel anytime, but most schools just keep going.",
 
-  "landing.footer.tagline": "School-to-parent SMS for Ethiopian schools",
+  "landing.footer.tagline": "School management and parent SMS for Ethiopian schools",
   "landing.footer.byEasymaz": "by Easymaz",
 
   "guide.meta.title": "School SMS in Ethiopia — how it works",

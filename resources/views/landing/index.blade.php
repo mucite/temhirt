@@ -82,6 +82,12 @@
   {{-- Fonts (Inter + Lora) are self-hosted via @fontsource and bundled
        into resources/css/app.css. No third-party connection on first
        paint; LCP is now bound by the local CSS, not by Google's CDN. --}}
+  {{-- The hero headline is the LCP element and is set in Lora, so fetch
+       that face alongside the CSS instead of after it. Amharic headlines
+       render in a system Ethiopic font, so /am skips the preload. --}}
+  @unless ($isAm)
+    <link rel="preload" href="/fonts/lora-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  @endunless
   @vite(['resources/css/app.css', 'resources/js/app.js'])
 
   @php
@@ -126,19 +132,21 @@
         'audience' => ['@type' => 'EducationalAudience', 'educationalRole' => 'school administrator',
                        'geographicArea' => ['@type' => 'Country', 'name' => 'Ethiopia']],
       ],
-      // Organization — powers the right-side knowledge panel on brand searches.
-      // parentOrganization models Easymaz as the company behind the Temhirt
-      // product. Schema.org prefers this over folding both names into one
-      // string — Google can split brand searches for "Easymaz" vs "Temhirt"
-      // and still pair them in the same Knowledge Graph entity.
+      // Organization — the brand entity. url and logo are the same on both
+      // locales: Google reads one organization per site, and a url that
+      // flips between / and /am reads as two. The logo must be a square
+      // raster of at least 112px — the 1200x630 og:image does not qualify.
       [
         '@context' => 'https://schema.org', '@type' => 'Organization',
-        'name' => 'Temhirt by Easymaz', 'url' => $url, 'logo' => $imageUrl,
+        'name' => 'Temhirt by Easymaz', 'alternateName' => ['ትምህርት', 'Temhirt'],
+        'url' => $urlEn, 'logo' => \App\Support\Seo::url('/icons/icon-512.png'),
         'email' => $supportEmail, 'telephone' => $supportPhone, 'areaServed' => ['ET'],
         'parentOrganization' => ['@type' => 'Organization', 'name' => 'Easymaz'],
       ],
-      // FAQPage — high-leverage; Google often promotes FAQ rich results
-      // directly in SERPs, doubling CTR for question-shaped queries.
+      // FAQPage — Google now shows FAQ rich results only for government and
+      // health sites, so this no longer earns a SERP feature. It stays
+      // because the Q&A is still read as page content by search and AI
+      // answer engines, and costs nothing.
       [
         '@context' => 'https://schema.org', '@type' => 'FAQPage',
         'mainEntity' => collect(range(1, 11))->map(fn ($n) => [
@@ -147,32 +155,18 @@
           'acceptedAnswer' => ['@type' => 'Answer', 'text' => __("landing.faq.a{$n}", $planVars)],
         ])->all(),
       ],
-      // WebSite — site identity + URL pattern for sitelinks search box.
+      // WebSite — drives the site name Google shows above the result. It has
+      // to name the home page; pointing it at /am (as it used to) told Google
+      // the site root was the Amharic page.
+      //
+      // HowTo and a one-item BreadcrumbList used to follow here. Google
+      // retired HowTo rich results in 2023, and a breadcrumb with only the
+      // home page in it says nothing the URL doesn't — both removed.
       [
         '@context' => 'https://schema.org', '@type' => 'WebSite',
-        'name' => 'Temhirt by Easymaz', 'alternateName' => ['ትምህርት', 'Temhirt', 'Easymaz'],
-        'url' => $urlAm, 'inLanguage' => ['am', 'en'],
-        'publisher' => ['@type' => 'Organization', 'name' => 'Temhirt by Easymaz', 'url' => $urlAm],
-      ],
-      // HowTo — Google sometimes promotes this as a step-by-step rich result.
-      // Five steps: signup → verify → roster → invite → first SMS.
-      [
-        '@context' => 'https://schema.org', '@type' => 'HowTo',
-        'name' => __('landing.how.title'), 'description' => __('landing.how.subtitle'),
-        'totalTime' => 'PT30M',
-        'step' => collect([1, 2, 3, 4, 5])->map(fn ($n) => [
-          '@type' => 'HowToStep', 'position' => $n,
-          'name' => __("landing.how.step{$n}.title"),
-          'text' => __("landing.how.step{$n}.desc", $planVars),
-          'url'  => $url.'#how',
-        ])->all(),
-      ],
-      // BreadcrumbList — single-step trail; helps how the URL renders in SERPs.
-      [
-        '@context' => 'https://schema.org', '@type' => 'BreadcrumbList',
-        'itemListElement' => [
-          ['@type' => 'ListItem', 'position' => 1, 'name' => 'Temhirt by Easymaz', 'item' => $url],
-        ],
+        'name' => 'Temhirt', 'alternateName' => ['Temhirt by Easymaz', 'ትምህርት'],
+        'url' => $urlEn, 'inLanguage' => ['en', 'am'],
+        'publisher' => ['@type' => 'Organization', 'name' => 'Temhirt by Easymaz', 'url' => $urlEn],
       ],
     ];
   @endphp
@@ -190,7 +184,10 @@
       background-position: 0 0;
     }
     /* Editorial big-type for the hero. We ramp Lora to almost-poster sizes. */
-    .editorial-h1 { font-family: 'Lora', Georgia, serif; line-height: 1.04; letter-spacing: -0.015em; }
+    .editorial-h1 { font-family: var(--font-serif); line-height: 1.1; letter-spacing: -0.015em; }
+    /* Ge'ez glyphs are taller and carry vowel marks above and below the
+       base; Latin's tight display leading makes Amharic lines collide. */
+    .editorial-h1:lang(am) { line-height: 1.3; letter-spacing: 0; }
     /* SMS bubble — a faux iMessage-style speech for the product preview. */
     .sms-bubble {
       position: relative;
@@ -234,16 +231,18 @@
 
   {{-- ── Top bar ─────────────────────────────────────────── --}}
   <header class="sticky top-0 z-30 backdrop-blur-md bg-[var(--color-bg)]/85 border-b border-[var(--color-border)]/60">
-    <div class="max-w-6xl mx-auto px-6 py-3.5 flex items-center justify-between">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
       <a href="{{ url('/') }}" class="flex items-center gap-2.5 group">
         <div class="w-8 h-8 rounded-[var(--radius-sm)] flex items-center justify-center
                     font-serif text-lg text-white transition-transform group-hover:scale-105"
              style="background: var(--color-accent)">
           <span style="color: var(--color-brand-gold)">ት</span>
         </div>
-        <x-brand class="font-serif text-lg text-[var(--color-ink)]" />
+        {{-- "by Easymaz" drops below sm: at 375px it pushed the nav buttons
+             onto two lines. --}}
+        <x-brand class="font-serif text-lg text-[var(--color-ink)] whitespace-nowrap [&>span]:hidden sm:[&>span]:inline" />
       </a>
-      <nav class="flex items-center gap-1.5 sm:gap-3">
+      <nav class="flex items-center gap-1 sm:gap-3 whitespace-nowrap">
         <a href="#features"  class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-3 py-2.5">{{ __('landing.nav.features') }}</a>
         <a href="#pricing"   class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-3 py-2.5">{{ __('landing.nav.pricing') }}</a>
         <a href="#faq"       class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hidden md:inline px-3 py-2.5">{{ __('landing.nav.faq') }}</a>
@@ -256,16 +255,16 @@
            hreflang="{{ $isAm ? 'en' : 'am' }}"
            rel="alternate"
            aria-label="{{ $isAm ? 'Switch to English' : 'ወደ አማርኛ ቀይር' }}"
-           class="inline-flex items-center text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] px-3 py-2 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)] border border-[var(--color-border)]/60">
+           class="inline-flex items-center text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] px-2.5 sm:px-3 py-2 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)] border border-[var(--color-border)]/60">
           {{ $isAm ? 'EN' : 'አማ' }}
         </a>
 
         <a href="{{ route('login') }}"
-           class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] px-3.5 py-2.5 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)]">
+           class="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] px-2.5 sm:px-3.5 py-2.5 rounded-[var(--radius-sm)] hover:bg-[var(--color-elevated)]">
           {{ __('btn.signIn') }}
         </a>
         <a href="{{ route('register') }}"
-           class="text-sm font-medium px-4 py-2.5 rounded-[var(--radius-sm)]
+           class="text-sm font-medium px-3 sm:px-4 py-2.5 rounded-[var(--radius-sm)]
                   bg-[var(--color-ink)] text-[var(--color-bg)] hover:opacity-90 transition-opacity">
           {{ __('landing.nav.start') }}
         </a>
@@ -277,22 +276,22 @@
   <section class="relative overflow-hidden">
     <div aria-hidden="true" class="dot-grid absolute inset-0 opacity-30 pointer-events-none"></div>
 
-    <div class="relative max-w-6xl mx-auto px-6 pt-16 pb-20 sm:pt-24 sm:pb-28 grid lg:grid-cols-12 gap-12 items-center">
+    <div class="relative max-w-6xl mx-auto px-6 pt-10 pb-16 sm:pt-20 sm:pb-24 grid lg:grid-cols-12 gap-12 items-center">
 
       {{-- Headline column --}}
       <div class="lg:col-span-7">
-        <div class="inline-flex items-center gap-2 text-sm font-mono uppercase tracking-wider
-                    text-[var(--color-ink-subtle)] mb-6">
+        <div class="inline-flex items-center gap-2 text-xs sm:text-sm font-mono uppercase tracking-wider
+                    text-[var(--color-ink-subtle)] mb-5">
           <span class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--color-success)]"></span>
           {{ __('landing.hero.eyebrow') }}
         </div>
 
-        <h1 class="editorial-h1 text-[2.75rem] sm:text-6xl lg:text-7xl text-[var(--color-ink)] mb-7">
+        <h1 class="editorial-h1 text-4xl sm:text-5xl text-[var(--color-ink)] mb-6 text-balance">
           {{ __('landing.hero.headline.line1') }}
           <span class="text-[var(--color-accent)] block">{{ __('landing.hero.headline.line2') }}</span>
         </h1>
 
-        <p class="text-lg text-[var(--color-ink-muted)] max-w-xl leading-relaxed mb-8">
+        <p class="text-base sm:text-lg text-[var(--color-ink-muted)] max-w-xl leading-relaxed mb-8">
           {{ __('landing.hero.subhead') }}
         </p>
 
@@ -309,8 +308,8 @@
           </a>
         </div>
 
-        <p class="text-sm text-[var(--color-ink-subtle)] mt-5 flex items-center gap-2">
-          <span class="text-[var(--color-success)]">✓</span> {{ __('landing.hero.trial') }}
+        <p class="text-sm text-[var(--color-ink-subtle)] mt-5 flex items-start gap-2">
+          <span class="text-[var(--color-success)]" aria-hidden="true">✓</span> {{ __('landing.hero.trial') }}
         </p>
       </div>
 
@@ -368,12 +367,12 @@
   </section>
 
   {{-- ── Features — three deep-dives, alternating layout ──── --}}
-  <section id="features" class="max-w-6xl mx-auto px-6 py-24">
+  <section id="features" class="max-w-6xl mx-auto px-6 py-16 sm:py-24">
     <div class="max-w-2xl mb-16">
       <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.features.eyebrow') }}
       </div>
-      <h2 class="font-serif text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.features.title') }}</h2>
+      <h2 class="font-serif text-3xl sm:text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.features.title') }}</h2>
       <p class="text-[var(--color-ink-muted)] text-lg mt-4 leading-relaxed">{{ __('landing.features.subtitle') }}</p>
     </div>
 
@@ -494,12 +493,12 @@
        The steps live inside a surface card (same bg-surface + border
        + shadow-sm as the role and pricing cards) so the section reads
        as a defined panel instead of loose text on the page bg. --}}
-  <section id="how" class="max-w-3xl mx-auto px-6 py-24">
+  <section id="how" class="max-w-3xl mx-auto px-6 py-16 sm:py-24">
     <div class="text-center mb-12">
       <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.how.eyebrow') }}
       </div>
-      <h2 class="font-serif text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.how.title') }}</h2>
+      <h2 class="font-serif text-3xl sm:text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.how.title') }}</h2>
       <p class="text-[var(--color-ink-muted)] mt-3">{{ __('landing.how.subtitle') }}</p>
     </div>
 
@@ -530,12 +529,12 @@
        Cards use the same accent / ink / success palette as the rest
        of the page; we deliberately did NOT introduce a gold/teal
        palette here to keep the visual identity tight. --}}
-  <section id="roles" class="max-w-6xl mx-auto px-6 py-24">
+  <section id="roles" class="max-w-6xl mx-auto px-6 py-16 sm:py-24">
     <div class="text-center max-w-2xl mx-auto mb-12">
       <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.roles.eyebrow') }}
       </div>
-      <h2 class="font-serif text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.roles.title') }}</h2>
+      <h2 class="font-serif text-3xl sm:text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.roles.title') }}</h2>
       <p class="text-[var(--color-ink-muted)] mt-4 leading-relaxed">{{ __('landing.roles.subtitle') }}</p>
     </div>
 
@@ -557,8 +556,8 @@
 
     <div class="grid md:grid-cols-3 gap-6">
       @foreach ($roles as $role)
-        <article class="bg-[var(--color-surface)] border border-[var(--color-border)]
-                        rounded-[var(--radius-lg)] p-8 shadow-sm
+        <article class="min-w-0 bg-[var(--color-surface)] border border-[var(--color-border)]
+                        rounded-[var(--radius-lg)] p-6 sm:p-8 shadow-sm
                         hover:border-[var(--color-ink-faint)] transition-colors">
           {{-- Header: eyebrow gloss + cadence pill on one row, big
                serif name underneath — same shape as the pricing card's
@@ -593,11 +592,11 @@
 
   {{-- ── Pricing — single confident card ───────────────────── --}}
   <section id="pricing" class="bg-[var(--color-elevated)]/30 border-y border-[var(--color-border)]">
-    <div class="max-w-3xl mx-auto px-6 py-24 text-center">
+    <div class="max-w-3xl mx-auto px-6 py-16 sm:py-24 text-center">
       <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.pricing.eyebrow') }}
       </div>
-      <h2 class="font-serif text-4xl text-[var(--color-ink)] leading-tight mb-4">{{ __('landing.pricing.title') }}</h2>
+      <h2 class="font-serif text-3xl sm:text-4xl text-[var(--color-ink)] leading-tight mb-4">{{ __('landing.pricing.title') }}</h2>
       <p class="text-[var(--color-ink-muted)] mb-10 max-w-xl mx-auto">{{ __('landing.pricing.subtitle') }}</p>
 
       <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] p-8 max-w-md mx-auto text-left shadow-sm">
@@ -633,12 +632,12 @@
   </section>
 
   {{-- ── FAQ ────────────────────────────────────────────────── --}}
-  <section id="faq" class="max-w-3xl mx-auto px-6 py-24">
+  <section id="faq" class="max-w-3xl mx-auto px-6 py-16 sm:py-24">
     <div class="text-center mb-12">
       <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.faq.eyebrow') }}
       </div>
-      <h2 class="font-serif text-4xl text-[var(--color-ink)]">{{ __('landing.faq.title') }}</h2>
+      <h2 class="font-serif text-3xl sm:text-4xl text-[var(--color-ink)]">{{ __('landing.faq.title') }}</h2>
     </div>
 
     <div class="space-y-3">
@@ -667,7 +666,7 @@
   <section class="relative overflow-hidden bg-[var(--color-ink)] text-[var(--color-bg)]">
     <div aria-hidden="true" class="dot-grid absolute inset-0 opacity-10 pointer-events-none"></div>
     <div class="relative max-w-3xl mx-auto px-6 py-20 text-center">
-      <h2 class="font-serif text-4xl sm:text-5xl leading-tight mb-4">{{ __('landing.finalCta.title') }}</h2>
+      <h2 class="font-serif text-3xl sm:text-4xl leading-tight mb-4">{{ __('landing.finalCta.title') }}</h2>
       <p class="text-base opacity-75 mb-8 max-w-xl mx-auto">{{ __('landing.finalCta.subtitle', $planVars) }}</p>
       <a href="{{ route('register') }}"
          class="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium
