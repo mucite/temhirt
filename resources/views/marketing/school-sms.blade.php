@@ -12,6 +12,11 @@
   $urlEn       = \App\Support\Seo::url('/school-sms-ethiopia');
   $urlAm       = \App\Support\Seo::url('/am/school-sms-ethiopia');
   $pageUrl     = $isAm ? $urlAm : $urlEn;
+  // Home in the page's own language — the Amharic guide linking to the
+  // English landing page sent its internal links (and the breadcrumb)
+  // out of the Amharic cluster.
+  $homeUrl     = $isAm ? route('home.am') : route('home');
+  $homeSeoUrl  = \App\Support\Seo::url($isAm ? '/am' : '/');
   // Short brand suffix: the full "Temhirt by Easymaz" pushed this title
   // to 80 characters, well past where Google truncates (~60), so the
   // brand was cut mid-word and the keyword phrase lost its tail.
@@ -82,7 +87,7 @@
       [
         '@context' => 'https://schema.org', '@type' => 'BreadcrumbList',
         'itemListElement' => [
-          ['@type' => 'ListItem', 'position' => 1, 'name' => __('guide.backHome'), 'item' => \App\Support\Seo::url('/')],
+          ['@type' => 'ListItem', 'position' => 1, 'name' => __('guide.backHome'), 'item' => $homeSeoUrl],
           ['@type' => 'ListItem', 'position' => 2, 'name' => __('guide.h1'), 'item' => $pageUrl],
         ],
       ],
@@ -98,7 +103,7 @@
   </div>
 
   <main class="max-w-3xl mx-auto px-6 py-12">
-    <a href="{{ url('/') }}" class="text-sm text-[var(--color-accent)] hover:underline">← {{ __('guide.backHome') }}</a>
+    <a href="{{ $homeUrl }}" class="text-sm text-[var(--color-accent)] hover:underline">← {{ __('guide.backHome') }}</a>
 
     <header class="mt-6 mb-10">
       <h1 class="font-serif text-3xl sm:text-4xl leading-tight text-[var(--color-ink)]">{{ __('guide.h1') }}</h1>
@@ -237,7 +242,7 @@
                   bg-[var(--color-ink)] text-[var(--color-bg)] hover:opacity-90 transition-opacity">
           {{ __('guide.cta.primary') }}
         </a>
-        <a href="{{ url('/') }}"
+        <a href="{{ $homeUrl }}"
            class="text-sm px-4 py-2 rounded-[var(--radius-sm)] border border-[var(--color-border)]
                   text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-elevated)]">
           {{ __('guide.cta.secondary') }}
@@ -246,7 +251,7 @@
     </section>
 
     <footer class="mt-10 pt-6 border-t border-[var(--color-border)] flex flex-wrap gap-4 text-sm">
-      <a href="{{ url('/') }}" class="text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">{{ __('guide.backHome') }}</a>
+      <a href="{{ $homeUrl }}" class="text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">{{ __('guide.backHome') }}</a>
       @foreach (\App\Http\Controllers\TopicController::PAGES as $topicSlug => $topic)
         <a href="{{ $isAm ? route("topic.{$topicSlug}.am") : route("topic.{$topicSlug}") }}"
            class="text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">{{ __("topic.{$topic['key']}.h1") }}</a>

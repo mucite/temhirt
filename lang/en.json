@@ -1779,7 +1779,7 @@
   "guide.s5.step3.title": "Record each parent's language",
   "guide.s5.step3.desc": "Amharic or English, set once per parent. Every message that parent ever receives uses it — the teacher never has to choose.",
   "guide.s5.step4.title": "Export the roster as CSV",
-  "guide.s5.step4.desc": "Common headers — Guardian phone, Mother phone — are matched automatically, and grade and section come along with them.",
+  "guide.s5.step4.desc": "One class per file. Student name, parent name and parent phone columns are required; a language column (Amharic or English) is optional. Common headers — Guardian phone, Mother phone, or the same in Amharic — are matched automatically.",
   "guide.s5.step5.title": "Run the free trial on one grade first",
   "guide.s5.step5.desc": "14 days and :cap messages, no payment up front — enough to run a full attendance week on one grade and hear what those parents say before the whole school is on it.",
   "guide.s5.step6.title": "Start the sender-ID registration early",

@@ -190,6 +190,19 @@ class SeoTest extends TestCase
     }
 
     /**
+     * The Amharic guide's home links and breadcrumb stay in the Amharic
+     * cluster instead of handing every internal link to the English page.
+     */
+    public function test_amharic_guide_links_home_to_amharic_landing(): void
+    {
+        $html = $this->get('/am/school-sms-ethiopia')->assertOk()->getContent();
+
+        $this->assertStringContainsString('href="'.route('home.am').'"', $html);
+        $this->assertStringNotContainsString('href="'.route('home').'"', $html);
+        $this->assertStringContainsString('"item":"'.Seo::url('/am').'"', $html);
+    }
+
+    /**
      * Locale is pinned by URL, not by cookie — the whole point. If the
      * cookie could still flip the language, one URL would serve two
      * languages depending on who asked and the hreflang pair would be a
