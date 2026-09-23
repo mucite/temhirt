@@ -44,6 +44,29 @@ class ImportStudents
         'mobile' => 'parent_phone', 'parent_mobile' => 'parent_phone',
         'parent number' => 'parent_phone',
         'language' => 'parent_language', 'lang' => 'parent_language',
+        'guardian name' => 'parent_name', 'mother name' => 'parent_name',
+        'father name' => 'parent_name',
+        'guardian phone' => 'parent_phone', 'guardian_phone' => 'parent_phone',
+        'mother phone' => 'parent_phone', 'mother_phone' => 'parent_phone',
+        'father phone' => 'parent_phone', 'father_phone' => 'parent_phone',
+        'phone number' => 'parent_phone',
+        // Amharic rosters — the public guide tells principals these work.
+        'ስም' => 'name', 'የተማሪ ስም' => 'name', 'የተማሪው ስም' => 'name', 'ሙሉ ስም' => 'name',
+        'የወላጅ ስም' => 'parent_name', 'የአሳዳጊ ስም' => 'parent_name',
+        'የእናት ስም' => 'parent_name', 'የአባት ስም' => 'parent_name',
+        'ወላጅ' => 'parent_name', 'አሳዳጊ' => 'parent_name',
+        'ስልክ' => 'parent_phone', 'ስልክ ቁጥር' => 'parent_phone', 'ሞባይል' => 'parent_phone',
+        'የወላጅ ስልክ' => 'parent_phone', 'የአሳዳጊ ስልክ' => 'parent_phone',
+        'የእናት ስልክ' => 'parent_phone', 'የአባት ስልክ' => 'parent_phone',
+        'ቋንቋ' => 'parent_language',
+    ];
+
+    /**
+     * Language cell values beyond the canonical `am` / `en`.
+     */
+    private const LANGUAGE_ALIASES = [
+        'amharic' => 'am', 'አማርኛ' => 'am',
+        'english' => 'en', 'እንግሊዝኛ' => 'en',
     ];
 
     private const REQUIRED_HEADERS = ['name', 'parent_name', 'parent_phone'];
@@ -68,6 +91,9 @@ class ImportStudents
         }
         // Old-Mac \r-only line endings still show up in ancient exports.
         $raw = str_replace(["\r\n", "\r"], "\n", $raw);
+        // Excel's "CSV UTF-8" — the only Excel export that keeps Fidel
+        // intact — prefixes a BOM, which would glue onto the first header.
+        $raw = preg_replace('/^\x{FEFF}/u', '', $raw) ?? $raw;
 
         $fh = fopen('php://temp', 'r+');
         fwrite($fh, $raw);
@@ -191,6 +217,7 @@ class ImportStudents
             }
 
             $lang = strtolower((string) ($row['parent_language'] ?? 'am'));
+            $lang = self::LANGUAGE_ALIASES[$lang] ?? $lang;
             if (! in_array($lang, ['am', 'en'], true)) {
                 $lang = 'am';
             }

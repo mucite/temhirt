@@ -163,6 +163,36 @@ class StudentsImportTest extends TestCase
         $this->assertSame(0, Student::count(), 'no rows imported when headers are bad');
     }
 
+    /**
+     * The public guide promises Amharic and "Guardian phone"-style
+     * headers work, and Excel's CSV UTF-8 export (the one that keeps
+     * Fidel intact) adds a BOM in front of the first header.
+     */
+    public function test_amharic_headers_with_bom_import(): void
+    {
+        $ctx = $this->actingAsPrincipal();
+
+        $csv = "\u{FEFF}የተማሪ ስም,የአሳዳጊ ስም,የአሳዳጊ ስልክ,ቋንቋ\n"
+             ."ሊያ,ሕይወት,0911000201,እንግሊዝኛ\n"
+             ."በቀለ,አልማዝ,0911000202,አማርኛ\n";
+
+        $this->uploadCsv($csv, $ctx['class']->id)->assertSessionHasNoErrors();
+
+        $this->assertSame(2, Student::count());
+        $this->assertSame('en', Student::where('parent_phone', '0911000201')->value('parent_language'));
+        $this->assertSame('am', Student::where('parent_phone', '0911000202')->value('parent_language'));
+    }
+
+    public function test_guardian_phone_header_imports(): void
+    {
+        $ctx = $this->actingAsPrincipal();
+
+        $csv = "Student name,Guardian name,Guardian phone\nLiya,Hiwot,0911000201\n";
+
+        $this->uploadCsv($csv, $ctx['class']->id)->assertSessionHasNoErrors();
+        $this->assertSame('Liya', Student::where('parent_phone', '0911000201')->value('name'));
+    }
+
     public function test_teacher_cannot_import_students(): void
     {
         // The controller short-circuits with abort(403) for non-principals.
