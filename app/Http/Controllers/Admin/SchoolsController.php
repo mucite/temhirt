@@ -303,7 +303,7 @@ class SchoolsController extends Controller
             ->orderByDesc('created_at')
             ->limit(30)
             ->get(['id', 'recipient_phone', 'recipient_name', 'type', 'status',
-                'error_message', 'scheduled_for', 'created_at', 'sent_at']));
+                'error_message', 'provider_error', 'scheduled_for', 'created_at', 'sent_at']));
 
         // Queue snapshot — counts only, no row scan. "Are they stuck?"
         // answered by comparing scheduled (rolled-over future) vs the

@@ -149,6 +149,11 @@
                   {{-- error_message is either a translation key or a literal,
                        same shape as sms-log.blade.php:268 / queue.blade.php. --}}
                   {{ $sms->error_message ? __($sms->error_message) : '' }}
+                  {{-- Provider's verbatim rejection text — operator-only,
+                       never shown on the principal-side log. --}}
+                  @if ($sms->provider_error)
+                    <div class="font-mono text-[var(--color-ink-muted)] whitespace-normal break-words">{{ $sms->provider_error }}</div>
+                  @endif
                 </td>
               </tr>
             @endforeach

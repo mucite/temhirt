@@ -209,7 +209,10 @@
                    sms.error.refused, sms.error.invalidPhone) or a literal
                    string. Wrap in __() so keys resolve and literals pass
                    through unchanged. Mirrors sms-log.blade.php:268. --}}
-              <span class="text-[var(--color-danger)] truncate">{{ $sms->error_message ? __($sms->error_message) : '—' }}</span>
+              <span class="text-[var(--color-danger)] truncate" @if ($sms->provider_error) title="{{ $sms->provider_error }}" @endif>{{ $sms->error_message ? __($sms->error_message) : '—' }}</span>
+              @if ($sms->provider_error)
+                <span class="font-mono text-[var(--color-ink-muted)] truncate">{{ $sms->provider_error }}</span>
+              @endif
               <span class="ml-auto text-[var(--color-ink-muted)] whitespace-nowrap">{{ $sms->created_at->diffForHumans() }}</span>
             </div>
           @endforeach

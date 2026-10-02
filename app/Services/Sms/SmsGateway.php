@@ -10,10 +10,13 @@ namespace App\Services\Sms;
  */
 interface SmsGateway
 {
+    // On failure, `error` is a short sms.error.* category for schools;
+    // `providerError` is the provider's verbatim text, kept for support.
+
     /**
      * Send a single SMS.
      *
-     * @return array{success:bool, providerRef?:string, error?:string}
+     * @return array{success:bool, providerRef?:string, error?:string, providerError?:string}
      */
     public function send(string $to, string $body, ?string $senderOverride = null): array;
 
@@ -21,7 +24,7 @@ interface SmsGateway
      * Send the same body to many recipients in one call.
      *
      * @param  array<int,string>  $phones
-     * @return array{success:bool, campaignId?:string, error?:string}
+     * @return array{success:bool, campaignId?:string, error?:string, providerError?:string}
      */
     public function bulkSendSameBody(array $phones, string $body, ?string $senderOverride = null, ?string $campaignName = null): array;
 
@@ -29,7 +32,7 @@ interface SmsGateway
      * Send personalized bodies — one per recipient — in a single call.
      *
      * @param  array<int,array{phone:string, body:string}>  $items
-     * @return array{success:bool, campaignId?:string, error?:string}
+     * @return array{success:bool, campaignId?:string, error?:string, providerError?:string}
      */
     public function bulkSendPersonalized(array $items, ?string $senderOverride = null, ?string $campaignName = null): array;
 }

@@ -100,6 +100,7 @@ class AdminSchoolDebugTest extends TestCase
             'status' => 'failed',
             'body' => 'Test body',
             'error_message' => 'sms.error.refused',
+            'provider_error' => 'Recipient is on the do-not-disturb list',
             'created_at' => now(),
         ]);
         Subscription::create([
@@ -118,7 +119,9 @@ class AdminSchoolDebugTest extends TestCase
             ->assertSee('0911000222')
             // The error column must run error_message through __() — the
             // raw key sms.error.refused becomes "Refused by SMS provider…"
-            ->assertSee('Refused by SMS provider', false);
+            ->assertSee('Refused by SMS provider', false)
+            // Operators also see the provider's verbatim reason.
+            ->assertSee('Recipient is on the do-not-disturb list');
     }
 
     public function test_sales_is_403_on_debug_panel(): void

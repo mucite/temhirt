@@ -91,6 +91,21 @@ class AfroGatewayErrorParserTest extends TestCase
 
         $this->assertFalse($result['success']);
         $this->assertSame('sms.error.refused', $result['error']);
+        // The catch-all hides the provider's wording from schools, so
+        // the verbatim text rides along for the operator views.
+        $this->assertSame('rate limit exceeded for this hour', $result['providerError']);
+    }
+
+    public function test_unrecognised_payload_keeps_the_whole_payload_as_provider_error(): void
+    {
+        Http::fake([
+            'api.afromessage.com/*' => Http::response(['acknowledge' => 'error', 'response' => ['code' => 42]], 200),
+        ]);
+
+        $result = (new AfroGateway)->send('+251911000222', 'hi', 'TESTSND');
+
+        $this->assertSame('sms.error.unexpectedResponse', $result['error']);
+        $this->assertSame('{"acknowledge":"error","response":{"code":42}}', $result['providerError']);
     }
 
     public function test_unknown_payload_shape_uses_unexpected_response_key(): void

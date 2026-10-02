@@ -44,14 +44,14 @@ final class AfroGateway implements SmsGateway
             if ($raw === '') {
                 Log::warning('[SMS] provider empty response body', ['status' => $res->status()]);
 
-                return ['success' => false, 'error' => 'sms.error.emptyResponse'];
+                return ['success' => false, 'error' => 'sms.error.emptyResponse', 'providerError' => 'HTTP '.$res->status().' (empty body)'];
             }
 
             $data = json_decode($raw, true);
             if (! is_array($data)) {
                 Log::warning('[SMS] provider returned non-JSON', ['status' => $res->status(), 'body' => $raw]);
 
-                return ['success' => false, 'error' => 'sms.error.malformedResponse'];
+                return ['success' => false, 'error' => 'sms.error.malformedResponse', 'providerError' => self::clip($raw)];
             }
 
             if (($data['acknowledge'] ?? null) === 'success') {
@@ -68,6 +68,7 @@ final class AfroGateway implements SmsGateway
             //   {"acknowledge":"error","response":{"errors":["…"]}}
             // Older variants and other endpoints used objects with
             // .description/.message; we still handle those.
+            $providerError = self::rawAfroErrorString($data);
             $reason = self::extractAfroError($data);
 
             if ($reason === null) {
@@ -78,9 +79,13 @@ final class AfroGateway implements SmsGateway
                 $reason = 'sms.error.unexpectedResponse';
             }
 
-            return ['success' => false, 'error' => $reason];
+            return [
+                'success' => false,
+                'error' => $reason,
+                'providerError' => self::clip($providerError ?? (string) json_encode($data, JSON_UNESCAPED_UNICODE)),
+            ];
         } catch (\Throwable $e) {
-            return ['success' => false, 'error' => $e->getMessage()];
+            return ['success' => false, 'error' => $e->getMessage(), 'providerError' => self::clip($e->getMessage())];
         }
     }
 
@@ -99,7 +104,7 @@ final class AfroGateway implements SmsGateway
         return $this->bulkPost(['to' => $to], $senderOverride, $campaignName, count($items));
     }
 
-    /** @return array{success:bool, campaignId?:string, error?:string} */
+    /** @return array{success:bool, campaignId?:string, error?:string, providerError?:string} */
     private function bulkPost(array $payload, ?string $senderOverride, ?string $campaignName, int $count): array
     {
         if ($count === 0) {
@@ -139,7 +144,7 @@ final class AfroGateway implements SmsGateway
             if (! is_array($data)) {
                 Log::warning('[SMS] provider returned non-JSON (bulk)', ['status' => $res->status(), 'body' => $res->body() ?: '']);
 
-                return ['success' => false, 'error' => 'sms.error.malformedResponse'];
+                return ['success' => false, 'error' => 'sms.error.malformedResponse', 'providerError' => self::clip($res->body() ?: 'HTTP '.$res->status())];
             }
 
             if (($data['acknowledge'] ?? null) === 'success') {
@@ -151,6 +156,7 @@ final class AfroGateway implements SmsGateway
 
             // Same shared parser as the single-send path — see send()
             // and extractAfroError().
+            $providerError = self::rawAfroErrorString($data);
             $reason = self::extractAfroError($data);
 
             if ($reason === null) {
@@ -161,9 +167,13 @@ final class AfroGateway implements SmsGateway
                 $reason = 'sms.error.unexpectedResponse';
             }
 
-            return ['success' => false, 'error' => $reason];
+            return [
+                'success' => false,
+                'error' => $reason,
+                'providerError' => self::clip($providerError ?? (string) json_encode($data, JSON_UNESCAPED_UNICODE)),
+            ];
         } catch (\Throwable $e) {
-            return ['success' => false, 'error' => $e->getMessage()];
+            return ['success' => false, 'error' => $e->getMessage(), 'providerError' => self::clip($e->getMessage())];
         }
     }
 
@@ -258,6 +268,14 @@ final class AfroGateway implements SmsGateway
         }
 
         return 'sms.error.refused';
+    }
+
+    /**
+     * Fit raw provider text into the sms_messages.provider_error column.
+     */
+    private static function clip(string $text): string
+    {
+        return mb_substr($text, 0, 1000);
     }
 
     /**

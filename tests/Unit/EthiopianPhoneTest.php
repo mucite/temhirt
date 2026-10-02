@@ -63,13 +63,16 @@ class EthiopianPhoneTest extends TestCase
         $this->assertSame('+251911234567', EthiopianPhone::toLenientE164('0911234567'));
         $this->assertSame('+251911234567', EthiopianPhone::toLenientE164('911234567'));
 
-        // Short suffix — the case strict normalize() refuses but
-        // the gateway might still deliver. Pass through as E.164.
-        $this->assertSame('+25193988279', EthiopianPhone::toLenientE164('+25193988279'));
-        $this->assertSame('+25193988279', EthiopianPhone::toLenientE164('25193988279'));
-
-        // Long suffix — same tolerance up the other side.
+        // Long suffix — strict normalize() refuses it, but pass it
+        // through as E.164 and let the gateway decide.
         $this->assertSame('+2519112345678', EthiopianPhone::toLenientE164('+2519112345678'));
+
+        // Short suffix — one digit missing, always a typo. Refused so
+        // the school sees "Invalid phone number", not a provider error.
+        $this->assertNull(EthiopianPhone::toLenientE164('+25193988279'));
+        $this->assertNull(EthiopianPhone::toLenientE164('25193988279'));
+        $this->assertNull(EthiopianPhone::toLenientE164('093988279'));
+        $this->assertNull(EthiopianPhone::toLenientE164('93988279'));
 
         // Genuine garbage still rejected.
         $this->assertNull(EthiopianPhone::toLenientE164(''));

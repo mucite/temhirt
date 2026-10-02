@@ -640,7 +640,7 @@ final class SmsService
         // was actually attempted.
         // Strict normalize first — canonical mobile produces the
         // 10-digit local form the rest of the app stores and filters on.
-        // Borderline shapes (typo'd lengths, landlines, +251 + 8 digits)
+        // Borderline shapes (over-long numbers, landlines)
         // fall through to the permissive E.164 helper so the SMS gateway
         // can decide validity rather than us blanket-refusing here.
         $phone = EthiopianPhone::normalize($recipientPhone)
@@ -786,6 +786,7 @@ final class SmsService
             'status' => $result['success'] ? 'sent' : 'failed',
             'provider_ref' => $result['providerRef'] ?? null,
             'error_message' => $result['error'] ?? null,
+            'provider_error' => $result['providerError'] ?? null,
             'sent_at' => $result['success'] ? now() : null,
         ]);
 
@@ -1072,6 +1073,7 @@ final class SmsService
                     ->update([
                         'status' => 'failed',
                         'error_message' => $result['error'] ?? 'bulk gateway send failed',
+                        'provider_error' => $result['providerError'] ?? null,
                     ])
                 );
                 $failed += $count;
@@ -1579,6 +1581,7 @@ final class SmsService
                 SmsMessage::whereIn('id', $ids)->update([
                     'status' => 'failed',
                     'error_message' => $result['error'] ?? 'unknown error',
+                    'provider_error' => $result['providerError'] ?? null,
                 ]);
                 $failed += count($langRows);
             }
@@ -1850,6 +1853,7 @@ final class SmsService
             SmsMessage::whereIn('id', $pendingIds)->update([
                 'status' => 'failed',
                 'error_message' => $result['error'] ?? 'unknown error',
+                'provider_error' => $result['providerError'] ?? null,
             ]);
             $failed = count($pendingIds);
             $succeededSegments = 0;

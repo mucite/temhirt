@@ -86,7 +86,7 @@ class QueueController extends Controller
         $smsRecentFailed = SmsMessage::where('status', 'failed')
             ->orderByDesc('created_at')
             ->limit(10)
-            ->get(['id', 'recipient_phone', 'type', 'error_message', 'created_at']);
+            ->get(['id', 'recipient_phone', 'type', 'error_message', 'provider_error', 'created_at']);
 
         return view('admin.queue', compact(
             'perQueue', 'totalPending', 'totalReserved',

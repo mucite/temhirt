@@ -22,7 +22,7 @@ class SmsMessage extends Model
 
     protected $fillable = [
         'id', 'school_id', 'recipient_name', 'recipient_phone', 'body',
-        'segments', 'type', 'status', 'provider_ref', 'error_message',
+        'segments', 'type', 'status', 'provider_ref', 'error_message', 'provider_error',
         'related_id', 'sent_by', 'created_at', 'sent_at', 'scheduled_for',
     ];
 

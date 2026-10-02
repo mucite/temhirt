@@ -60,9 +60,14 @@ final class EthiopianPhone
 
     /**
      * Permissive E.164 for the SMS gateway boundary. Accepts +251-prefixed
-     * inputs with an 8-to-10-digit suffix (and the equivalent local
+     * inputs with a 9-or-10-digit suffix (and the equivalent local
      * 0-prefixed / bare-9 shapes), returning `+251XXXX…` so the gateway
      * receives a fully-qualified number it can validate on its end.
+     *
+     * An 8-digit suffix is refused here: no Ethiopian number is that
+     * short, so it's always a typo. AfroMessage rejected those with text
+     * our categoriser couldn't place, which showed schools a vague
+     * "Refused by SMS provider" instead of "Invalid phone number".
      *
      * Used as a fallback: SmsService::send tries the strict normalize()
      * first (so canonical mobile inputs keep producing the 10-digit
@@ -80,18 +85,18 @@ final class EthiopianPhone
     {
         $digits = preg_replace('/\D/', '', $phone) ?? '';
 
-        // Country-code prefixed: accept 251 + 8-to-10 digit suffix.
-        if (str_starts_with($digits, '251') && strlen($digits) >= 11 && strlen($digits) <= 13) {
+        // Country-code prefixed: accept 251 + 9-or-10 digit suffix.
+        if (str_starts_with($digits, '251') && strlen($digits) >= 12 && strlen($digits) <= 13) {
             return '+'.$digits;
         }
 
         // Local 0-prefixed: same suffix tolerance after stripping the 0.
-        if (str_starts_with($digits, '0') && strlen($digits) >= 9 && strlen($digits) <= 11) {
+        if (str_starts_with($digits, '0') && strlen($digits) >= 10 && strlen($digits) <= 11) {
             return '+251'.substr($digits, 1);
         }
 
         // Bare 9-prefix (Ethio Telecom carrier shortcut): same tolerance.
-        if (str_starts_with($digits, '9') && strlen($digits) >= 8 && strlen($digits) <= 10) {
+        if (str_starts_with($digits, '9') && strlen($digits) >= 9 && strlen($digits) <= 10) {
             return '+251'.$digits;
         }
 
