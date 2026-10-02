@@ -206,7 +206,9 @@ composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 npm ci --audit false
 npm run build
 
-php artisan optimize                # config, route, event + view caches
+php artisan route:cache
+php artisan event:cache
+php artisan view:cache
 ```
 
 **Deploy commands** — run once, just before the release goes live:
@@ -216,10 +218,13 @@ php artisan migrate --force
 php artisan db:seed --force        # first deploy only — see note
 ```
 
-`optimize` must be a build command. Cloud discards anything a deploy
-command writes to disk, so caches built there never reach the app.
-Cached config is read from the `.env` Cloud writes at build time —
-redeploy after changing a variable (Cloud requires that anyway).
+Caches must be built in the build step. Cloud discards anything a
+deploy command writes to disk, so caches built there never reach the app.
+
+Don't cache config (`config:cache` / `optimize`). Laravel's Cloud
+integration sets the log channel's level from the raw `LOG_LEVEL`
+environment variable on every boot, and a cached config skips loading
+`.env` — so the level silently falls back to `debug`.
 
 **Seeding**: `db:seed --force` runs `PlatformAdminSeeder`, which is
 idempotent — it seeds the platform super-admin once and never overwrites
