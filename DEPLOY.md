@@ -195,18 +195,31 @@ For local dev (`QUEUE_CONNECTION=database`), run a worker yourself:
 
 ## 5. Build, deploy & seed
 
-Configure **Deploy commands** in the environment (dashboard → Deploy).
-Cloud runs them on every push to the environment's branch:
+Configure both in the environment (dashboard → Settings → Deployments).
+Cloud runs them on every push to the environment's branch.
+
+**Build commands** — baked into the image every instance runs:
 
 ```bash
-composer install --no-dev --optimize-autoloader --no-interaction
-php artisan migrate --force
-php artisan db:seed --force        # first deploy only — see note
+composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+npm ci --audit false
+npm run build
+
 php artisan optimize                # config, route, event + view caches
 ```
 
-Front-end assets build automatically from `package.json` (Cloud runs
-`npm ci && npm run build`); no manual step.
+**Deploy commands** — run once, just before the release goes live:
+
+```bash
+php artisan migrate --force
+php artisan db:seed --force        # first deploy only — see note
+```
+
+`optimize` must be a build command. Cloud discards anything a deploy
+command writes to disk, so caches built there never reach the app.
+Cached config is read from the `.env` Cloud writes at build time —
+redeploy after changing a variable (Cloud requires that anyway).
 
 **Seeding**: `db:seed --force` runs `PlatformAdminSeeder`, which is
 idempotent — it seeds the platform super-admin once and never overwrites
