@@ -48,7 +48,7 @@ below is yours to fill. Every value marked below is required for prod.
 | `APP_URL` | `https://your-domain.com` |
 | `APP_KEY` | generate once (`php artisan key:generate --show`) and paste the `base64:…` value |
 | `LOG_CHANNEL` | `stderr` (Cloud captures stdout/stderr as logs — see §8) |
-| `LOG_LEVEL` | `error` (or `warning`) |
+| `LOG_LEVEL` | `warning` — not `error`: SMS provider rejections, sender-allocation refusals and admin-alert failures all log at warning |
 | `QUEUE_CONNECTION` | **`cloud`** — the managed queue. See §4 |
 | `CACHE_STORE` | `database` (NOT `file` — see §3) |
 | `SESSION_DRIVER` | `cookie` (NOT `file` — see §3) |
@@ -202,9 +202,7 @@ Cloud runs them on every push to the environment's branch:
 composer install --no-dev --optimize-autoloader --no-interaction
 php artisan migrate --force
 php artisan db:seed --force        # first deploy only — see note
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
+php artisan optimize                # config, route, event + view caches
 ```
 
 Front-end assets build automatically from `package.json` (Cloud runs

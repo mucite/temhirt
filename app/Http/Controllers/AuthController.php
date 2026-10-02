@@ -318,7 +318,7 @@ class AuthController extends Controller
                     $user->id,
                 );
 
-                if (! env('SMS_API_KEY') && ! env('AFRO_SMS_API_KEY')) {
+                if (! config('services.sms.api_key')) {
                     Log::info('[RESET CODE] '.$code.' for '.$email);
                 }
             }
