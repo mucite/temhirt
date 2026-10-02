@@ -353,7 +353,7 @@ Artisan::command('school:list-pending', function () {
     );
 })->purpose('List schools awaiting KYC review');
 
-Artisan::command('school:verify {id} {--note=}', function (string $id) {
+Artisan::command('school:verify {id} {--note=}', function (string $id, SmsService $sms) {
     $s = School::find($id);
     if (! $s) {
         $this->error("No school with id={$id}");
@@ -366,7 +366,19 @@ Artisan::command('school:verify {id} {--note=}', function (string $id) {
         'kyc_notes' => $this->option('note'),
     ]);
     $this->info("Verified: {$s->name}");
-})->purpose('Mark a school as KYC-verified — unlocks Chapa checkout');
+
+    // Same principal notice the admin Verify button sends.
+    $result = $sms->sendSchoolVerifiedNotice($s);
+    if ($result === null) {
+        $this->warn('No principal phone on file — verification SMS not sent.');
+    } elseif (! $result['ok']) {
+        $this->warn('Verification SMS failed: '.__((string) ($result['error'] ?? 'unknown error')));
+    } elseif (! empty($result['deferred'])) {
+        $this->info('Verification SMS queued for the next send window.');
+    } else {
+        $this->info('Verification SMS sent to the principal.');
+    }
+})->purpose('Mark a school as KYC-verified, unlock Chapa checkout, and text the principal');
 
 /**
  * Storage visibility — `php artisan db:size` shows total DB size + each

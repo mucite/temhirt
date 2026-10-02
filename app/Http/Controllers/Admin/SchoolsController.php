@@ -388,33 +388,8 @@ class SchoolsController extends Controller
             'kyc_notes' => self::appendNote($row->kyc_notes, $me, 'verified', $data['note'] ?? null),
         ]);
 
-        // Notify the principal so they know to subscribe — phone is the
-        // verified channel, so SMS is the right surface (we just confirmed
-        // it during onboarding OTP). Tolerate quiet-hour failure: a 1-day
-        // delay is acceptable and the dashboard banner clears immediately
-        // either way.
-        $principal = User::where('school_id', $row->id)
-            ->whereIn('role', ['principal', 'admin'])
-            ->whereNull('deactivated_at')
-            ->orderBy('created_at')
-            ->first();
-        if ($principal && ($principal->phone || $row->phone)) {
-            TenantContext::runWithout(function () use ($sms, $row, $principal) {
-                $sms->send(
-                    $row->id,
-                    $principal->name,
-                    $principal->phone ?? $row->phone,
-                    'school_verified_notice',
-                    [
-                        'name' => explode(' ', $principal->name)[0] ?? $principal->name,
-                        'schoolName' => $row->name,
-                    ],
-                    'am',
-                    $row->id,
-                    $principal->id,
-                );
-            });
-        }
+        // Notify the principal so they know to subscribe.
+        $sms->sendSchoolVerifiedNotice($row);
 
         return back()->with('toast', __('admin.schools.toast.verified', ['name' => $row->name]));
     }

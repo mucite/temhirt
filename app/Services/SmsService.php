@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\School;
 use App\Models\SmsMessage;
+use App\Models\User;
 use App\Services\Sms\SmsGateway;
 use App\Sms\Segments;
 use App\Sms\Templates;
@@ -605,6 +606,46 @@ final class SmsService
         }
 
         return $out;
+    }
+
+    /**
+     * Tell a newly KYC-verified school's principal they can subscribe.
+     * Shared by the admin Verify button and `php artisan school:verify`.
+     *
+     * Phone is the verified channel (confirmed during onboarding OTP), so
+     * SMS is the right surface. Goes to the earliest active principal or
+     * admin, falling back to the school's own phone. Outside the send
+     * window it queues for the next one — a short delay is fine, the
+     * dashboard banner clears immediately either way.
+     *
+     * Returns null when there's nobody to text.
+     *
+     * @return array{id:string, ok:bool, error?:?string, deferred?:true, scheduledFor?:CarbonImmutable}|null
+     */
+    public function sendSchoolVerifiedNotice(School $school): ?array
+    {
+        $principal = TenantContext::runWithout(fn () => User::where('school_id', $school->id)
+            ->whereIn('role', ['principal', 'admin'])
+            ->whereNull('deactivated_at')
+            ->orderBy('created_at')
+            ->first());
+        if (! $principal || ! ($principal->phone || $school->phone)) {
+            return null;
+        }
+
+        return TenantContext::runWithout(fn () => $this->send(
+            $school->id,
+            $principal->name,
+            $principal->phone ?? $school->phone,
+            'school_verified_notice',
+            [
+                'name' => explode(' ', $principal->name)[0] ?? $principal->name,
+                'schoolName' => $school->name,
+            ],
+            'am',
+            $school->id,
+            $principal->id,
+        ));
     }
 
     /**
