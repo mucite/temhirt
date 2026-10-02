@@ -246,3 +246,5 @@ Route::middleware(['auth.school'])->prefix('admin')->name('admin.')->group(funct
 });
 
 Route::post('/api/webhooks/chapa', [WebhookController::class, 'chapa']);
+// Chapa calls each checkout's callback_url with an unsigned GET.
+Route::get('/api/webhooks/chapa', [WebhookController::class, 'chapaCallback'])->middleware('throttle:60,1');

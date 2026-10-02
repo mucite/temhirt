@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Subscription;
 use App\Services\ChapaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,5 +37,28 @@ class WebhookController extends Controller
         }
 
         return response()->json(['ok' => true, 'alreadyApplied' => $r['alreadyApplied']]);
+    }
+
+    /**
+     * Chapa's per-checkout callback_url: an unsigned GET carrying
+     * ?trx_ref=&status=. Nothing in the request is trusted — the only
+     * thing it can do is make us ask Chapa about a pending checkout and
+     * activate it if Chapa confirms payment. It never marks a checkout
+     * failed, so a forged call can't cancel someone's in-flight payment.
+     */
+    public function chapaCallback(Request $request, ChapaService $chapa): JsonResponse
+    {
+        $txRef = (string) ($request->query('trx_ref') ?? $request->query('tx_ref') ?? '');
+        $sub = $txRef !== '' ? Subscription::find($txRef) : null;
+        if (! $sub || $sub->status !== 'pending') {
+            return response()->json(['ok' => true]);
+        }
+
+        $verify = $chapa->verifyTransaction($txRef);
+        if ($verify['status'] === 'success') {
+            $chapa->activate($txRef, $verify['reference'] ?? $request->query('ref_id'));
+        }
+
+        return response()->json(['ok' => true]);
     }
 }

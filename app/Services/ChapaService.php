@@ -449,15 +449,22 @@ final class ChapaService
     }
 
     /**
-     * Cancel every pending row across all schools whose stored checkout
+     * Settle every pending row across all schools whose stored checkout
      * URL has expired (or that were created without one and are older
      * than the TTL — pre-migration rows). Returns the count cancelled.
+     *
+     * Asks Chapa before cancelling: a principal can pay and close the tab
+     * before the return page loads, and if the webhook never lands too,
+     * the row is paid at Chapa but still pending here. Those get activated
+     * instead. Rows Chapa reports as still processing, or that it can't
+     * answer for right now, stay pending for the next hourly run — only a
+     * definite "not paid" cancels.
      */
     public function cancelStalePendings(): int
     {
         $cutoff = now()->subMinutes(self::CHECKOUT_TTL_MINUTES);
 
-        return Subscription::where('status', 'pending')
+        $stale = Subscription::where('status', 'pending')
             ->where(function ($q) use ($cutoff) {
                 $q->where('checkout_expires_at', '<=', now())
                     ->orWhere(function ($q2) use ($cutoff) {
@@ -465,10 +472,31 @@ final class ChapaService
                             ->where('created_at', '<=', $cutoff);
                     });
             })
-            ->update([
-                'status' => 'cancelled',
-                'provider_ref' => 'checkout link expired',
-            ]);
+            ->pluck('id');
+
+        $cancelled = 0;
+        foreach ($stale as $txRef) {
+            $verify = $this->verifyTransaction($txRef);
+
+            if ($verify['status'] === 'success') {
+                $this->activate($txRef, $verify['reference'] ?? null);
+                Log::warning('[CHAPA] expired checkout was paid — activated by sweep', ['tx_ref' => $txRef]);
+
+                continue;
+            }
+            if ($verify['status'] !== 'failed') {
+                continue;
+            }
+
+            $cancelled += Subscription::where('id', $txRef)
+                ->where('status', 'pending')
+                ->update([
+                    'status' => 'cancelled',
+                    'provider_ref' => 'checkout link expired',
+                ]);
+        }
+
+        return $cancelled;
     }
 
     /**
