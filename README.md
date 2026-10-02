@@ -75,17 +75,20 @@ The script enforces `APP_DEBUG=false`, refuses `__FILL__` placeholder secrets, r
 
 **First-time setup**: first run copies `.env.example` → `.env` and exits. Fill the production secrets, run `php artisan key:generate`, then re-run `./deploy.sh`. `chmod 600 .env`.
 
-### The cron tab (mandatory)
+### Scheduler (mandatory)
 
-Without one of these, scheduled SMS never delivers, queued broadcasts never run, the "Pending delivery" warning stays forever:
+Without it, scheduled SMS never delivers and every cleanup task stops. On Laravel Cloud, switch on **Scheduler** on the environment's App cluster and redeploy (DEPLOY.md §6) — Cloud then runs `schedule:run` every minute and wakes a sleeping environment when a task is due. Locally, run `php artisan schedule:work`. The queue is drained separately by the managed worker (DEPLOY.md §4), never by the scheduler.
 
-| Mechanism | When to use | Setup |
+| Task | When (Addis time unless noted) | What it does |
 |---|---|---|
-| **External webhook (production default on Plesk)** | Plesk shared / any host that won't run system cron reliably | Set `CRON_TICK_TOKEN=<random>` in `.env`, then [cron-job.org](https://cron-job.org) every 1 min → `https://temhirt.com/internal/cron-tick?token=<token>`. The endpoint runs `schedule:run` in-process so the queue drains without a separate worker daemon. |
-| **System cron (SSH)** | Self-managed VPS, real Linux server | `* * * * * cd /var/www/temhirt && php artisan schedule:run >> /dev/null 2>&1` |
-| **Plesk Scheduled Task** | Only if cron-job.org isn't an option — Plesk's built-in cron is variable on shared tiers | Tools & Settings → Scheduled Tasks → `php /var/www/temhirt/artisan schedule:run`, every minute |
+| `deliver-scheduled-sms` | every 5 min, 06:00–21:00 | Sends SMS held for the send window or evening push |
+| `roll-over-undelivered-sms` | daily 21:01 | Moves undelivered scheduled rows +24h so evening-push grades keep their 17:00 slot |
+| `billing-reminders` | daily 08:00 | Trial / subscription ending and grace-period SMS |
+| `prune-old-sms` | daily 03:00 | Deletes SMS rows past `SMS_RETENTION_DAYS` |
+| `cancel-stale-checkouts` | hourly | Cancels Chapa checkouts whose hosted link expired |
+| `prune-expired-sessions`, `prune-stale-invites`, `prune-reset-tokens`, `prune-stale-drafts`, `prune-failed-jobs`, `prune-expired-cache` | daily 00:00 UTC | Housekeeping |
 
-Once one is live, `schedule:run` invokes the registered tasks: `drain-queue` (1 min — runs `queue:work --stop-when-empty --max-time=20` in-process so no separate worker daemon is needed), `deliver-scheduled-sms` (5 min, 06:00–21:00 Addis), `roll-over-undelivered-sms` (daily 21:01 Addis — bumps undelivered scheduled rows by +24h so evening-push grades retain their 17:00 wall-clock instead of becoming dawn alerts), `billing-reminders` (daily 08:00 Addis), `cancel-stale-checkouts` (hourly), `prune-*` (daily). All defined in `routes/console.php`. See `DEPLOY.md §5` for scaling guidance.
+All defined in `routes/console.php`; `php artisan schedule:list` prints the live schedule.
 
 ## What's tunable in `.env` (no code change)
 
@@ -129,7 +132,7 @@ Run `php artisan config:clear` after editing on prod.
 - `routes/web.php` — every route in one file. `web` middleware group, plus `auth.school` for authed pages, `principal` for principal-only pages, `admin.staff` for super-admin OR sales surfaces, `super.admin` for super-admin-only.
 - `bootstrap/app.php` — middleware aliases, CSRF exclusions, trusted proxies.
 - `app/Providers/AppServiceProvider.php` — the `tmh_session` / `tmh_class` / `tmh_ui_lang` cookies are excluded from `EncryptCookies` so the custom middleware reads raw values.
-- `routes/console.php` — every cron is here, including the 1-min queue tick, the every-5-min `deliver-scheduled-sms` task that drains deferred SMS during the send window, the daily SMS retention prune, the billing reminders, and the Chapa stale-checkout cleanup.
+- `routes/console.php` — every scheduled task is here, including the every-5-min `deliver-scheduled-sms` task that drains deferred SMS during the send window, the daily SMS retention prune, the billing reminders, and the Chapa stale-checkout cleanup.
 
 ## CI
 
@@ -173,7 +176,7 @@ app/
 │   └── Subjects.php        — EN ↔ AM subject name translation
 └── Support/                — EthiopianPhone, EthiopianDate, TenantContext
 
-config/services.php          — sms, chapa (live + sandbox), billing, support, seo, cron, platform
+config/services.php          — sms, chapa (live + sandbox), billing, support, seo, platform
 database/migrations/         — 24 migrations
 docs/SALES.md                — value prop, demo playbook, onboarding checklist
 lang/{am,en}.json            — 1100+ keys each

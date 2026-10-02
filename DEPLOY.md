@@ -8,8 +8,7 @@ them in the Cloud dashboard, not on a box you SSH into.
 > **Migrating off the old Plesk/self-host runbook?** The self-hosted
 > setup (nginx vhost, certbot, supervisor, crontab, `deploy.sh`,
 > cron-job.org tick) is fully superseded on Cloud — see §9. `deploy.sh`
-> and the `/internal/cron-tick` route stay in the repo only as a
-> self-host fallback; neither runs on Cloud.
+> stays in the repo only as a self-host fallback; it doesn't run on Cloud.
 
 ---
 
@@ -74,10 +73,6 @@ below is yours to fill. Every value marked below is required for prod.
 | `SMS_RETENTION_DAYS` | `90` — how long the SMS audit log keeps each row. Quoted verbatim in the Privacy Policy and DPA, so changing it changes what schools are told |
 | `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` | first-seed super-admin (see §5); set before the first deploy or you get the `info@easymaz.com / changeme123` default |
 | `INDEXNOW_KEY` | 32-char hex, see §2.1 (`f84766e3…` is the value generated for local dev; generate a fresh one for prod) |
-
-Leave `CRON_TICK_TOKEN` **unset** — the `/internal/cron-tick` HTTP route
-is a self-host fallback and self-disables when the token is empty. Cloud
-runs the scheduler natively (§6).
 
 ### 2.1 SEO variables
 
@@ -249,15 +244,20 @@ forces 2FA enrollment at `/admin/security`.
 
 ## 6. Scheduler (managed)
 
-Enable the **Scheduler** toggle on the environment. Cloud invokes
-`schedule:run` every minute for you — no crontab, no cron-job.org tick,
-no `/internal/cron-tick`.
+Enable the **Scheduler** toggle on the environment's **App** cluster, save,
+and redeploy. Cloud invokes `schedule:run` every minute for you — no
+crontab, no external pinger. It reads the schedule from
+`php artisan schedule:list` at deploy time, so a schedule change needs a
+deploy, and it wakes a sleeping (scale-to-zero) environment when a task
+is due. Check it's on: `cloud instance:list` → `usesScheduler: true`.
 
 This drives the daily/hourly tasks defined in `routes/console.php`:
 prune expired sessions / stale invites / reset tokens / stale drafts,
 SMS retention prune (03:00 Africa/Addis_Ababa), billing reminders (08:00),
 stale-Chapa-checkout cancel (hourly), deferred-SMS delivery (every 5 min
-in the send window), and `queue:prune-failed`.
+in the send window), `queue:prune-failed`, and expired database-cache
+rows. `deliver-scheduled-sms` running every 5 minutes keeps the
+environment awake through the 06:00–21:00 send window.
 
 `->onOneServer()` on each task keeps a single-run guarantee even if Cloud
 scales the scheduler across instances — leave it in place. It relies on a
@@ -316,15 +316,16 @@ table's row count + on-disk size + total.
 |---|---|
 | nginx vhost + certbot SSL | Domain + auto SSL on the environment (§8) |
 | Supervisor `queue:work` daemon | Managed worker process (§4) |
-| cron-job.org → `/internal/cron-tick` → `schedule:run` | Scheduler toggle (§6) |
+| cron-job.org → `/internal/cron-tick` → `schedule:run` | Scheduler toggle (§6); the route is **removed** |
 | In-process `drain-queue` schedule | **Removed** — managed worker drains (§4) |
 | `deploy.sh` (down, composer, migrate, cache, `queue:restart`, up) | Deploy commands (§5); Cloud cycles workers itself |
 | `mysqldump` nightly cron | Managed DB backups (§8) |
 | `CACHE_STORE=file` / `SESSION_DRIVER=file` | `database` / `cookie` (§3) |
 | `.env` on host (chmod 600) | Dashboard environment variables (§2) |
 
-`deploy.sh` and the `/internal/cron-tick` route remain in the repo for
-anyone running a self-hosted box; they are inert on Cloud.
+`deploy.sh` remains in the repo for anyone running a self-hosted box; it
+is inert on Cloud. A self-hosted box runs the scheduler with a system
+crontab (`* * * * * php artisan schedule:run`).
 
 ---
 

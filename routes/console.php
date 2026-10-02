@@ -32,8 +32,9 @@ Artisan::command('inspire', function () {
 | Scheduled cleanup
 |--------------------------------------------------------------------------
 | Auth-adjacent tables grow forever if we don't prune. Each task is small,
-| safe, and idempotent. Run on the host with `php artisan schedule:work`
-| or via cron `* * * * * php artisan schedule:run`.
+| safe, and idempotent. On Laravel Cloud the App cluster's Scheduler toggle
+| runs `schedule:run` every minute (DEPLOY.md §6); locally, run
+| `php artisan schedule:work`.
 */
 
 // Expired sessions — past `expires_at` (absolute) OR idle past the
@@ -117,8 +118,6 @@ Schedule::call(function () {
 | subscription or trial is about to (or just did) end. Each school hits
 | each window exactly once — the cron runs once per day, the windows are
 | 24h-wide, the templates are different so no duplicate body lands.
-|
-| Run by `php artisan schedule:work` on the host (or via cron 1-min tick).
 */
 Schedule::call(function () {
     TenantContext::runWithout(function () {
@@ -263,61 +262,24 @@ Schedule::call(function () {
     ->name('roll-over-undelivered-sms')
     ->onOneServer();
 
-// Failed jobs older than 30 days. Same in-process pattern — calling
-// Schedule::command here would also try to fork and fail on this host.
-Schedule::call(function () {
-    Artisan::call('queue:prune-failed', [
-        '--hours' => 720,
-    ]);
-})->daily()->name('prune-failed-jobs')->onOneServer();
+// Failed jobs older than 30 days. On Cloud the managed queue's failed-job
+// store supports pruning, same as the failed_jobs table locally.
+Schedule::command('queue:prune-failed', ['--hours' => 720])
+    ->daily()->name('prune-failed-jobs')->onOneServer();
 
-// File-cache sweeper. CACHE_STORE=file writes one file per cache key
-// in storage/framework/cache/data/<aa>/<bb>/<hash>. Laravel only
-// deletes a file on read-after-expiry — keys that are never re-read
-// (one-shot rate-limit buckets, dead throttle keys, abandoned
-// memoizations) sit on disk forever. On a busy host this is the
-// dominant disk-growth source, easily into the hundreds of MB.
-//
-// We can't cheaply parse each file's embedded TTL, so we sweep by
-// mtime: anything not touched in 7 days is fair game. A live cache
-// entry would be rewritten (mtime updated) on every read or refresh,
-// so this only catches truly stale keys.
-//
-// Recursive walk because Laravel buckets keys two levels deep
-// (data/<aa>/<bb>/<hash>) so a flat glob() misses everything.
+// Expired database-cache rows. The database store only deletes a key
+// when it's read after expiry, so one-shot keys (rate-limit buckets,
+// billing-reminder markers, scheduler mutexes) pile up forever. No-op
+// unless the default store is `database` — production's (DEPLOY.md §3).
 Schedule::call(function () {
-    $dir = storage_path('framework/cache/data');
-    if (! is_dir($dir)) {
+    if (config('cache.stores.'.config('cache.default').'.driver') !== 'database') {
         return;
     }
-    $cutoff = now()->subDays(7)->timestamp;
-    $rii = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)
-    );
-    foreach ($rii as $f) {
-        if ($f->isFile() && @filemtime($f->getPathname()) < $cutoff) {
-            @unlink($f->getPathname());
-        }
-    }
-})->daily()->name('prune-file-cache')->onOneServer();
-
-// File-session sweeper. SESSION_DRIVER=file means one file per visitor
-// in storage/framework/sessions/. Laravel's built-in GC fires
-// probabilistically per request — on a low-traffic shared host the
-// dice rarely roll for it, so files pile up forever. We sweep nightly
-// at session.lifetime + 1 day to be safe against clock skew.
-Schedule::call(function () {
-    $dir = storage_path('framework/sessions');
-    if (! is_dir($dir)) {
-        return;
-    }
-    $cutoff = now()->subMinutes((int) config('session.lifetime') + 1440)->timestamp;
-    foreach (glob($dir.'/*') as $f) {
-        if (is_file($f) && @filemtime($f) < $cutoff) {
-            @unlink($f);
-        }
-    }
-})->daily()->name('prune-file-sessions')->onOneServer();
+    $store = config('cache.stores.'.config('cache.default'));
+    $connection = DB::connection($store['connection'] ?? null);
+    $connection->table($store['table'] ?? 'cache')->where('expiration', '<=', time())->delete();
+    $connection->table($store['lock_table'] ?? 'cache_locks')->where('expiration', '<=', time())->delete();
+})->daily()->name('prune-expired-cache')->onOneServer();
 
 /*
 |--------------------------------------------------------------------------

@@ -20,8 +20,6 @@ use App\Http\Controllers\StudentsController;
 use App\Http\Controllers\TopicController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\WebhookController;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -44,19 +42,6 @@ Route::get('/robots.txt', [LandingController::class, 'robots']);
 if ($indexNowKey = config('services.seo.indexnow_key')) {
     Route::get("/{$indexNowKey}.txt",
         fn () => response($indexNowKey, 200, ['Content-Type' => 'text/plain']));
-}
-
-if (config('services.cron.tick_token') !== '') {
-    Route::get('/internal/cron-tick', function (Request $request) {
-        $expected = (string) config('services.cron.tick_token');
-        $given = (string) $request->query('token', '');
-        if (! hash_equals($expected, $given)) {
-            return response()->json(['ok' => false], 403);
-        }
-        Artisan::call('schedule:run');
-
-        return response()->json(['ok' => true, 'at' => now()->toIso8601String()]);
-    })->middleware('throttle:120,1');
 }
 
 // One URL per language, locale pinned by URL — see GuideController.

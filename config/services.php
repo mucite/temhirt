@@ -186,17 +186,6 @@ return [
         'indexnow_key' => env('INDEXNOW_KEY', ''),
     ],
 
-    // External cron pinger — fallback for hosts that won't (or can't) run
-    // a system cron on `php artisan schedule:run`. When set, the public
-    // route GET /internal/cron-tick?token=<this> runs schedule:run on
-    // each hit. Pair it with a free service like cron-job.org pinging
-    // every minute. Generate with `php -r "echo bin2hex(random_bytes(32));"`
-    // and keep secret — anyone with the token can drain the queue and
-    // fire all scheduled tasks.
-    'cron' => [
-        'tick_token' => env('CRON_TICK_TOKEN', ''),
-    ],
-
     // Platform-wide costs the admin P&L curve subtracts from revenue.
     // Hosting is a guess until you actually pay for VPS/Plesk; tune via
     // env when the bill arrives. Set to 0 if your hosting is free.
