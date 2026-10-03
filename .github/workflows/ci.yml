@@ -93,3 +93,28 @@ jobs:
 
       - name: Run PHPUnit
         run: ./vendor/bin/phpunit --colors=always
+
+  # Deploys production via Laravel Cloud's deploy hook, but only for
+  # pushes to main and only once build-and-test has passed. Push-to-deploy
+  # is turned off in Cloud, so this job is the only path to prod — a red
+  # main never ships (and never runs its migrations).
+  # LARAVEL_CLOUD_DEPLOY_HOOK = the env's deploy hook URL (Cloud dashboard
+  # → production environment → Settings → Deploy hook).
+  deploy:
+    name: Deploy to Laravel Cloud
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+
+    steps:
+      - name: Trigger deploy hook
+        env:
+          DEPLOY_HOOK: ${{ secrets.LARAVEL_CLOUD_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "::error::LARAVEL_CLOUD_DEPLOY_HOOK secret is not set"
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error -X POST "$DEPLOY_HOOK"
