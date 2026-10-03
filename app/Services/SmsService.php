@@ -892,16 +892,34 @@ final class SmsService
      */
     public function deliverDue(int $batch = 500): array
     {
+        // The scheduler ticks every day 06:00–21:00 inclusive; Sunday and
+        // the 21:00 tick itself are still quiet. Nothing that bypasses
+        // quiet hours is ever scheduled, so the general rule applies.
+        if (self::quietReason() !== null) {
+            return ['claimed' => 0, 'sent' => 0, 'failed' => 0];
+        }
+
         // Cross-tenant scan — running on the platform side, not inside a
-        // school request. Bypass BelongsToSchool's read scope so we see
-        // every school's due rows in one query.
-        $due = TenantContext::runWithout(fn () => SmsMessage::query()
-            ->where('status', 'scheduled')
-            ->where('scheduled_for', '<=', now())
-            ->orderBy('scheduled_for')
-            ->limit($batch)
-            ->get(['id', 'school_id', 'recipient_phone', 'body', 'segments', 'type', 'created_at'])
-        );
+        // school request. Bypass BelongsToSchool's read scope. Rows are
+        // fetched per school: one global "oldest N" let a single capped
+        // school's backlog fill every batch, tick after tick, so no other
+        // school's due rows were ever picked up.
+        $due = TenantContext::runWithout(function () use ($batch) {
+            $schoolIds = SmsMessage::query()
+                ->where('status', 'scheduled')
+                ->where('scheduled_for', '<=', now())
+                ->distinct()
+                ->pluck('school_id');
+
+            return $schoolIds->flatMap(fn ($schoolId) => SmsMessage::query()
+                ->where('school_id', $schoolId)
+                ->where('status', 'scheduled')
+                ->where('scheduled_for', '<=', now())
+                ->orderBy('scheduled_for')
+                ->limit($batch)
+                ->get(['id', 'school_id', 'recipient_phone', 'body', 'segments', 'type', 'created_at'])
+            )->values();
+        });
 
         if ($due->isEmpty()) {
             return ['claimed' => 0, 'sent' => 0, 'failed' => 0];
@@ -1152,7 +1170,33 @@ final class SmsService
             return false;
         }
 
-        return now()->greaterThan($msg->created_at->copy()->addMinutes($window));
+        // The clock starts when the message could first have gone out,
+        // not when it was written: a Saturday-21:30 announcement held to
+        // Monday 06:00 is 32.5h old on arrival and used to expire unsent.
+        return now()->greaterThan(self::firstSendableAt($msg->created_at)->addMinutes($window));
+    }
+
+    /**
+     * First moment at or after $at that's inside the send window on a
+     * non-Sunday, in Addis time.
+     */
+    private static function firstSendableAt(\DateTimeInterface $at): CarbonImmutable
+    {
+        $t = CarbonImmutable::instance($at)->setTimezone('Africa/Addis_Ababa');
+        [$sh, $sm] = array_map('intval', explode(':', (string) config('services.sms.send_window_start', '06:00')));
+        [$eh, $em] = array_map('intval', explode(':', (string) config('services.sms.send_window_end', '21:00')));
+
+        $start = $t->setTime($sh, $sm, 0);
+        if ($t->dayOfWeek !== UnitValue::SUNDAY && $t->gte($start) && $t->lt($t->setTime($eh, $em, 0))) {
+            return $t;
+        }
+
+        $candidate = $t->lt($start) ? $start : $start->addDay();
+        while ($candidate->dayOfWeek === UnitValue::SUNDAY) {
+            $candidate = $candidate->addDay();
+        }
+
+        return $candidate;
     }
 
     private static function remainingSendsForToday(array $plan): int
@@ -1252,6 +1296,25 @@ final class SmsService
      *
      * Returns the number of rows bumped (for the cron's log line).
      */
+    /**
+     * Rows go to 'pending' just before the gateway call. A worker killed
+     * mid-send (deploy, timeout) leaves them pending forever — invisible
+     * as failures and counted as sent by the cooldown checks, so a retry
+     * skips them. Anything pending longer than any real send takes is
+     * marked failed with an "outcome unknown" reason. Returns the count.
+     */
+    public function failStuckPending(int $minutes = 30): int
+    {
+        return TenantContext::runWithout(fn () => SmsMessage::query()
+            ->where('status', 'pending')
+            ->where('created_at', '<', now()->subMinutes($minutes))
+            ->where(fn ($q) => $q->whereNull('scheduled_for')->orWhere('scheduled_for', '<', now()->subMinutes($minutes)))
+            ->update([
+                'status' => 'failed',
+                'error_message' => 'sms.error.unknownOutcome',
+            ]));
+    }
+
     public function rollOverUndelivered(): int
     {
         $count = 0;
@@ -1262,7 +1325,13 @@ final class SmsService
                 ->orderBy('id')
                 ->chunkById(500, function ($rows) use (&$count) {
                     foreach ($rows as $row) {
-                        $row->update(['scheduled_for' => $row->scheduled_for->addDay()]);
+                        // Same wall-clock tomorrow, skipping Sunday — the
+                        // rest day holds for carried-over rows too.
+                        $next = $row->scheduled_for->copy()->addDay();
+                        while ($next->copy()->setTimezone('Africa/Addis_Ababa')->dayOfWeek === UnitValue::SUNDAY) {
+                            $next = $next->addDay();
+                        }
+                        $row->update(['scheduled_for' => $next]);
                         $count++;
                     }
                 });

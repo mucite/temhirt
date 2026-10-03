@@ -21,8 +21,11 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Singletons — one instance per request, perfect for HTTP clients + state-free services.
-        $this->app->singleton(SmsService::class);
+        // Scoped, not singleton: SmsService caches school rows (sender,
+        // plan). A singleton lives for a queue worker's whole life, so jobs
+        // kept using a sender an admin had already changed. Scoped
+        // instances are reset per request and per queued job.
+        $this->app->scoped(SmsService::class);
         $this->app->singleton(ChapaService::class);
 
         // Pluggable SMS gateway. Read `services.sms.driver` and bind the

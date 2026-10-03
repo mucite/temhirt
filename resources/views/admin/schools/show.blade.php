@@ -8,11 +8,6 @@
   <span class="text-[var(--color-ink)]">{{ $school->name }}</span>
 </div>
 
-@if (session('toast'))
-  <x-card class="mb-4 border-[var(--color-success)]/30 bg-[var(--color-success-bg)]">
-    <div class="text-sm text-[var(--color-success)]">{{ session('toast') }}</div>
-  </x-card>
-@endif
 
 @if ($school->chapa_sandbox)
   {{-- Prominent top-of-page sandbox warning. The collapsed details section

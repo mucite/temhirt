@@ -8,10 +8,12 @@ use App\Http\Middleware\Principal;
 use App\Http\Middleware\RedirectIfAuthSchool;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SuperAdmin;
+use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -63,6 +65,27 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Error pages in the visitor's language. GuestUiLang runs after
+        // CSRF (so a 419 renders before it) and an unknown URL 404s before
+        // any route middleware — both used to render in English. Read the
+        // language cookie here, decrypting it if EncryptCookies hasn't run
+        // yet, then fall through to the normal error page.
+        $exceptions->render(function (Throwable $e, Request $request) {
+            $raw = $request->cookie(AuthSchool::LANG_COOKIE);
+            if (is_string($raw) && ! in_array($raw, ['am', 'en'], true)) {
+                try {
+                    $raw = CookieValuePrefix::remove(Crypt::decryptString($raw));
+                } catch (Throwable) {
+                    $raw = null;
+                }
+            }
+            $lang = in_array($raw, ['am', 'en'], true) ? $raw : AuthSchool::defaultUiLang();
+            app()->setLocale($lang);
+            view()->share('uiLang', $lang);
+
+            return null;
+        });
+
         // Never include passwords in flash data (would leak via "old" inputs).
         $exceptions->dontFlash([
             'current_password',

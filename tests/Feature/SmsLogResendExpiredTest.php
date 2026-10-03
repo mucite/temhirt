@@ -86,6 +86,19 @@ class SmsLogResendExpiredTest extends TestCase
             'sent_by attributes the resend to whoever clicked the button');
     }
 
+    public function test_resending_twice_queues_only_one_copy(): void
+    {
+        Carbon::setTestNow('2026-04-15 14:30:00');
+        $ctx = $this->actingAsPrincipal();
+        $stale = $this->expiredRow($ctx['school']->id);
+
+        $this->post('/sms-log/'.$stale->id.'/resend')->assertSessionHas('toast');
+        $this->post('/sms-log/'.$stale->id.'/resend')->assertSessionHas('error');
+
+        $this->assertSame(1, SmsMessage::where('school_id', $ctx['school']->id)
+            ->where('id', '!=', $stale->id)->count());
+    }
+
     public function test_resend_at_quiet_hours_defers_to_next_window(): void
     {
         // Wed 22:00 Addis = 19:00 UTC. Outside the 06:00–21:00 window.

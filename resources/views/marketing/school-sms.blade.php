@@ -98,12 +98,19 @@
   @endforeach
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
-  <div class="relative">
-    @include('layouts.partials.guest-lang-toggle')
-  </div>
-
   <main class="max-w-3xl mx-auto px-6 py-12">
-    <a href="{{ $homeUrl }}" class="text-sm text-[var(--color-accent)] hover:underline">← {{ __('guide.backHome') }}</a>
+    {{-- Language is pinned by the URL, so the switch is a link to the
+         other-language URL (same as the topic pages). The shared cookie
+         toggle posted lang=… and bounced back to this same URL, so it
+         never switched — and put a CSRF form in a publicly cached page. --}}
+    <nav class="flex items-center justify-between gap-4 text-sm">
+      <a href="{{ $homeUrl }}" class="text-[var(--color-accent)] hover:underline">← {{ __('guide.backHome') }}</a>
+      <a href="{{ $isAm ? route('guide.schoolSms') : route('guide.schoolSms.am') }}"
+         hreflang="{{ $isAm ? 'en' : 'am' }}" rel="alternate"
+         class="px-3 py-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
+        {{ $isAm ? 'English' : 'አማርኛ' }}
+      </a>
+    </nav>
 
     <header class="mt-6 mb-10">
       <h1 class="font-serif text-3xl sm:text-4xl leading-tight text-[var(--color-ink)]">{{ __('guide.h1') }}</h1>

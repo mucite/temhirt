@@ -262,6 +262,15 @@ Schedule::call(function () {
     ->name('roll-over-undelivered-sms')
     ->onOneServer();
 
+// SMS rows stranded in 'pending' by a worker killed mid-send. Hourly —
+// a tighter cadence would keep a scale-to-zero environment awake all night.
+Schedule::call(function () {
+    $n = app(SmsService::class)->failStuckPending();
+    if ($n > 0) {
+        Log::warning('[SMS] marked stuck pending rows failed', ['count' => $n]);
+    }
+})->hourly()->name('fail-stuck-pending-sms')->onOneServer();
+
 // Failed jobs older than 30 days. On Cloud the managed queue's failed-job
 // store supports pruning, same as the failed_jobs table locally.
 Schedule::command('queue:prune-failed', ['--hours' => 720])

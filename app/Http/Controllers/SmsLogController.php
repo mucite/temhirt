@@ -351,10 +351,28 @@ class SmsLogController extends Controller
             return back()->with('error', __('log.resend.notExpired'));
         }
 
+        // Claim the original atomically: a double click, or a second click
+        // later, used to queue another copy each time. Its note changes
+        // from "expired before delivery" so the Resend button and the
+        // expired filter both drop it.
+        $claimed = SmsMessage::where('id', $row->id)
+            ->where('status', 'skipped')
+            ->where('error_message', $row->error_message)
+            ->update(['error_message' => 'Message expired — resent as a new SMS']);
+        if ($claimed !== 1) {
+            return back()->with('error', __('log.resend.notExpired'));
+        }
+
         $result = $sms->resendExpired($row, $me->id);
 
         if (! $result['ok']) {
-            return back()->with('error', $result['reason'] ?? __('log.resend.failed'));
+            // Nothing was queued — put the original back so it can be
+            // retried when the timing allows.
+            SmsMessage::where('id', $row->id)->update(['error_message' => $row->error_message]);
+
+            return back()->with('error', ($result['reason'] ?? null) === 'same-day-only'
+                ? __('log.resend.sameDayOnly')
+                : __('log.resend.failed'));
         }
 
         if ($result['deferred'] ?? false) {

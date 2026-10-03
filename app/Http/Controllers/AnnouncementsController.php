@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\SmsService;
 use App\Sms\Templates;
 use App\Support\EthiopianDate;
+use App\Support\EthiopianPhone;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -589,7 +590,12 @@ class AnnouncementsController extends Controller
             $q->where('class_id', $a->class_id);
         }
 
-        return $q->get();
+        // One SMS per parent phone, not per child: the announcement text is
+        // the same for every family, so siblings meant identical copies
+        // (and the segments billed once per child).
+        return $q->get()
+            ->unique(fn ($s) => EthiopianPhone::normalize((string) $s->parent_phone) ?? $s->parent_phone)
+            ->values();
     }
 
     /**

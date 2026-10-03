@@ -120,9 +120,13 @@
     @if ($failedTotal > 0)
       <form method="POST" action="{{ route('admin.queue.retry') }}">
         @csrf
-        <x-button type="submit" variant="secondary" size="sm">
-          {{ __('admin.queue.failed.retryAll') }}
-        </x-button>
+        {{-- Retrying replays SMS jobs as of now: a weeks-old absence alert
+             would tell a parent their child "did not arrive today". --}}
+        <x-confirm
+          :message="__('admin.queue.failed.retryAllConfirm')"
+          :confirmText="__('admin.queue.failed.retryAll')"
+          variant="warning"
+        >{{ __('admin.queue.failed.retryAll') }}</x-confirm>
       </form>
     @endif
   </div>

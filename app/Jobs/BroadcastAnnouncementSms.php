@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\Student;
 use App\Services\BillingGate;
 use App\Services\SmsService;
+use App\Support\EthiopianPhone;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -70,7 +71,10 @@ class BroadcastAnnouncementSms implements ShouldQueue
         // delivery routes to the new number, not the stale one.
         $students = Student::where('school_id', $this->schoolId)
             ->whereIn('id', $this->studentIds)
-            ->get(['id', 'parent_name', 'parent_phone', 'parent_language']);
+            ->get(['id', 'parent_name', 'parent_phone', 'parent_language'])
+            // Phones may have changed since dispatch — dedupe again so two
+            // siblings now sharing a number still get one copy.
+            ->unique(fn ($s) => EthiopianPhone::normalize((string) $s->parent_phone) ?? $s->parent_phone);
 
         if ($students->isEmpty()) {
             return;

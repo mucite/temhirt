@@ -30,6 +30,7 @@ class ScheduleTest extends TestCase
         'roll-over-undelivered-sms',
         'prune-failed-jobs',
         'prune-expired-cache',
+        'fail-stuck-pending-sms',
     ];
 
     private function events(): \Illuminate\Support\Collection

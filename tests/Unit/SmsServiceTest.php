@@ -884,4 +884,102 @@ class SmsServiceTest extends TestCase
         $this->assertSame(0, $this->gateway()->countOfKind('send'),
             'invalid-phone gate must block gateway call');
     }
+
+    public function test_deliver_due_does_not_let_one_capped_school_starve_the_others(): void
+    {
+        // School A is at its daily cap with a backlog older than school
+        // B's row. A global "oldest N" fetch handed every batch to A's
+        // rows (which stay scheduled), so B never sent.
+        Carbon::setTestNow('2026-04-16 07:00:00'); // Thu 10:00 Addis
+        $a = $this->school(['plan' => 'school', 'current_period_end' => now()->addMonths(3), 'trial_ends_at' => null]);
+        $this->seedTodaysSentRows($a->id, BillingGate::DAILY_SEGMENT_CAP);
+        $this->seedDueScheduledRows($a->id, 5);
+        $b = $this->school();
+        [$bRow] = $this->seedDueScheduledRows($b->id, 1);
+        SmsMessage::where('id', $bRow)->update(['scheduled_for' => now()->subMinute()]);
+        BillingGate::flush();
+
+        $this->svc()->deliverDue(batch: 3);
+
+        $this->assertSame('sent', SmsMessage::find($bRow)->status);
+        $this->assertSame(5, SmsMessage::where('school_id', $a->id)->where('status', 'scheduled')->count());
+    }
+
+    public function test_deliver_due_sends_nothing_on_sunday(): void
+    {
+        Carbon::setTestNow('2026-04-19 07:00:00'); // Sun 10:00 Addis
+        $s = $this->school();
+        [$id] = $this->seedDueScheduledRows($s->id, 1);
+
+        $this->assertSame(0, $this->svc()->deliverDue()['claimed']);
+        $this->assertSame('scheduled', SmsMessage::find($id)->status);
+    }
+
+    public function test_a_saturday_night_announcement_still_delivers_on_monday_morning(): void
+    {
+        // Written Sat 21:30 Addis, held to Mon 06:00 — 32.5h later. The
+        // 24h announce window counts from the first sendable moment
+        // (Mon 06:00), so it must deliver, not expire.
+        $s = $this->school();
+        $row = SmsMessage::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $s->id,
+            'recipient_name' => 'Parent',
+            'recipient_phone' => '0911000901',
+            'body' => 'School closed Monday',
+            'status' => 'scheduled',
+            'type' => 'announce',
+            'scheduled_for' => Carbon::parse('2026-04-20 03:00:00', 'UTC'),
+            'created_at' => Carbon::parse('2026-04-18 18:30:00', 'UTC'),
+        ]);
+
+        Carbon::setTestNow('2026-04-20 03:05:00'); // Mon 06:05 Addis
+        $this->svc()->deliverDue();
+
+        $this->assertSame('sent', $row->fresh()->status);
+    }
+
+    public function test_rollover_skips_sunday(): void
+    {
+        $s = $this->school();
+        $row = SmsMessage::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $s->id,
+            'recipient_name' => 'Parent',
+            'recipient_phone' => '0911000902',
+            'body' => 'Grade',
+            'status' => 'scheduled',
+            'type' => 'grade',
+            'scheduled_for' => Carbon::parse('2026-04-18 14:00:00', 'UTC'), // Sat 17:00 Addis
+        ]);
+
+        Carbon::setTestNow('2026-04-18 18:01:00'); // Sat 21:01 Addis
+        $this->svc()->rollOverUndelivered();
+
+        // Monday 17:00 Addis, not Sunday.
+        $this->assertSame('2026-04-20 14:00:00', $row->fresh()->scheduled_for->utc()->toDateTimeString());
+    }
+
+    public function test_rows_stuck_in_pending_are_failed_after_thirty_minutes(): void
+    {
+        Carbon::setTestNow('2026-04-16 07:00:00');
+        $s = $this->school();
+        $make = fn ($createdAt) => SmsMessage::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $s->id,
+            'recipient_name' => 'Parent',
+            'recipient_phone' => '0911000903',
+            'body' => 'x',
+            'status' => 'pending',
+            'type' => 'custom',
+            'created_at' => $createdAt,
+        ]);
+        $stuck = $make(now()->subHour());
+        $inFlight = $make(now()->subMinutes(5));
+
+        $this->assertSame(1, $this->svc()->failStuckPending());
+        $this->assertSame('failed', $stuck->fresh()->status);
+        $this->assertSame('sms.error.unknownOutcome', $stuck->fresh()->error_message);
+        $this->assertSame('pending', $inFlight->fresh()->status);
+    }
 }
