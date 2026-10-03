@@ -1,0 +1,30 @@
+#!/usr/bin/env sh
+#
+# Pre-commit gate. Runs the fast CI quality gates — Pint on the staged PHP
+# files, Larastan on the whole project (its result cache makes repeat runs
+# take about a second) — so style and type errors never reach a commit.
+# Tests stay in pre-push; they're too slow to run on every commit.
+#
+# Install once per clone:
+#   composer setup-hooks
+# (or: git config core.hooksPath .githooks)
+#
+# Bypass for a WIP commit:
+#   git commit --no-verify
+set -e
+
+files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.php')
+
+if [ -n "$files" ]; then
+    printf '\n\033[1;36m▸ Pint (staged files)…\033[0m\n'
+    # shellcheck disable=SC2086 # word-splitting the file list is intended
+    if ! vendor/bin/pint --test $files; then
+        printf '\n\033[1;31m✗ Style issues. Fix with:\033[0m composer pint -- %s\n' "$(echo $files)"
+        exit 1
+    fi
+fi
+
+printf '\n\033[1;36m▸ Larastan…\033[0m\n'
+composer stan
+
+printf '\n\033[1;32m✓ Gates passed — committing.\033[0m\n'

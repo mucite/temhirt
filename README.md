@@ -58,7 +58,7 @@ Defaults to `role=sales` so super-admin requires the explicit `--super` flag (a 
 ```bash
 composer check        # pint --test + phpstan + phpunit (the same gate CI runs)
 composer fix          # apply formatting, then check
-composer setup-hooks  # one-time: pre-push hook so `git push` runs `composer check` first
+composer setup-hooks  # one-time: pre-commit runs pint + phpstan, pre-push runs `composer check`
 ```
 
 ## Production deploy (Plesk / cPanel)
@@ -184,6 +184,7 @@ resources/views/             — Blade pages + components + layouts
 routes/web.php               — every web route
 routes/console.php           — every scheduled cron
 tests/                       — 253 tests, 1043 assertions
+.githooks/pre-commit         — pint (staged files) + phpstan before each commit
 .githooks/pre-push           — runs `composer check` before allowing a push
 ```
 
