@@ -238,4 +238,49 @@ class BillingGateTest extends TestCase
         $r = BillingGate::status($s->id);
         $this->assertSame(100, $r['smsUsed'], 'only sent + delivered should count');
     }
+
+    public function test_grace_period_keeps_the_daily_cap(): void
+    {
+        // Expired an hour ago, still in grace, already at today's cap:
+        // grace must not hand out a day of unlimited sends.
+        Carbon::setTestNow('2026-04-15 10:00:00');
+        $s = $this->makeSchool([
+            'plan' => 'standard',
+            'trial_ends_at' => null,
+            'current_period_end' => now()->subHour(),
+        ]);
+        $this->logSms($s, BillingGate::DAILY_SEGMENT_CAP, 'sent', now());
+
+        $r = BillingGate::status($s->id);
+        $this->assertFalse($r['active']);
+        $this->assertTrue($r['inGracePeriod']);
+        $this->assertSame(BillingGate::STATE_PAID_MONTHLY_EXHAUSTED, $r['state']);
+    }
+
+    public function test_grace_period_with_room_left_still_sends(): void
+    {
+        Carbon::setTestNow('2026-04-15 10:00:00');
+        $s = $this->makeSchool([
+            'plan' => 'standard',
+            'trial_ends_at' => null,
+            'current_period_end' => now()->subHour(),
+        ]);
+
+        $r = BillingGate::status($s->id);
+        $this->assertTrue($r['active']);
+        $this->assertSame(BillingGate::STATE_PAID_GRACE, $r['state']);
+    }
+
+    public function test_the_platform_account_is_never_capped(): void
+    {
+        // The platform row is on a trial plan in production; its own sends
+        // (signup alerts, reminders, admin resets) must not hit the
+        // 400-segment trial allowance.
+        $p = $this->makeSchool(['id' => 'platform-admin', 'plan' => 'trial']);
+        $this->logSms($p, BillingGate::TRIAL_SEGMENT_CAP + 50, 'sent', now());
+
+        $r = BillingGate::status('platform-admin');
+        $this->assertTrue($r['active']);
+        $this->assertSame(BillingGate::STATE_PLATFORM, $r['state']);
+    }
 }

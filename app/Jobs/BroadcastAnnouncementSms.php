@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\SmsMessage;
 use App\Models\Student;
 use App\Services\BillingGate;
 use App\Services\SmsService;
@@ -75,6 +76,22 @@ class BroadcastAnnouncementSms implements ShouldQueue
             // Phones may have changed since dispatch — dedupe again so two
             // siblings now sharing a number still get one copy.
             ->unique(fn ($s) => EthiopianPhone::normalize((string) $s->parent_phone) ?? $s->parent_phone);
+
+        // Retry safety: a crash after one language group's bulk send
+        // means the retry would text those parents again. Skip anyone who
+        // already has a row for this announcement (sent, queued or in
+        // flight); a first attempt has none, so nothing is filtered.
+        if ($this->relatedId !== null) {
+            $alreadyHandled = SmsMessage::where('school_id', $this->schoolId)
+                ->where('related_id', $this->relatedId)
+                ->whereIn('status', ['sent', 'delivered', 'pending', 'scheduled'])
+                ->pluck('recipient_phone')
+                ->flip();
+            $students = $students->reject(fn ($s) => $alreadyHandled->has(
+                EthiopianPhone::normalize((string) $s->parent_phone)
+                    ?? EthiopianPhone::toLenientE164((string) $s->parent_phone)
+            ));
+        }
 
         if ($students->isEmpty()) {
             return;

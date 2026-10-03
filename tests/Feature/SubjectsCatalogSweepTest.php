@@ -164,7 +164,7 @@ class SubjectsCatalogSweepTest extends TestCase
         // shed the principal session cookie set by actingAsPrincipal()
         // before submitting the acceptance.
         $this->unencryptedCookies = [];
-        $this->post("/join/{$token}", ['password' => 'hunter2hunter2'])
+        $this->post("/join/{$token}", ['phone' => '0911000777', 'password' => 'hunter2hunter2'])
             ->assertRedirect();
 
         $newTeacher = User::where('email', 'newteacher@example.test')->firstOrFail();

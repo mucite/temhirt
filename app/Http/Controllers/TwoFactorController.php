@@ -201,7 +201,15 @@ class TwoFactorController extends Controller
 
         $g2fa = new Google2FA;
         if (mb_strlen($code) === 6 && ctype_digit($code)) {
-            return (bool) $g2fa->verifyKey($user->totp_secret, $code, 1);
+            if (! $g2fa->verifyKey($user->totp_secret, $code, 1)) {
+                return false;
+            }
+
+            // Single use. With a ±1 step window a code stays valid for
+            // about 90s, so a code seen over someone's shoulder or in a
+            // phishing relay could be replayed. Cache::add only succeeds
+            // for the first use; the key outlives the code's validity.
+            return Cache::add('tfa.used:'.$user->id.':'.$code, true, now()->addSeconds(120));
         }
 
         // Recovery code path. Compare against each hashed code; on hit,

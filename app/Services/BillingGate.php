@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\School;
 use App\Models\SmsMessage;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -33,6 +34,9 @@ final class BillingGate
     public const STATE_SUSPENDED = 'suspended';
 
     public const STATE_MISSING = 'missing';
+
+    /** The platform's own sends (admin alerts, billing reminders, admin resets). */
+    public const STATE_PLATFORM = 'platform';
 
     /**
      * Trial segment allowance. Schools in trial can send at most this
@@ -236,6 +240,23 @@ final class BillingGate
             return self::$statusMemo[$schoolId];
         }
 
+        // The platform account isn't a customer: its sends are operational
+        // (new-signup alerts, billing reminders, admin password resets) and
+        // the platform pays for them. Its row sits on a trial plan, so it
+        // was capped at the 400-segment trial allowance and every platform
+        // SMS would have started failing after a couple of hundred sends.
+        if ($schoolId === 'platform-admin') {
+            return self::memo($schoolId, [
+                'active' => true,
+                'state' => self::STATE_PLATFORM,
+                'plan' => 'platform',
+                'expiresAt' => null,
+                'daysLeft' => 0,
+                'effectiveRemaining' => 1_000_000_000,
+                'reason' => null,
+            ]);
+        }
+
         $school = School::find($schoolId);
         if (! $school) {
             return self::memo($schoolId, [
@@ -319,54 +340,8 @@ final class BillingGate
         }
 
         if ($ends->isFuture()) {
-            // Monthly SMS bucket — counted within the current calendar month
-            // in Africa/Addis_Ababa so it lines up with how a principal
-            // thinks ("this month I sent…"). Counts only billable sends
-            // (sent + delivered); pending/failed/skipped don't bill so
-            // they don't deplete the bucket.
-            // Boundaries are Addis midnights, converted back to UTC before
-            // binding: created_at is stored in UTC and the query builder
-            // formats a Carbon without converting its timezone, which
-            // shifted both windows to 03:00 Addis.
-            $localNow = $now->copy()->setTimezone('Africa/Addis_Ababa');
-            $monthStart = $localNow->copy()->startOfMonth()->utc();
-            $dayStart = $localNow->copy()->startOfDay()->utc();
-
-            // One aggregate query for both windows, summing billed
-            // segments rather than counting rows — see the note on
-            // MONTHLY_SEGMENT_CAP for why the distinction is the whole
-            // point of these buckets. Pushing both sums into SQL keeps
-            // the gate off the row set entirely; it uses the
-            // (school_id, status, created_at) index and never leaves
-            // the DB.
-            $counts = DB::table('sms_messages')
-                ->where('school_id', $schoolId)
-                ->whereIn('status', ['sent', 'delivered'])
-                ->where('created_at', '>=', $monthStart)
-                ->selectRaw(
-                    'SUM(segments) AS monthly_used, '.
-                    'SUM(CASE WHEN created_at >= ? THEN segments ELSE 0 END) AS daily_used',
-                    [$dayStart]
-                )
-                ->first();
-            $monthlyUsed = (int) ($counts->monthly_used ?? 0);
-            $dailyUsed = (int) ($counts->daily_used ?? 0);
-
-            $monthlyRemaining = max(0, self::MONTHLY_SEGMENT_CAP - $monthlyUsed);
-            $dailyRemaining = max(0, self::DAILY_SEGMENT_CAP - $dailyUsed);
-            $topupBalance = (int) ($school->sms_topup_balance ?? 0);
-
-            // Effective remaining = (monthly bucket + top-up balance), but
-            // never more than what's left in today's hard daily ceiling.
-            // Top-ups can save a stretched month; they cannot break a
-            // runaway day.
-            $effectiveRemaining = min(
-                $dailyRemaining,
-                $monthlyRemaining + $topupBalance,
-            );
-            $exhausted = $effectiveRemaining === 0;
-            $dailyExhausted = $dailyRemaining === 0;
-            $monthlyAndTopupGone = ($monthlyRemaining + $topupBalance) === 0;
+            $usage = self::usageBuckets($schoolId, $school, $now);
+            $exhausted = $usage['effectiveRemaining'] === 0;
 
             return self::memo($schoolId, [
                 'active' => ! $exhausted,
@@ -377,35 +352,30 @@ final class BillingGate
                 'expiresAt' => $ends,
                 'daysLeft' => max(0, (int) ceil($now->diffInSeconds($ends, false) / 86400)),
                 'inGracePeriod' => false,
-                'monthlyUsed' => $monthlyUsed,
-                'monthlyCap' => self::MONTHLY_SEGMENT_CAP,
-                'monthlyRemaining' => $monthlyRemaining,
-                'dailyUsed' => $dailyUsed,
-                'dailyCap' => self::DAILY_SEGMENT_CAP,
-                'dailyRemaining' => $dailyRemaining,
-                'topupBalance' => $topupBalance,
-                'effectiveRemaining' => $effectiveRemaining,
-                'reason' => $exhausted
-                    ? ($dailyExhausted && ! $monthlyAndTopupGone
-                        ? 'Daily SMS limit reached. Sending resumes tomorrow morning.'
-                        : 'Monthly SMS limit reached and no top-up balance left. Buy a top-up bundle to keep sending.')
-                    : null,
-            ]);
+                'reason' => $usage['capReason'],
+            ] + $usage);
         }
 
-        // Past expiry — within grace?
+        // Past expiry — within grace? Service continues for the grace day,
+        // but under the same daily/monthly limits: grace used to skip them,
+        // so a school already at its cap got a day of unlimited sends.
         $graceEnd = $ends->copy()->addDays(self::GRACE_DAYS);
         if ($graceEnd->isFuture()) {
+            $usage = self::usageBuckets($schoolId, $school, $now);
+            $exhausted = $usage['effectiveRemaining'] === 0;
+
             return self::memo($schoolId, [
-                'active' => true,   // service continues, but warned
-                'state' => self::STATE_PAID_GRACE,
+                'active' => ! $exhausted,
+                // Exhausted reads as the cap state so deliverDue defers
+                // rather than fails — renewing or a new day reopens it.
+                'state' => $exhausted ? self::STATE_PAID_MONTHLY_EXHAUSTED : self::STATE_PAID_GRACE,
                 'plan' => $school->plan,
                 'expiresAt' => $ends,
                 'graceEndsAt' => $graceEnd,
                 'daysLeft' => 0,
                 'inGracePeriod' => true,
-                'reason' => 'Grace period — pay today to avoid service interruption.',
-            ]);
+                'reason' => $usage['capReason'] ?? 'Grace period — pay today to avoid service interruption.',
+            ] + $usage);
         }
 
         // Past grace → blocked.
@@ -418,5 +388,65 @@ final class BillingGate
             'inGracePeriod' => false,
             'reason' => 'Subscription has ended. Renew to keep sending SMS.',
         ]);
+    }
+
+    /**
+     * Daily + monthly segment usage against the paid caps, with the
+     * top-up balance. Monthly is the current calendar month in Addis, so
+     * it lines up with how a principal thinks ("this month I sent…").
+     * Counts only billable sends (sent + delivered).
+     *
+     * @return array{monthlyUsed:int, monthlyCap:int, monthlyRemaining:int, dailyUsed:int, dailyCap:int, dailyRemaining:int, topupBalance:int, effectiveRemaining:int, capReason:?string}
+     */
+    private static function usageBuckets(string $schoolId, School $school, CarbonInterface $now): array
+    {
+        // Boundaries are Addis midnights, converted back to UTC before
+        // binding: created_at is stored in UTC and the query builder
+        // formats a Carbon without converting its timezone.
+        $localNow = $now->copy()->setTimezone('Africa/Addis_Ababa');
+        $monthStart = $localNow->copy()->startOfMonth()->utc();
+        $dayStart = $localNow->copy()->startOfDay()->utc();
+
+        // One aggregate query for both windows, summing billed segments
+        // rather than counting rows — see MONTHLY_SEGMENT_CAP. Uses the
+        // (school_id, status, created_at) index.
+        $counts = DB::table('sms_messages')
+            ->where('school_id', $schoolId)
+            ->whereIn('status', ['sent', 'delivered'])
+            ->where('created_at', '>=', $monthStart)
+            ->selectRaw(
+                'SUM(segments) AS monthly_used, '.
+                'SUM(CASE WHEN created_at >= ? THEN segments ELSE 0 END) AS daily_used',
+                [$dayStart]
+            )
+            ->first();
+        $monthlyUsed = (int) ($counts->monthly_used ?? 0);
+        $dailyUsed = (int) ($counts->daily_used ?? 0);
+
+        $monthlyRemaining = max(0, self::MONTHLY_SEGMENT_CAP - $monthlyUsed);
+        $dailyRemaining = max(0, self::DAILY_SEGMENT_CAP - $dailyUsed);
+        $topupBalance = (int) ($school->sms_topup_balance ?? 0);
+
+        // Top-ups can save a stretched month; they cannot break a runaway
+        // day, so the daily ceiling always bounds the total.
+        $effectiveRemaining = min($dailyRemaining, $monthlyRemaining + $topupBalance);
+        $capReason = null;
+        if ($effectiveRemaining === 0) {
+            $capReason = $dailyRemaining === 0 && ($monthlyRemaining + $topupBalance) > 0
+                ? 'Daily SMS limit reached. Sending resumes tomorrow morning.'
+                : 'Monthly SMS limit reached and no top-up balance left. Buy a top-up bundle to keep sending.';
+        }
+
+        return [
+            'monthlyUsed' => $monthlyUsed,
+            'monthlyCap' => self::MONTHLY_SEGMENT_CAP,
+            'monthlyRemaining' => $monthlyRemaining,
+            'dailyUsed' => $dailyUsed,
+            'dailyCap' => self::DAILY_SEGMENT_CAP,
+            'dailyRemaining' => $dailyRemaining,
+            'topupBalance' => $topupBalance,
+            'effectiveRemaining' => $effectiveRemaining,
+            'capReason' => $capReason,
+        ];
     }
 }

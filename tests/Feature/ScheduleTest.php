@@ -6,6 +6,13 @@ use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use App\Models\School;
+use App\Models\SmsMessage;
+use App\Models\User;
+use App\Services\BillingGate;
+use Carbon\Carbon;
 use Tests\TestCase;
 
 /**
@@ -87,5 +94,64 @@ class ScheduleTest extends TestCase
         // Cloud runs the scheduler itself; the token-guarded HTTP pinger
         // from the Plesk era must not come back.
         $this->get('/internal/cron-tick?token=anything')->assertNotFound();
+    }
+
+    public function test_trial_ending_reminder_reaches_a_school_that_used_up_its_allowance(): void
+    {
+        // The reminder comes from the platform account, so the plan it is
+        // warning about can't block it — and it doesn't spend the school's
+        // own segments.
+        Carbon::setTestNow('2026-04-15 05:00:00'); // Wed 08:00 Addis
+        School::create([
+            'id' => 'platform-admin',
+            'name' => 'Temhirt Platform',
+            'phone' => '0911000000',
+            'license_number' => 'PLATFORM',
+            'region' => 'Addis Ababa',
+            'city' => 'Addis',
+            'kyc_status' => 'verified',
+            'plan' => 'trial',
+            'trial_ends_at' => now()->addYears(99),
+        ]);
+        $school = School::create([
+            'id' => (string) Str::uuid(),
+            'name' => 'Bole Primary',
+            'phone' => '0911000111',
+            'license_number' => 'L-REMIND',
+            'region' => 'Addis Ababa',
+            'city' => 'Addis',
+            'kyc_status' => 'verified',
+            'plan' => 'trial',
+            'trial_ends_at' => now()->addHours(24),
+        ]);
+        User::create([
+            'id' => (string) Str::uuid(),
+            'school_id' => $school->id,
+            'name' => 'Abebe Kebede',
+            'email' => 'abebe@example.test',
+            'phone' => '0933169421',
+            'password_hash' => Hash::make('hunter2hunter2'),
+            'role' => 'principal',
+        ]);
+        DB::table('sms_messages')->insert([
+            'id' => (string) Str::uuid(),
+            'school_id' => $school->id,
+            'recipient_name' => 'seed',
+            'recipient_phone' => '0911999000',
+            'body' => 'seed',
+            'segments' => BillingGate::TRIAL_SEGMENT_CAP,
+            'type' => 'custom',
+            'status' => 'sent',
+            'created_at' => now()->subDay(),
+        ]);
+        $this->assertFalse(BillingGate::status($school->id)['active']);
+        BillingGate::flush();
+
+        $this->events()['billing-reminders']->run($this->app);
+
+        $reminder = SmsMessage::where('related_id', $school->id)->sole();
+        $this->assertSame('platform-admin', $reminder->school_id);
+        $this->assertSame('sent', $reminder->status);
+        $this->assertSame('0933169421', $reminder->recipient_phone);
     }
 }

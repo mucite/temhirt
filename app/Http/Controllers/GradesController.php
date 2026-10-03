@@ -228,9 +228,16 @@ class GradesController extends Controller
             // Class average is only meaningful with 3+ data points. Below
             // that, "Class avg: 89" is just the same kid's score and reads
             // as nonsense to parents — so we omit the phrase entirely.
-            $row = Grade::where('class_id', $data['class_id'])
-                ->where('subject', $g['subject'])
-                ->selectRaw('count(*) as cnt, avg(score * 100.0 / max_score) as a')
+            // Same term and current class members only — averaging every
+            // grade ever recorded for the subject mixed past terms and
+            // children who have since moved on.
+            $row = Grade::where('grades.class_id', $data['class_id'])
+                ->where('grades.subject', $g['subject'])
+                ->when($termValue !== '', fn ($q) => $q->where('grades.term', $termValue))
+                ->join('students', 'students.id', '=', 'grades.student_id')
+                ->where('students.class_id', $data['class_id'])
+                ->where('students.is_active', true)
+                ->selectRaw('count(*) as cnt, avg(grades.score * 100.0 / grades.max_score) as a')
                 ->first();
             $count = (int) ($row->cnt ?? 0);
             $classAvg = (int) round((float) ($row->a ?? 0));

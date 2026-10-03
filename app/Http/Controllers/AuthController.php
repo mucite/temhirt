@@ -11,6 +11,7 @@ use App\Models\SchoolClass;
 use App\Models\Session as SessionRow;
 use App\Models\User;
 use App\Services\SmsService;
+use App\Support\EthiopianPhone;
 use App\Support\PasswordAttemptLimiter;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
@@ -290,7 +291,10 @@ class AuthController extends Controller
         // the email exists. If it doesn't, the code they got (none) won't
         // match — same UX as a wrong code.
         if ($user && $user->school) {
-            $phone = $user->phone ?? $user->school->phone;
+            // The user's own phone only. Falling back to the school's
+            // number let whoever held the office phone reset any invited
+            // user's password; invitees now give a phone when they join.
+            $phone = $user->phone;
             if ($phone) {
                 // Token == the code shown in SMS. 8 chars from a 31-char
                 // alphabet (no 0/O/1/I/L to avoid copy-typo confusion) gives
@@ -425,7 +429,14 @@ class AuthController extends Controller
 
     public function acceptJoin(Request $request, string $token)
     {
+        // The invitee's own phone: without one, password-reset codes went
+        // to the school's office number, so whoever held that phone could
+        // reset any invited teacher's password.
+        if ($raw = $request->input('phone')) {
+            $request->merge(['phone' => EthiopianPhone::normalize((string) $raw) ?? $raw]);
+        }
         $data = $request->validate([
+            'phone' => ['required', 'regex:'.EthiopianPhone::PATTERN],
             'password' => ['required', 'string', Password::defaults()],
         ]);
 
@@ -466,6 +477,7 @@ class AuthController extends Controller
                 'school_id' => $invite->school_id,
                 'name' => $invite->name,
                 'email' => strtolower($invite->email),
+                'phone' => $data['phone'],
                 'password_hash' => Hash::make($data['password']),
                 'role' => $invite->role,
             ]);

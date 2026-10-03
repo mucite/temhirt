@@ -192,4 +192,38 @@ class SmsQueueLatestPhoneTest extends TestCase
         $this->assertSame('send', $gateway->calls[0]['kind']);
         $this->assertSame('0911000001', $gateway->calls[0]['payload']['to']);
     }
+
+    public function test_a_retried_broadcast_does_not_text_parents_who_already_got_it(): void
+    {
+        // A crash after part of a broadcast went out makes the queue retry
+        // the whole job; parents already texted must be skipped.
+        Carbon::setTestNow('2026-04-15 08:00:00');
+        $ctx = $this->actingAsPrincipal();
+        $ids = [];
+        foreach (['0911000001', '0911000002'] as $phone) {
+            $ids[] = Student::create([
+                'id' => (string) Str::uuid(),
+                'school_id' => $ctx['school']->id,
+                'class_id' => $ctx['class']->id,
+                'name' => 'Kid '.$phone,
+                'parent_name' => 'Parent',
+                'parent_phone' => $phone,
+                'parent_language' => 'am',
+                'is_active' => true,
+            ])->id;
+        }
+        $job = fn () => new BroadcastAnnouncementSms(
+            schoolId: $ctx['school']->id,
+            studentIds: $ids,
+            templateId: 'announce_general',
+            variables: ['title' => 'Meeting', 'body' => 'Friday 4pm', 'schoolName' => $ctx['school']->name],
+            relatedId: 'announcement-1',
+            sentBy: $ctx['user']->id,
+        );
+
+        $job()->handle(app(SmsService::class));
+        $job()->handle(app(SmsService::class));
+
+        $this->assertSame(2, \App\Models\SmsMessage::where('related_id', 'announcement-1')->count());
+    }
 }

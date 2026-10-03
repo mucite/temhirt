@@ -189,9 +189,10 @@ class AttendanceController extends Controller
                 ->lockForUpdate()
                 ->pluck('student_id');
 
-            // Replace today's rows for these students.
-            Attendance::where('class_id', $data['class_id'])
-                ->where('date', $data['date'])
+            // Replace today's rows for these students, in any class: one
+            // row per child per day (unique index). A child moved from 4A
+            // to 4B mid-morning keeps only the latest mark.
+            Attendance::where('date', $data['date'])
                 ->whereIn('student_id', $studentIds)
                 ->delete();
 

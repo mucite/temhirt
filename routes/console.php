@@ -188,9 +188,14 @@ if (! function_exists('sendBillingReminder')) {
         // next day's run can fire if the calendar has actually advanced.
         Cache::put($cacheKey, true, now()->addHours(23));
 
+        // Sent from the platform account, not the school's: the reminder
+        // must not depend on the plan it's warning about. A trial school
+        // that had used its allowance — the likeliest buyer — never got
+        // "trial ending", and a capped paid school never got "expiring".
+        // It also no longer spends the school's own segments.
         $sms = app(SmsService::class);
         $sms->send(
-            $school->id,
+            'platform-admin',
             $principal->name,
             $principal->phone ?? $school->phone,
             $template,

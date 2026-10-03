@@ -470,6 +470,18 @@ class AnnouncementsController extends Controller
         $me = $request->attributes->get('me');
         $draft = $this->loadOwnedDraft($announcement, $me);
 
+        // A teacher may have lost the class since writing the draft —
+        // re-check the primary assignment that compose required.
+        if (! $me->isPrincipal()) {
+            $isPrimaryHere = $draft->class_id !== null && $me->classes()
+                ->where('classes.id', $draft->class_id)
+                ->wherePivot('is_primary', true)
+                ->exists();
+            if (! $isPrimaryHere) {
+                abort(403);
+            }
+        }
+
         $school = $me->school;
         $recipients = $this->buildRecipients($draft, $me->school_id);
         $extra = session('ann.draft.'.$draft->id, []);

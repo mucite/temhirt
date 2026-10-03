@@ -112,7 +112,7 @@ class InviteTokenSecurityTest extends TestCase
         ['token' => $token] = $this->seedInvite();
 
         $this->get('/join/'.$token)->assertOk()->assertSee('Hiwot Assefa');
-        $this->post('/join/'.$token, ['password' => 'hunter2hunter2'])->assertRedirect('/dashboard');
+        $this->post('/join/'.$token, ['phone' => '0911000777', 'password' => 'hunter2hunter2'])->assertRedirect('/dashboard');
 
         $user = User::where('email', 'hiwot@example.test')->firstOrFail();
         $this->assertSame('teacher', $user->role);
@@ -125,7 +125,7 @@ class InviteTokenSecurityTest extends TestCase
 
         // Someone who reads the database and tries the column value.
         $this->get('/join/'.$invite->id)->assertOk()->assertSee(__('auth.join.invalid.title'));
-        $this->post('/join/'.$invite->id, ['password' => 'hunter2hunter2'])
+        $this->post('/join/'.$invite->id, ['phone' => '0911000777', 'password' => 'hunter2hunter2'])
             ->assertSessionHas('error');
 
         $this->assertSame(0, User::where('email', 'hiwot@example.test')->count());
@@ -136,10 +136,10 @@ class InviteTokenSecurityTest extends TestCase
     {
         ['token' => $token] = $this->seedInvite();
 
-        $this->post('/join/'.$token, ['password' => 'hunter2hunter2'])->assertRedirect('/dashboard');
+        $this->post('/join/'.$token, ['phone' => '0911000777', 'password' => 'hunter2hunter2'])->assertRedirect('/dashboard');
 
         // Second submission of the same link: refused, and no second user.
-        $this->post('/join/'.$token, ['password' => 'different-pass-99'])
+        $this->post('/join/'.$token, ['phone' => '0911000777', 'password' => 'different-pass-99'])
             ->assertSessionHas('error');
 
         $this->assertSame(1, User::where('email', 'hiwot@example.test')->count());
@@ -176,10 +176,10 @@ class InviteTokenSecurityTest extends TestCase
 
         $invite->update(['cancelled_at' => now()]);
         $this->get('/join/'.$token)->assertOk()->assertSee(__('auth.join.invalid.title'));
-        $this->post('/join/'.$token, ['password' => 'hunter2hunter2'])->assertSessionHas('error');
+        $this->post('/join/'.$token, ['phone' => '0911000777', 'password' => 'hunter2hunter2'])->assertSessionHas('error');
 
         $invite->update(['cancelled_at' => null, 'expires_at' => now()->subDay()]);
-        $this->post('/join/'.$token, ['password' => 'hunter2hunter2'])->assertSessionHas('error');
+        $this->post('/join/'.$token, ['phone' => '0911000777', 'password' => 'hunter2hunter2'])->assertSessionHas('error');
 
         $this->assertSame(0, User::where('email', 'hiwot@example.test')->count());
     }
@@ -194,6 +194,7 @@ class InviteTokenSecurityTest extends TestCase
         ['token' => $token, 'schoolId' => $schoolId] = $this->seedInvite();
 
         $this->post('/join/'.$token, [
+            'phone' => '0911000777',
             'password' => 'hunter2hunter2',
             'email' => 'attacker@evil.test',
             'role' => 'principal',
@@ -245,7 +246,7 @@ class InviteTokenSecurityTest extends TestCase
         ]);
 
         $this->get('/join/'.$token)->assertOk()->assertSee(__('auth.join.expiredTitle'));
-        $this->post('/join/'.$token, ['password' => 'hunter2hunter2'])->assertSessionHas('error');
+        $this->post('/join/'.$token, ['phone' => '0911000777', 'password' => 'hunter2hunter2'])->assertSessionHas('error');
         $this->assertSame(0, User::where('email', 'hiwot@example.test')->count());
 
         // ...and comfortably inside it, still alive.
@@ -322,7 +323,20 @@ class InviteTokenSecurityTest extends TestCase
             'password_hash' => 'x', 'role' => 'teacher', 'created_at' => now(),
         ]);
 
-        $this->post('/join/'.$token, ['password' => 'hunter2hunter2'])
+        $this->post('/join/'.$token, ['phone' => '0911000777', 'password' => 'hunter2hunter2'])
             ->assertSessionHas('error');
+    }
+
+    public function test_joining_requires_the_invitees_own_phone_and_stores_it(): void
+    {
+        ['token' => $token] = $this->seedInvite();
+
+        $this->post('/join/'.$token, ['password' => 'hunter2hunter2'])
+            ->assertSessionHasErrors('phone');
+
+        // Excel-style / international input is normalised like signup.
+        $this->post('/join/'.$token, ['phone' => '+251 933 169 421', 'password' => 'hunter2hunter2'])
+            ->assertRedirect('/dashboard');
+        $this->assertSame('0933169421', \App\Models\User::where('email', 'hiwot@example.test')->value('phone'));
     }
 }

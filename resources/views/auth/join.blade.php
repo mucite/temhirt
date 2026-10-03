@@ -26,6 +26,10 @@
         <form method="POST" action="{{ url('/join/'.$token) }}" class="space-y-4 mt-5">
           @csrf
           <x-input name="email" :label="__('auth.login.email')" :value="$email" disabled />
+          <x-input name="phone" :label="__('auth.signup.field.phone')"
+                   :placeholder="__('auth.signup.schoolPhonePh')" :value="old('phone')"
+                   inputmode="tel" maxlength="16" autocomplete="tel-national"
+                   :hint="__('auth.join.phoneHint')" required />
           <x-password name="password" :label="__('auth.reset.newPassword')"
                       autocomplete="new-password" minlength="8"
                       :hint="__('auth.signup.passwordHint')" required />
