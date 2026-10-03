@@ -30,7 +30,9 @@ class DashboardController extends Controller
     public function index(Request $request)
     {
         $now = now();
-        $startOfMonth = $now->copy()->startOfMonth();
+        // Months are Addis calendar months; query bounds convert back to
+        // UTC because paid_at / created_at are stored in UTC.
+        $startOfMonth = $now->copy()->setTimezone('Africa/Addis_Ababa')->startOfMonth()->utc();
         $startOfQuarter = $now->copy()->subDays(90);
         $graceCutoff = $now->copy()->subDays(BillingGate::GRACE_DAYS);
 
@@ -125,18 +127,18 @@ class DashboardController extends Controller
         // and SQLite (tests); DATE_FORMAT/strftime are not.
         $months = [];
         for ($i = 5; $i >= 0; $i--) {
-            $monthStart = $now->copy()->subMonths($i)->startOfMonth();
+            $monthStart = $now->copy()->setTimezone('Africa/Addis_Ababa')->subMonths($i)->startOfMonth();
             $months[] = ['start' => $monthStart, 'end' => $monthStart->copy()->endOfMonth()];
         }
-        $windowStart = $months[0]['start'];
-        $windowEnd = $months[5]['end'];
+        $windowStart = $months[0]['start']->copy()->utc();
+        $windowEnd = $months[5]['end']->copy()->utc();
 
         $bucketSql = [];
         $bucketBindings = [];
         foreach ($months as $idx => $m) {
             $bucketSql[] = "SUM(CASE WHEN %s BETWEEN ? AND ? THEN %s ELSE 0 END) AS m{$idx}";
-            $bucketBindings[] = $m['start'];
-            $bucketBindings[] = $m['end'];
+            $bucketBindings[] = $m['start']->copy()->utc();
+            $bucketBindings[] = $m['end']->copy()->utc();
         }
 
         $revRow = Subscription::where('status', 'paid')
@@ -203,8 +205,8 @@ class DashboardController extends Controller
         // one for the school metadata. Joined in PHP — N is small (paying
         // schools), so the round-trip cost is negligible vs a SQL CASE-WHEN.
         $localNow = $now->copy()->setTimezone('Africa/Addis_Ababa');
-        $localMonthStart = $localNow->copy()->startOfMonth();
-        $localDayStart = $localNow->copy()->startOfDay();
+        $localMonthStart = $localNow->copy()->startOfMonth()->utc();
+        $localDayStart = $localNow->copy()->startOfDay()->utc();
 
         $paidSchoolIds = School::where('id', '!=', 'platform-admin')
             ->where('plan', '!=', 'trial')

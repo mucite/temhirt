@@ -24,8 +24,8 @@
   <x-card padding="lg" class="mb-4">
     <form method="POST" action="{{ route('settings.classes') }}"
           x-data="{
-            grade: '{{ $gradeLevels[0] ?? '' }}',
-            section: '{{ $sections[0] ?? '' }}',
+            grade: @js($gradeLevels[0] ?? ''),
+            section: @js($sections[0] ?? ''),
             gradeOpen: false,
             sectionOpen: false,
             get className() { return this.grade && this.section ? `Grade ${this.grade}${this.section}` : ''; },
@@ -54,11 +54,11 @@
                       rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1 max-h-[280px] overflow-y-auto"
                style="display: none">
             @foreach ($gradeLevels as $g)
-              <button type="button" @click="grade = '{{ $g }}'; gradeOpen = false"
-                      :class="grade === '{{ $g }}' ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)]'"
+              <button type="button" @click="grade = @js($g); gradeOpen = false"
+                      :class="grade === @js($g) ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)]'"
                       class="w-full text-left px-3.5 py-3 text-sm rounded-[var(--radius-sm)] flex items-center justify-between">
                 <span>Grade {{ $g }}</span>
-                <template x-if="grade === '{{ $g }}'">
+                <template x-if="grade === @js($g)">
                   <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0" />
                 </template>
               </button>
@@ -84,11 +84,11 @@
                       rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1 max-h-[240px] overflow-y-auto"
                style="display: none">
             @foreach ($sections as $sec)
-              <button type="button" @click="section = '{{ $sec }}'; sectionOpen = false"
-                      :class="section === '{{ $sec }}' ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)]'"
+              <button type="button" @click="section = @js($sec); sectionOpen = false"
+                      :class="section === @js($sec) ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)]'"
                       class="w-full text-left px-3.5 py-3 text-sm rounded-[var(--radius-sm)] flex items-center justify-between">
                 <span>{{ $sec }}</span>
-                <template x-if="section === '{{ $sec }}'">
+                <template x-if="section === @js($sec)">
                   <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0" />
                 </template>
               </button>

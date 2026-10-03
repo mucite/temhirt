@@ -44,10 +44,13 @@ class DashboardController extends Controller
             ]);
         }
 
-        $today = now()->toDateString();
-        $sevenDaysAgo = now()->subDays(7)->toDateString();
-        $startOfMonth = now()->startOfMonth();
-        $startOfDay = now()->startOfDay();
+        // Day and month boundaries are the school's, in Addis; the
+        // timestamp bounds go back to UTC because created_at is UTC.
+        $localNow = now('Africa/Addis_Ababa');
+        $today = $localNow->toDateString();
+        $sevenDaysAgo = $localNow->copy()->subDays(7)->toDateString();
+        $startOfMonth = $localNow->copy()->startOfMonth()->utc();
+        $startOfDay = $localNow->copy()->startOfDay()->utc();
 
         // ── Students: total + tuition-overdue count in one row ────
         // Two count() calls collapsed into one CASE-aggregate query.
@@ -363,8 +366,8 @@ class DashboardController extends Controller
      */
     private function smsUsageReadout(): array
     {
-        $startOfDay = now()->startOfDay();
-        $startOfMonth = now()->startOfMonth();
+        $startOfDay = now('Africa/Addis_Ababa')->startOfDay()->utc();
+        $startOfMonth = now('Africa/Addis_Ababa')->startOfMonth()->utc();
 
         // We DO NOT want this readout to be tenant-scoped — it's the
         // platform-wide bill view. Run outside TenantContext.

@@ -66,7 +66,7 @@ class AttendanceSaveRequest extends FormRequest
                 return;
             } // skip if rules failed
 
-            if ($this->input('date') !== now()->toDateString()) {
+            if ($this->input('date') !== CarbonImmutable::now('Africa/Addis_Ababa')->toDateString()) {
                 $v->errors()->add('date', __('att.error.notToday'));
 
                 return;

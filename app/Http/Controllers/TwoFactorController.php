@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\PasswordAttemptLimiter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
@@ -160,12 +161,26 @@ class TwoFactorController extends Controller
         $me = $request->attributes->get('me');
         $data = $request->validate([
             'password' => 'required|string',
+            'code' => 'required|string',
         ]);
+        if (($wait = PasswordAttemptLimiter::lockoutSeconds('tfa-disable', $me->email)) !== null) {
+            return back()->with('error', __('auth.login.lockedOut', ['minutes' => max(1, (int) ceil($wait / 60))]));
+        }
+        // Password AND a current code: a stolen session alone must not be
+        // able to switch 2FA off and enrol the attacker's authenticator.
         if (! Hash::check($data['password'], $me->password_hash)) {
+            PasswordAttemptLimiter::hit('tfa-disable', $me->email);
+
             return back()->with('error', __('auth.tfa.disable.wrongPw'));
         }
         // Eloquent instance save so the encrypted casts run on the way down.
         $fresh = User::find($me->id);
+        if (! self::verifyCode($fresh, $data['code'])) {
+            PasswordAttemptLimiter::hit('tfa-disable', $me->email);
+
+            return back()->with('error', __('auth.tfa.invalid'));
+        }
+        PasswordAttemptLimiter::clear('tfa-disable', $me->email);
         $fresh->totp_secret = null;
         $fresh->totp_enabled_at = null;
         $fresh->totp_recovery = null;

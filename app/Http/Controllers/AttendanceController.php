@@ -34,8 +34,13 @@ class AttendanceController extends Controller
             $active = $available->firstWhere('id', $paramClass) ?? $active;
         }
 
-        $todayDate = now()->toDateString();
-        $date = $request->query('date', $todayDate);
+        // "Today" is the school's day in Addis — UTC's date is still
+        // yesterday's until 03:00 Addis.
+        $todayDate = CarbonImmutable::now('Africa/Addis_Ababa')->toDateString();
+        $date = (string) $request->query('date', $todayDate);
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || ! strtotime($date)) {
+            $date = $todayDate;
+        }
 
         // Future dates aren't meaningful for attendance — clamp to today.
         if ($date > $todayDate) {

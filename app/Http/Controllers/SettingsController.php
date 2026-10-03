@@ -201,11 +201,9 @@ class SettingsController extends Controller
             User::where('id', $me->id)->update($patch);
         }
 
-        // A successful save means either the password was correct (any
-        // sensitive change branch ran) or no sensitive fields changed
-        // at all. Either way, prior failure counters shouldn't compound
-        // across weeks for the legitimate owner.
-        if ($pwOk || empty($changed)) {
+        // Only a correct password clears the counter. Clearing on a no-op
+        // save let a stolen session reset the lockout between guesses.
+        if ($pwOk) {
             PasswordAttemptLimiter::clear('acct', $oldEmail);
         }
 

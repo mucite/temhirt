@@ -51,20 +51,20 @@
               <div class="text-sm text-[var(--color-ink-subtle)] mt-1">{{ __('set.subjects.usingDefaultsForGrade') }}</div>
             @endif
           </div>
-          <x-button type="button" variant="secondary" size="sm" @click="add('{{ $g }}')">
+          <x-button type="button" variant="secondary" size="sm" @click="add(@js($g))">
             <x-icon name="plus" class="w-4 h-4" />
             {{ __('set.subjects.add') }}
           </x-button>
         </div>
 
         <div class="space-y-2">
-          <template x-for="(s, i) in grades['{{ $g }}']" :key="i">
+          <template x-for="(s, i) in grades[@js($g)]" :key="i">
             <div class="flex gap-2 items-center">
               <input
                 type="text"
-                :name="`subjects[{{ $g }}][${i}]`"
+                :name="'subjects[' + @js($g) + '][' + i + ']'"
                 data-grade="{{ $g }}"
-                x-model="grades['{{ $g }}'][i]"
+                x-model="grades[@js($g)][i]"
                 placeholder="{{ __('set.subjects.placeholder') }}"
                 maxlength="60"
                 class="flex-1 bg-[var(--color-surface)] border border-[var(--color-border)]
@@ -74,8 +74,8 @@
                        focus:border-[var(--color-accent)] focus:outline-none"
               >
               <button type="button"
-                      @click="remove('{{ $g }}', i)"
-                      :disabled="grades['{{ $g }}'].length === 1"
+                      @click="remove(@js($g), i)"
+                      :disabled="grades[@js($g)].length === 1"
                       class="w-11 h-11 rounded-[var(--radius-md)] flex items-center justify-center shrink-0
                              text-[var(--color-ink-subtle)] hover:text-[var(--color-danger)]
                              hover:bg-[var(--color-elevated)] disabled:opacity-30 disabled:cursor-not-allowed"

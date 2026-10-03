@@ -370,6 +370,15 @@ class AuthController extends Controller
             SessionRow::where('user_id', $row->user_id)->delete();
         });
 
+        // An SMS reset code proves the phone, not the authenticator — an
+        // admin with TOTP still has to pass the second factor, exactly as
+        // login() requires.
+        if ($user->hasTotpEnabled()) {
+            TwoFactorController::startPending($request, $user, '/dashboard');
+
+            return redirect()->route('two-factor.challenge');
+        }
+
         return $this->beginSession($user, '/dashboard');
     }
 
