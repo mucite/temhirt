@@ -168,7 +168,7 @@ return [
     // "contact support" (SMS sender setup, billing issues, etc.). Both
     // channels because principals are more likely to call than email.
     'support' => [
-        'email' => env('SUPPORT_EMAIL', 'info@easymaz.com'),
+        'email' => env('SUPPORT_EMAIL', 'info@easymaz.app'),
         'phone' => env('SUPPORT_PHONE', '+251911000000'),
     ],
 
