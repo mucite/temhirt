@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\BroadcastAnnouncementSms;
 use App\Jobs\SendPerRecipientSms;
+use App\Models\SmsMessage;
 use App\Models\Student;
 use App\Services\Sms\SmsGateway;
 use App\Services\SmsService;
@@ -224,6 +225,6 @@ class SmsQueueLatestPhoneTest extends TestCase
         $job()->handle(app(SmsService::class));
         $job()->handle(app(SmsService::class));
 
-        $this->assertSame(2, \App\Models\SmsMessage::where('related_id', 'announcement-1')->count());
+        $this->assertSame(2, SmsMessage::where('related_id', 'announcement-1')->count());
     }
 }

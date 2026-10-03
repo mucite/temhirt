@@ -2,17 +2,18 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Console\Scheduling\CallbackEvent;
-use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use App\Models\School;
 use App\Models\SmsMessage;
 use App\Models\User;
 use App\Services\BillingGate;
 use Carbon\Carbon;
+use Illuminate\Console\Scheduling\CallbackEvent;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -40,7 +41,7 @@ class ScheduleTest extends TestCase
         'fail-stuck-pending-sms',
     ];
 
-    private function events(): \Illuminate\Support\Collection
+    private function events(): Collection
     {
         return collect(app(Schedule::class)->events())->keyBy->description;
     }

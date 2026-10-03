@@ -31,6 +31,7 @@ class Subscription extends Model
         'is_sandbox' => 'boolean',
     ];
 
+    /** @return BelongsTo<School, $this> */
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);

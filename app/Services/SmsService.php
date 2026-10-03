@@ -639,7 +639,7 @@ final class SmsService
             $principal->phone ?? $school->phone,
             'school_verified_notice',
             [
-                'name' => explode(' ', $principal->name)[0] ?? $principal->name,
+                'name' => explode(' ', $principal->name)[0],
                 'schoolName' => $school->name,
             ],
             'am',

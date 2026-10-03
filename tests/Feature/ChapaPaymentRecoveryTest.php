@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -49,7 +50,7 @@ class ChapaPaymentRecoveryTest extends TestCase
         ])]);
     }
 
-    private function signedWebhook(string $txRef): \Illuminate\Testing\TestResponse
+    private function signedWebhook(string $txRef): TestResponse
     {
         config(['services.chapa.webhook_secret' => 'live-webhook-secret']);
         $body = json_encode(['tx_ref' => $txRef, 'status' => 'success']);

@@ -108,7 +108,7 @@ final class AfroGateway implements SmsGateway
     private function bulkPost(array $payload, ?string $senderOverride, ?string $campaignName, int $count): array
     {
         if ($count === 0) {
-            return ['success' => true, 'campaignId' => null];
+            return ['success' => true];
         }
 
         $apiKey = (string) config('services.sms.api_key', '');

@@ -165,7 +165,7 @@ class BillingController extends Controller
         // at its limit, or in grace). An expired school would pay for
         // credit it can't use until it renews — the page hides the button
         // in that state; refuse the request too.
-        $state = BillingGate::status($me->school_id)['state'] ?? null;
+        $state = BillingGate::status($me->school_id)['state'];
         if (! in_array($state, [BillingGate::STATE_PAID_ACTIVE, BillingGate::STATE_PAID_MONTHLY_EXHAUSTED, BillingGate::STATE_PAID_GRACE], true)) {
             return back()->with('error', __('bill.topup.needsActivePlan'));
         }

@@ -337,6 +337,6 @@ class InviteTokenSecurityTest extends TestCase
         // Excel-style / international input is normalised like signup.
         $this->post('/join/'.$token, ['phone' => '+251 933 169 421', 'password' => 'hunter2hunter2'])
             ->assertRedirect('/dashboard');
-        $this->assertSame('0933169421', \App\Models\User::where('email', 'hiwot@example.test')->value('phone'));
+        $this->assertSame('0933169421', User::where('email', 'hiwot@example.test')->value('phone'));
     }
 }
