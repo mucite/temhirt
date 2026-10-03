@@ -89,7 +89,7 @@ class StudentsAuditTrailTest extends TestCase
         // entity to anchor it to. Tests that the whereNull branch still
         // works as a safety net for legacy / orphan rows.
         SmsMessage::create([
-            'id' => 'orphan-row-id-uuid-shape-not-required',
+            'id' => (string) Str::uuid(),
             'school_id' => $ctx['school']->id,
             'recipient_name' => 'Parent',
             'recipient_phone' => $sharedPhone,
