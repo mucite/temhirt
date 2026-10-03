@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Mail\PaymentReceived;
 use App\Models\School;
 use App\Models\Subscription;
 use App\Models\User;
@@ -10,6 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 /**
@@ -284,7 +286,7 @@ final class ChapaService
         // exactly one of them grants — the others see paid and return
         // alreadyApplied. The school row is locked too, so the period
         // extension always builds on the committed current_period_end.
-        return DB::transaction(function () use ($txRef, $providerRef) {
+        $result = DB::transaction(function () use ($txRef, $providerRef) {
             $sub = Subscription::whereKey($txRef)->lockForUpdate()->first();
             if (! $sub) {
                 return ['ok' => false, 'error' => 'Subscription not found'];
@@ -347,6 +349,37 @@ final class ChapaService
 
             return ['ok' => true, 'alreadyApplied' => false, 'schoolId' => $sub->school_id, 'periodEnd' => $periodEnd];
         });
+
+        // Only the delivery that actually granted the payment alerts —
+        // the row lock above guarantees that's exactly one caller.
+        // Sandbox checkouts are test money and stay quiet.
+        if ($result['ok'] && ! $result['alreadyApplied'] && empty($result['sandbox'])) {
+            $this->notifyPaymentReceived($txRef);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Email the support inbox about a freshly applied payment. Best
+     * effort and queued — a mail failure must never fail the webhook,
+     * or Chapa would retry a payment that already landed.
+     */
+    private function notifyPaymentReceived(string $txRef): void
+    {
+        $to = (string) config('services.support.email', '');
+        if ($to === '') {
+            return;
+        }
+
+        try {
+            $sub = Subscription::with('school')->find($txRef);
+            if ($sub && $sub->school) {
+                Mail::to($to)->send((new PaymentReceived($sub, $sub->school))->afterCommit());
+            }
+        } catch (\Throwable $e) {
+            Log::warning('[ADMIN ALERT] payment notify failed', ['tx_ref' => $txRef, 'err' => $e->getMessage()]);
+        }
     }
 
     /**
