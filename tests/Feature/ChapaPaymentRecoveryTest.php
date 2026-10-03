@@ -40,13 +40,24 @@ class ChapaPaymentRecoveryTest extends TestCase
         ]);
     }
 
-    private function chapaSays(string $status): void
+    private function chapaSays(string $status, float $amount = 11800): void
     {
         config(['services.chapa.secret_key' => 'CHASECK-test']);
         Http::fake(['api.chapa.co/*' => Http::response([
             'status' => 'success',
-            'data' => ['status' => $status, 'amount' => 11800, 'reference' => 'APchapa123'],
+            'data' => ['status' => $status, 'amount' => $amount, 'currency' => 'ETB', 'reference' => 'APchapa123'],
         ])]);
+    }
+
+    private function signedWebhook(string $txRef): \Illuminate\Testing\TestResponse
+    {
+        config(['services.chapa.webhook_secret' => 'live-webhook-secret']);
+        $body = json_encode(['tx_ref' => $txRef, 'status' => 'success']);
+
+        return $this->call('POST', '/api/webhooks/chapa', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_CHAPA_SIGNATURE' => hash_hmac('sha256', $body, 'live-webhook-secret'),
+        ], $body);
     }
 
     public function test_sweep_activates_an_expired_checkout_that_was_paid(): void
@@ -100,5 +111,63 @@ class ChapaPaymentRecoveryTest extends TestCase
         $this->get('/api/webhooks/chapa?trx_ref='.$sub->id.'&status=success')->assertOk();
 
         $this->assertSame('pending', $sub->fresh()->status);
+    }
+
+    public function test_sweep_treats_a_chapa_outage_as_unknown_not_unpaid(): void
+    {
+        // A 5xx says nothing about the payment — cancelling here would
+        // strand a paid-but-unrecorded checkout.
+        $sub = $this->pendingSub();
+        config(['services.chapa.secret_key' => 'CHASECK-test']);
+        Http::fake(['api.chapa.co/*' => Http::response(['message' => 'Server Error'], 502)]);
+
+        $this->assertSame(0, app(ChapaService::class)->cancelStalePendings());
+        $this->assertSame('pending', $sub->fresh()->status);
+    }
+
+    public function test_webhook_during_a_chapa_outage_keeps_the_checkout_pending_and_asks_for_a_retry(): void
+    {
+        $sub = $this->pendingSub(expired: false);
+        config(['services.chapa.secret_key' => 'CHASECK-test']);
+        Http::fake(['api.chapa.co/*' => Http::response(['message' => 'Server Error'], 502)]);
+
+        $this->signedWebhook($sub->id)->assertStatus(503);
+
+        $this->assertSame('pending', $sub->fresh()->status);
+    }
+
+    public function test_failing_a_checkout_never_touches_a_paid_one(): void
+    {
+        $sub = $this->pendingSub(expired: false);
+        $this->chapaSays('success');
+        app(ChapaService::class)->activate($sub->id, 'APchapa123');
+
+        app(ChapaService::class)->fail($sub->id, 'late webhook said failed');
+
+        $sub->refresh();
+        $this->assertSame('paid', $sub->status);
+        $this->assertSame('APchapa123', $sub->provider_ref);
+    }
+
+    public function test_starting_a_new_checkout_activates_an_old_one_that_was_paid(): void
+    {
+        $sub = $this->pendingSub();
+        $this->chapaSays('success');
+
+        app(ChapaService::class)->supersedePendings($sub->school_id);
+
+        $this->assertSame('paid', $sub->fresh()->status);
+    }
+
+    public function test_a_success_for_the_wrong_amount_does_not_activate(): void
+    {
+        $sub = $this->pendingSub(expired: false);
+        $this->chapaSays('success', amount: 1);
+
+        $this->get('/api/webhooks/chapa?trx_ref='.$sub->id)->assertOk();
+        $this->signedWebhook($sub->id)->assertStatus(503);
+
+        $this->assertSame('pending', $sub->fresh()->status);
+        $this->assertSame('trial', $sub->school()->first()->plan);
     }
 }

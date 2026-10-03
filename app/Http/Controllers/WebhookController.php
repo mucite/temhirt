@@ -25,10 +25,16 @@ class WebhookController extends Controller
         }
 
         $verify = $chapa->verifyTransaction($txRef);
-        if (! $verify['ok'] || $verify['status'] !== 'success') {
-            $chapa->fail($txRef, $verify['error'] ?? "status={$verify['status']}");
+        if ($verify['status'] === 'failed') {
+            $chapa->fail($txRef, $verify['error'] ?? 'status=failed');
 
-            return response()->json(['ok' => false, 'status' => $verify['status']]);
+            return response()->json(['ok' => false, 'status' => 'failed']);
+        }
+        if ($verify['status'] !== 'success') {
+            // Still processing, Chapa unreachable, or an amount mismatch:
+            // nothing is decided yet. A 503 makes Chapa retry; the hourly
+            // sweep settles it otherwise.
+            return response()->json(['ok' => false, 'status' => $verify['status']], 503);
         }
 
         $r = $chapa->activate($txRef, $verify['reference'] ?? $body['reference'] ?? null);

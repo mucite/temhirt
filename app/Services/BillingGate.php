@@ -324,9 +324,13 @@ final class BillingGate
             // thinks ("this month I sent…"). Counts only billable sends
             // (sent + delivered); pending/failed/skipped don't bill so
             // they don't deplete the bucket.
+            // Boundaries are Addis midnights, converted back to UTC before
+            // binding: created_at is stored in UTC and the query builder
+            // formats a Carbon without converting its timezone, which
+            // shifted both windows to 03:00 Addis.
             $localNow = $now->copy()->setTimezone('Africa/Addis_Ababa');
-            $monthStart = $localNow->copy()->startOfMonth();
-            $dayStart = $localNow->copy()->startOfDay();
+            $monthStart = $localNow->copy()->startOfMonth()->utc();
+            $dayStart = $localNow->copy()->startOfDay()->utc();
 
             // One aggregate query for both windows, summing billed
             // segments rather than counting rows — see the note on

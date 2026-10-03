@@ -117,6 +117,25 @@ class BillingGateTest extends TestCase
         $this->assertSame(BillingGate::MONTHLY_SEGMENT_CAP - 100, $r['monthlyRemaining']);
     }
 
+    public function test_daily_and_monthly_windows_start_at_addis_midnight(): void
+    {
+        // 2026-05-01 01:00 Addis = 2026-04-30 22:00 UTC. A send at 00:30
+        // Addis (21:30 UTC the day before) is today's and this month's;
+        // one at 23:30 Addis on 30 April (20:30 UTC) is neither.
+        Carbon::setTestNow(Carbon::parse('2026-04-30 22:00:00', 'UTC'));
+        $s = $this->makeSchool([
+            'plan' => 'standard',
+            'trial_ends_at' => null,
+            'current_period_end' => now()->addDays(20),
+        ]);
+        $this->logSms($s, 3, 'sent', Carbon::parse('2026-04-30 21:30:00', 'UTC'));
+        $this->logSms($s, 5, 'sent', Carbon::parse('2026-04-30 20:30:00', 'UTC'));
+
+        $r = BillingGate::status($s->id);
+        $this->assertSame(3, $r['dailyUsed']);
+        $this->assertSame(3, $r['monthlyUsed']);
+    }
+
     public function test_paid_topup_extends_effective_remaining(): void
     {
         Carbon::setTestNow('2026-04-15 10:00:00');

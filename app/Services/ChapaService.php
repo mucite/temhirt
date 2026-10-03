@@ -278,59 +278,62 @@ final class ChapaService
      */
     public function activate(string $txRef, ?string $providerRef = null): array
     {
-        $sub = Subscription::find($txRef);
-        if (! $sub) {
-            return ['ok' => false, 'error' => 'Subscription not found'];
-        }
-        if ($sub->status === 'paid') {
-            return ['ok' => true, 'alreadyApplied' => true, 'schoolId' => $sub->school_id];
-        }
+        // The webhook, the GET callback, the return page and the hourly
+        // sweep can all land on the same payment within a second. Lock the
+        // subscription row and re-check "paid" inside the transaction so
+        // exactly one of them grants — the others see paid and return
+        // alreadyApplied. The school row is locked too, so the period
+        // extension always builds on the committed current_period_end.
+        return DB::transaction(function () use ($txRef, $providerRef) {
+            $sub = Subscription::whereKey($txRef)->lockForUpdate()->first();
+            if (! $sub) {
+                return ['ok' => false, 'error' => 'Subscription not found'];
+            }
+            if ($sub->status === 'paid') {
+                return ['ok' => true, 'alreadyApplied' => true, 'schoolId' => $sub->school_id];
+            }
 
-        $school = School::find($sub->school_id);
-        if (! $school) {
-            return ['ok' => false, 'error' => 'School not found'];
-        }
+            $school = School::whereKey($sub->school_id)->lockForUpdate()->first();
+            if (! $school) {
+                return ['ok' => false, 'error' => 'School not found'];
+            }
 
-        // Sandbox short-circuit. Record paid + provider_ref so the audit
-        // trail stays complete and Chapa webhook retries are still
-        // idempotent — but skip every entitlement write.
-        if ((bool) $sub->is_sandbox) {
-            $sub->update([
-                'status' => 'paid',
-                'provider_ref' => $providerRef ?? $sub->provider_ref,
-                'paid_at' => now(),
-            ]);
-            Log::warning('[CHAPA] sandbox transaction NOT extending live entitlement', [
-                'tx_ref' => $txRef,
-                'school_id' => $sub->school_id,
-                'plan' => $sub->plan,
-            ]);
+            // Sandbox short-circuit. Record paid + provider_ref so the audit
+            // trail stays complete and Chapa webhook retries are still
+            // idempotent — but skip every entitlement write.
+            if ((bool) $sub->is_sandbox) {
+                $sub->update([
+                    'status' => 'paid',
+                    'provider_ref' => $providerRef ?? $sub->provider_ref,
+                    'paid_at' => now(),
+                ]);
+                Log::warning('[CHAPA] sandbox transaction NOT extending live entitlement', [
+                    'tx_ref' => $txRef,
+                    'school_id' => $sub->school_id,
+                    'plan' => $sub->plan,
+                ]);
 
-            return [
-                'ok' => true,
-                'alreadyApplied' => false,
-                'sandbox' => true,
-                'schoolId' => $sub->school_id,
-            ];
-        }
+                return [
+                    'ok' => true,
+                    'alreadyApplied' => false,
+                    'sandbox' => true,
+                    'schoolId' => $sub->school_id,
+                ];
+            }
 
-        $def = self::plans()[$sub->plan] ?? null;
-        if (($def['cadenceMonths'] ?? 0) === 0 && ! empty($def['smsCredits'])) {
-            return $this->creditTopup($sub, $school, $def, $providerRef);
-        }
+            $def = self::plans()[$sub->plan] ?? null;
+            if (($def['cadenceMonths'] ?? 0) === 0 && ! empty($def['smsCredits'])) {
+                return $this->creditTopup($sub, $school, $def, $providerRef);
+            }
 
-        $now = now();
-        $existing = $school->current_period_end?->getTimestamp() ?? 0;
-        $base = $existing > $now->getTimestamp() ? $existing : $now->getTimestamp();
-        $periodEnd = Carbon::createFromTimestamp($base)->addDays(self::BILLING_PERIOD_DAYS);
+            $now = now();
+            $existing = $school->current_period_end?->getTimestamp() ?? 0;
+            $base = $existing > $now->getTimestamp() ? $existing : $now->getTimestamp();
+            $periodEnd = Carbon::createFromTimestamp($base)->addDays(self::BILLING_PERIOD_DAYS);
 
-        // Atomic: the Subscription's flip to paid AND the School's period
-        // extension must land together. A partial activation (sub paid,
-        // school not extended) is the worst possible billing state — the
-        // gateway has captured the money but the principal sees no period
-        // change. Webhook idempotency still works because the next call
-        // hits the status==='paid' early-return at the top of activate().
-        DB::transaction(function () use ($sub, $school, $providerRef, $periodEnd, $now) {
+            // The Subscription's flip to paid AND the School's period
+            // extension land together — a partial activation (money
+            // captured, no period change) is the worst billing state.
             $sub->update([
                 'status' => 'paid',
                 'provider_ref' => $providerRef ?? $sub->provider_ref,
@@ -341,18 +344,16 @@ final class ChapaService
                 'plan' => $sub->plan,
                 'current_period_end' => $periodEnd,
             ]);
-        });
 
-        return ['ok' => true, 'alreadyApplied' => false, 'schoolId' => $sub->school_id, 'periodEnd' => $periodEnd];
+            return ['ok' => true, 'alreadyApplied' => false, 'schoolId' => $sub->school_id, 'periodEnd' => $periodEnd];
+        });
     }
 
     /**
-     * Credit a one-time SMS top-up. Atomic increment so two concurrent
-     * webhook deliveries (Chapa retries) can't double-credit — the
-     * subscription row's status flip from 'pending' to 'paid' is the
-     * idempotency guard, but we still use a raw UPDATE on the balance
-     * to avoid the read-modify-write race if anyone ever calls this
-     * outside the webhook path.
+     * Credit a one-time SMS top-up. Called only from activate(), inside
+     * its transaction and row locks — that lock is what stops two
+     * concurrent deliveries double-crediting. The raw increment still
+     * avoids a read-modify-write on the balance.
      *
      * @param  array{name:string,price:int,cadenceMonths:int,smsCredits?:int}  $def
      */
@@ -388,9 +389,14 @@ final class ChapaService
         ];
     }
 
+    /**
+     * Mark a pending checkout failed. Never touches a paid row — a late
+     * or replayed webhook must not overwrite a granted payment or its
+     * receipt reference.
+     */
     public function fail(string $txRef, string $reason): void
     {
-        Subscription::where('id', $txRef)->update([
+        Subscription::where('id', $txRef)->where('status', 'pending')->update([
             'status' => 'failed',
             'provider_ref' => substr($reason, 0, 200),
         ]);
@@ -431,9 +437,12 @@ final class ChapaService
     }
 
     /**
-     * Mark every pending row for this school other than $keepTxRef as
-     * cancelled. Called when the user starts a fresh checkout so the
-     * billing history doesn't accumulate dead pending rows. Idempotent.
+     * Clear this school's open checkouts (other than $keepTxRef) when the
+     * principal starts a fresh one or abandons an attempt. Asks Chapa
+     * first — a principal can pay, close the tab, and click Subscribe
+     * again before any webhook lands. Paid rows are activated; rows Chapa
+     * can't answer for stay pending for the hourly sweep. Returns the
+     * count cancelled.
      */
     public function supersedePendings(string $schoolId, ?string $keepTxRef = null): int
     {
@@ -442,10 +451,7 @@ final class ChapaService
             $q->where('id', '!=', $keepTxRef);
         }
 
-        return $q->update([
-            'status' => 'cancelled',
-            'provider_ref' => 'superseded by new checkout',
-        ]);
+        return $this->settlePendings($q->pluck('id')->all(), 'superseded by new checkout');
     }
 
     /**
@@ -474,13 +480,25 @@ final class ChapaService
             })
             ->pluck('id');
 
+        return $this->settlePendings($stale->all(), 'checkout link expired');
+    }
+
+    /**
+     * Ask Chapa about each pending checkout: activate the paid ones,
+     * cancel only those Chapa definitely reports as not paid, and leave
+     * the rest (still processing, Chapa unreachable) pending.
+     *
+     * @param  array<int,string>  $txRefs
+     */
+    private function settlePendings(array $txRefs, string $cancelReason): int
+    {
         $cancelled = 0;
-        foreach ($stale as $txRef) {
+        foreach ($txRefs as $txRef) {
             $verify = $this->verifyTransaction($txRef);
 
             if ($verify['status'] === 'success') {
                 $this->activate($txRef, $verify['reference'] ?? null);
-                Log::warning('[CHAPA] expired checkout was paid — activated by sweep', ['tx_ref' => $txRef]);
+                Log::warning('[CHAPA] pending checkout was already paid — activated', ['tx_ref' => $txRef]);
 
                 continue;
             }
@@ -492,7 +510,7 @@ final class ChapaService
                 ->where('status', 'pending')
                 ->update([
                     'status' => 'cancelled',
-                    'provider_ref' => 'checkout link expired',
+                    'provider_ref' => $cancelReason,
                 ]);
         }
 
@@ -669,7 +687,12 @@ final class ChapaService
             $data = $res->json() ?? [];
 
             if (! $res->successful()) {
-                return ['ok' => false, 'status' => 'failed',
+                // 400/404 is Chapa saying "no such paid transaction". 401,
+                // 429 and 5xx say nothing about the payment — report
+                // unknown so callers retry instead of cancelling it.
+                $definite = in_array($res->status(), [400, 404], true);
+
+                return ['ok' => false, 'status' => $definite ? 'failed' : 'unknown',
                     'error' => $data['message'] ?? "HTTP {$res->status()}"];
             }
             $inner = $data['data'] ?? [];
@@ -689,10 +712,27 @@ final class ChapaService
                     ]);
                 }
 
+                // Refuse a "success" that doesn't match what we charged — the
+                // only guard against API drift or a key mix-up granting a
+                // plan for the wrong payment.
+                $amount = (float) ($inner['amount'] ?? 0);
+                $currency = strtoupper((string) ($inner['currency'] ?? 'ETB'));
+                if ($sub && (abs($amount - (float) $sub->amount) > 0.01 || $currency !== 'ETB')) {
+                    Log::error('[CHAPA] verify success but amount/currency mismatch — not activating', [
+                        'tx_ref' => $txRef,
+                        'expected' => (float) $sub->amount,
+                        'got' => $amount,
+                        'currency' => $currency,
+                    ]);
+
+                    return ['ok' => false, 'status' => 'mismatch',
+                        'error' => "amount {$amount} {$currency} != {$sub->amount} ETB"];
+                }
+
                 return [
                     'ok' => true,
                     'status' => 'success',
-                    'amount' => (float) ($inner['amount'] ?? 0),
+                    'amount' => $amount,
                     'reference' => $reference,
                 ];
             }
