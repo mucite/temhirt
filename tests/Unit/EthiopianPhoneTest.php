@@ -30,6 +30,9 @@ class EthiopianPhoneTest extends TestCase
 
             // 9-prefix without leading 0 — Ethiopian carrier shortcut
             'just 9 prefix' => ['911234567',  '0911234567'],
+            // Safaricom with the 0 stripped by Excel
+            'just 7 prefix' => ['711234567',  '0711234567'],
+            'local 07' => ['0711234567', '0711234567'],
 
             // Garbage / out-of-range — returns null
             'too short' => ['09112345',   null],

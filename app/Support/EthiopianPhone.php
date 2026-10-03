@@ -19,13 +19,13 @@ final class EthiopianPhone
 
     /**
      * Lenient pattern for raw user input — accepts every shape normalize()
-     * understands: local 0XXXXXXXXX, bare 9XXXXXXXX, and the +251 / 251
+     * understands: local 0XXXXXXXXX, bare 9XXXXXXXX / 7XXXXXXXX, and the +251 / 251
      * international forms (with optional spaces / dashes that the form
      * request strips before validating). FormRequests pair this with
      * prepareForValidation() so the DB still ends up with canonical
      * 0XXXXXXXXX. Anchored + tilde-delimited like PATTERN.
      */
-    public const INPUT_PATTERN = '~^(0\d{9}|9\d{8}|\+?251\d{9})$~';
+    public const INPUT_PATTERN = '~^(0\d{9}|[79]\d{8}|\+?251\d{9})$~';
 
     /**
      * Normalize an Ethiopian phone number to 10-digit "0XXXXXXXXX" form.
@@ -40,7 +40,9 @@ final class EthiopianPhone
         if (str_starts_with($digits, '0') && strlen($digits) === 10) {
             return $digits;
         }
-        if (strlen($digits) === 9 && str_starts_with($digits, '9')) {
+        // Bare 9 digits: the leading 0 dropped, as Excel does to number
+        // cells. 9… is Ethio Telecom, 7… Safaricom Ethiopia.
+        if (strlen($digits) === 9 && ($digits[0] === '9' || $digits[0] === '7')) {
             return '0'.$digits;
         }
 

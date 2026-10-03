@@ -328,6 +328,22 @@ class StudentsController extends Controller
         $phoneChanged = isset($data['parent_phone'])
             && $data['parent_phone'] !== $row->parent_phone;
 
+        // (school, name, parent_phone) is unique. Editing into another
+        // student's pair — often an archived one — used to surface the
+        // unique-index violation as a 500.
+        $newName = $data['name'] ?? $row->name;
+        $newPhone = $data['parent_phone'] ?? $row->parent_phone;
+        $clash = Student::where('school_id', $me->school_id)
+            ->where('id', '!=', $row->id)
+            ->where('name', $newName)
+            ->where('parent_phone', $newPhone)
+            ->exists();
+        if ($clash) {
+            return back()
+                ->with('error', __('stu.toast.duplicate', ['name' => $newName]))
+                ->withInput();
+        }
+
         $row->update($data);
 
         if ($phoneChanged) {
