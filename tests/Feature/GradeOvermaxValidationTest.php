@@ -93,6 +93,41 @@ class GradeOvermaxValidationTest extends TestCase
         $this->assertSame(1, TenantContext::runWithout(fn () => Grade::where('student_id', $student->id)->count()));
     }
 
+    public function test_double_submit_records_the_grade_and_texts_the_parent_once(): void
+    {
+        // A double tap on slow 3G sends the same sheet twice. Stored twice
+        // it skews the class average; texted twice it bills the school.
+        Carbon::setTestNow('2026-04-15 14:30:00');
+        $ctx = $this->actingAsPrincipal();
+        [$class, $student] = $this->classWithStudent($ctx['school']->id);
+        $submit = fn () => $this->post('/grades', [
+            'student_id' => $student->id,
+            'class_id' => $class->id,
+            'term' => 'Term 1',
+            'grades' => json_encode([
+                ['subject' => 'Mathematics', 'score' => 80, 'max_score' => 100],
+            ]),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $submit();
+        $submit();
+
+        $this->assertSame(1, TenantContext::runWithout(fn () => Grade::where('student_id', $student->id)->count()));
+        $this->assertSame(1, SmsMessage::count());
+
+        // A different score a minute later is a real correction and saves.
+        Carbon::setTestNow('2026-04-15 14:31:30');
+        $this->post('/grades', [
+            'student_id' => $student->id,
+            'class_id' => $class->id,
+            'term' => 'Term 1',
+            'grades' => json_encode([
+                ['subject' => 'Mathematics', 'score' => 85, 'max_score' => 100],
+            ]),
+        ])->assertRedirect();
+        $this->assertSame(2, TenantContext::runWithout(fn () => Grade::where('student_id', $student->id)->count()));
+    }
+
     public function test_one_overmax_row_in_a_batch_blocks_the_entire_save(): void
     {
         // A teacher batch-grading 5 subjects who fat-fingers one row

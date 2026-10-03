@@ -495,14 +495,20 @@ class AnnouncementsController extends Controller
 
         [$templateId, $vars] = $this->compileTemplate($draft, $school, $extra);
 
-        // Mark sent + dispatch. Order matters: we update the row first so
-        // any retry of the job sees a 'sent' announcement (idempotency
-        // hint), and only then dispatch.
-        $draft->update([
-            'status' => 'sent',
-            'sent_count' => $recipients->count(),
-            'sent_at' => now(),
-        ]);
+        // Claim the draft atomically: only the request that flips it from
+        // draft to sent dispatches. A double tap on a slow connection sends
+        // two POSTs that both passed the checks above; the loser stops here
+        // instead of broadcasting a second time.
+        $claimed = Announcement::where('id', $draft->id)
+            ->where('status', 'draft')
+            ->update([
+                'status' => 'sent',
+                'sent_count' => $recipients->count(),
+                'sent_at' => now(),
+            ]);
+        if ($claimed !== 1) {
+            return redirect()->route('announcements');
+        }
 
         // Pass student IDs only — the job re-resolves parent_phone at
         // send time so a parent who updates their number after the

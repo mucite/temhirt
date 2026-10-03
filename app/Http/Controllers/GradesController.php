@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Services\SmsService;
 use App\Sms\Subjects;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -194,20 +195,29 @@ class GradesController extends Controller
                 ? " ({$termValue})"
                 : " ({$termValue})");
 
-        DB::transaction(function () use ($data, $me) {
-            foreach ($data['grades'] as $g) {
-                Grade::create([
-                    'id' => (string) Str::uuid(),
-                    'student_id' => $data['student_id'],
-                    'class_id' => $data['class_id'],
-                    'subject' => $g['subject'],
-                    'score' => $g['score'],
-                    'max_score' => $g['max_score'],
-                    'term' => $data['term'] ?? null,
-                    'recorded_by' => $me->id,
-                ]);
+        // Double-tap guard. Two POSTs of the same sheet would otherwise
+        // store every grade twice (skewing the class average) and text the
+        // parent twice. The lock serialises saves for this student; an
+        // identical submission by the same teacher within 60s is treated
+        // as already saved.
+        $lock = Cache::lock('grade-save:'.$data['student_id'], 15);
+        $lock->block(5);
+        try {
+            $recent = Grade::where('student_id', $data['student_id'])
+                ->where('recorded_by', $me->id)
+                ->where('created_at', '>=', now()->subSeconds(60))
+                ->get(['subject', 'score', 'max_score', 'term'])
+                ->map(fn ($r) => self::gradeKey($r->subject, $r->score, $r->max_score, $r->term));
+            $submitted = collect($data['grades'])
+                ->map(fn ($g) => self::gradeKey($g['subject'], $g['score'], $g['max_score'], $data['term'] ?? null));
+            if ($submitted->diff($recent)->isEmpty()) {
+                return back()->with('toast', __('grades.toast.alreadySaved'));
             }
-        });
+
+            $this->insertGrades($data, $me);
+        } finally {
+            $lock->release();
+        }
 
         // SMS: bundle if 2+, tone-aware if 1.
         if (count($data['grades']) === 1) {
@@ -319,6 +329,29 @@ class GradesController extends Controller
                 'count' => count($data['grades']),
                 'reason' => $smsResult['error'] ?? __('grades.toast.smsUnsent'),
             ]),
+        });
+    }
+
+    private static function gradeKey(string $subject, $score, $maxScore, ?string $term): string
+    {
+        return mb_strtolower(trim($subject)).'|'.(float) $score.'|'.(float) $maxScore.'|'.trim((string) $term);
+    }
+
+    private function insertGrades(array $data, $me): void
+    {
+        DB::transaction(function () use ($data, $me) {
+            foreach ($data['grades'] as $g) {
+                Grade::create([
+                    'id' => (string) Str::uuid(),
+                    'student_id' => $data['student_id'],
+                    'class_id' => $data['class_id'],
+                    'subject' => $g['subject'],
+                    'score' => $g['score'],
+                    'max_score' => $g['max_score'],
+                    'term' => $data['term'] ?? null,
+                    'recorded_by' => $me->id,
+                ]);
+            }
         });
     }
 }

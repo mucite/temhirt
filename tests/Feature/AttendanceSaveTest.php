@@ -92,6 +92,41 @@ class AttendanceSaveTest extends TestCase
         });
     }
 
+    public function test_resave_only_alerts_children_who_became_absent(): void
+    {
+        Bus::fake();
+        Carbon::setTestNow('2026-04-15 05:00:00');
+
+        $ctx = $this->actingAsPrincipal([
+            'school' => ['class_days' => json_encode([1, 2, 3, 4, 5])],
+        ]);
+        $students = $this->makeStudents($ctx['class'], 3);
+        $save = fn (array $statuses) => $this->post('/attendance', [
+            'class_id' => $ctx['class']->id,
+            'date' => now()->toDateString(),
+            'records' => json_encode(array_map(
+                fn ($s, $st) => ['id' => $s->id, 'status' => $st], $students, $statuses,
+            )),
+        ])->assertSessionHasNoErrors();
+
+        // 08:00 — two absent: both parents alerted.
+        $save(['present', 'absent', 'absent']);
+        // 08:20 — one absentee arrives, another child is newly absent.
+        // Only the newly absent child's parent may be texted; the parent
+        // already told this morning must not get a second SMS.
+        $save(['absent', 'present', 'absent']);
+        // Re-saving the same sheet alerts nobody.
+        $save(['absent', 'present', 'absent']);
+
+        $dispatched = Bus::dispatched(SendPerRecipientSms::class)
+            ->map(fn ($job) => collect($job->studentIds)->sort()->values()->all())->values()->all();
+        $this->assertEquals([
+            collect([$students[1]->id, $students[2]->id])->sort()->values()->all(),
+            [$students[0]->id],
+        ], $dispatched);
+        $this->assertSame(2, Attendance::where('status', 'absent')->count());
+    }
+
     public function test_save_blocked_before_school_day_starts(): void
     {
         Bus::fake();

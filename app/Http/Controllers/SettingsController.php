@@ -719,6 +719,16 @@ class SettingsController extends Controller
         if ($row->students()->where('is_active', true)->exists()) {
             return back()->with('error', __('set.classes.hasStudents'));
         }
+        // students, attendance and grades all cascade from classes. An
+        // "empty" class can still hold archived students and years of
+        // attendance and grade history (children moved up keep rows under
+        // their old class) — deleting it would wipe that record silently.
+        $hasHistory = $row->students()->exists()
+            || DB::table('attendance')->where('class_id', $row->id)->exists()
+            || DB::table('grades')->where('class_id', $row->id)->exists();
+        if ($hasHistory) {
+            return back()->with('error', __('set.classes.hasHistory'));
+        }
         $row->delete();
 
         return back()->with('toast', __('common.deleted'));

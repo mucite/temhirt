@@ -3,6 +3,7 @@
      Desktop (md+): sidebar is sticky on the left, main scrolls on the right.
      Alpine handles only the mobile drawer + the user/class/theme menus.
 --}}
+@props(['inlineErrors' => false])
 <!doctype html>
 <html lang="{{ app()->getLocale() }}">
 <head>
@@ -120,6 +121,25 @@
       style="display: none"
     >
       {{ session('toast') }}
+    </div>
+  @endif
+
+  {{-- Error flash. Controllers redirect back with ->with('error', …) from
+       dozens of places; without this region those messages were dropped
+       and the page just reloaded. Pages that render the error inline in
+       context pass inline-errors to avoid showing it twice. --}}
+  @if (session('error') && ! $inlineErrors)
+    <div
+      x-data="{ shown: true }"
+      x-show="shown"
+      role="alert"
+      class="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)]
+             bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30
+             rounded-[var(--radius-md)] px-5 py-3 text-base text-[var(--color-danger)]
+             shadow-[var(--shadow-md)] flex items-start gap-3"
+    >
+      <span>{{ session('error') }}</span>
+      <button type="button" @click="shown = false" class="shrink-0 opacity-70 hover:opacity-100" aria-label="{{ __('btn.dismiss') }}">&times;</button>
     </div>
   @endif
 </body>

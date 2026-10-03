@@ -1,4 +1,4 @@
-<x-layouts.app>
+<x-layouts.app inline-errors>
 <x-slot:title>{{ __('ann.confirm.title') }}</x-slot:title>
 
 <div class="flex items-center gap-2 text-sm text-[var(--color-ink-subtle)] mb-4">

@@ -1,4 +1,4 @@
-<x-layouts.app>
+<x-layouts.app inline-errors>
 <x-slot:title>{{ __('auth.tfa.setup.title') }}</x-slot:title>
 
 <header class="mb-6">

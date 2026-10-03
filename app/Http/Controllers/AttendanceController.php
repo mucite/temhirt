@@ -174,8 +174,20 @@ class AttendanceController extends Controller
             abort(403);
         }
 
-        DB::transaction(function () use ($data, $me) {
+        $absentIds = collect($data['records'])->where('status', 'absent')->pluck('id');
+
+        // Returns the students who are absent now but weren't already
+        // marked absent today (in any class — a mid-morning class move
+        // must not re-alert). Re-saving to fix one late arrival used to
+        // re-text every other absent child's parent.
+        $newlyAbsentIds = DB::transaction(function () use ($data, $me, $absentIds) {
             $studentIds = collect($data['records'])->pluck('id');
+
+            $alreadyAbsent = Attendance::where('date', $data['date'])
+                ->whereIn('student_id', $studentIds)
+                ->where('status', 'absent')
+                ->lockForUpdate()
+                ->pluck('student_id');
 
             // Replace today's rows for these students.
             Attendance::where('class_id', $data['class_id'])
@@ -194,6 +206,8 @@ class AttendanceController extends Controller
             ])->all();
 
             Attendance::insert($rows);
+
+            return $absentIds->diff($alreadyAbsent)->values();
         });
 
         // Queue SMS to absent students' parents instead of sending inline.
@@ -202,9 +216,7 @@ class AttendanceController extends Controller
         // click returns instantly; the queue worker handles the gateway
         // calls. Re-scope the student lookup so even if validation above
         // ever drifts, cross-school IDs are refused as a backstop.
-        $absentIds = collect($data['records'])->where('status', 'absent')->pluck('id');
-
-        if ($absentIds->isNotEmpty()) {
+        if ($newlyAbsentIds->isNotEmpty()) {
             // Re-scope by school + class as a backstop against any future
             // validator drift — only IDs that pass this filter get queued.
             // The job re-fetches each student at send-time to pick up the
@@ -212,7 +224,7 @@ class AttendanceController extends Controller
             // before quiet-hours releases shouldn't get the stale one).
             $absentStudents = Student::where('school_id', $me->school_id)
                 ->where('class_id', $data['class_id'])
-                ->whereIn('id', $absentIds)
+                ->whereIn('id', $newlyAbsentIds)
                 ->get(['id', 'name']);
             $school = $me->school;
 
@@ -241,8 +253,10 @@ class AttendanceController extends Controller
         // belt-and-suspenders case where the validator ever loosens.
         if ($absentIds->isEmpty()) {
             $toast = __('att.toast.allPresent');
+        } elseif ($newlyAbsentIds->isEmpty()) {
+            $toast = __('att.toast.savedNoNewAbsent');
         } else {
-            $params = ['absent' => $absentIds->count()];
+            $params = ['absent' => $newlyAbsentIds->count()];
             // 'defer-evening' is theoretically unreachable here (absent
             // is not in EVENING_PUSH_TYPES) but the previewOutcome union
             // includes it, so the match must be exhaustive to satisfy
