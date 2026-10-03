@@ -293,19 +293,6 @@ final class Templates
                 : "Your Temhirt verification code: {$v['code']}. Expires in 10 minutes. — {$v['schoolName']}",
         ];
 
-        // ── Platform-admin signup alert ────────────────────
-        // Pages the founder when a new school signs up so the KYC
-        // verification can happen within minutes instead of next day.
-        // English-only — the founder is the only recipient.
-        $adminNewSignup = [
-            'id' => 'admin_new_signup',
-            'type' => 'custom',
-            'subject' => 'New school signup pending KYC',
-            'description' => 'Real-time alert to the platform admin on new signup',
-            'variables' => ['schoolName', 'principalName', 'phone'],
-            'body' => fn (array $v, string $lang) => "New signup: {$v['schoolName']} ({$v['principalName']}, {$v['phone']}). Verify in /admin/schools.",
-        ];
-
         // ── Security: account-changed alert ────────────────
         // Sent to the OLD phone whenever the principal updates a
         // sensitive field (phone, email, password, name). If the change
@@ -422,7 +409,6 @@ final class Templates
             'sub_expiring_soon' => $subExpiringSoon,
             'sub_in_grace' => $subInGrace,
             'trial_ending_soon' => $trialEndingSoon,
-            'admin_new_signup' => $adminNewSignup,
             'dashboard_test' => $dashboardTest,
             'account_changed' => $accountChanged,
         ];
