@@ -5,12 +5,7 @@ namespace App\Mail;
 use App\Models\School;
 use App\Models\Subscription;
 use App\Services\ChapaService;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Mail\Mailable;
-use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
-use Illuminate\Queue\SerializesModels;
 
 /**
  * Founder alert when a live Chapa payment (School Pass or SMS top-up)
@@ -18,10 +13,8 @@ use Illuminate\Queue\SerializesModels;
  * dispatches on the first, non-sandbox application. Queued so the
  * webhook response never waits on the mail provider.
  */
-class PaymentReceived extends Mailable implements ShouldQueue
+class PaymentReceived extends BrandedMail
 {
-    use Queueable, SerializesModels;
-
     public function __construct(
         public Subscription $subscription,
         public School $school,
@@ -44,11 +37,32 @@ class PaymentReceived extends Mailable implements ShouldQueue
         );
     }
 
-    public function content(): Content
+    protected function card(): array
     {
-        return new Content(
-            text: 'mail.payment-received',
-            with: ['planName' => $this->planName()],
-        );
+        $sub = $this->subscription;
+        $amount = number_format($sub->amount, 2).' '.$sub->currency;
+        $addis = 'Africa/Addis_Ababa';
+
+        $rows = [
+            'School' => $this->school->name,
+            'Plan' => $this->planName(),
+            'Amount' => $amount,
+            'Paid at' => $sub->paid_at?->timezone($addis)->format('j M Y, H:i').' (Addis)',
+        ];
+        if ($sub->period_end) {
+            $rows['Paid until'] = $sub->period_end->timezone($addis)->format('j M Y');
+        }
+        $rows['Chapa ref'] = $sub->provider_ref ?? '—';
+        $rows['Transaction'] = $sub->id;
+
+        return [
+            'preheader' => "{$this->school->name} paid {$amount} for {$this->planName()}",
+            'badge' => 'Payment received',
+            'heading' => "{$amount} from {$this->school->name}",
+            'intro' => "{$this->school->name} paid for {$this->planName()} via Chapa. The payment is already applied to their account.",
+            'rows' => $rows,
+            'cta' => ['label' => 'View school', 'url' => route('admin.schools.show', $this->school->id)],
+            'footerNote' => 'Platform alert for the Temhirt support inbox.',
+        ];
     }
 }

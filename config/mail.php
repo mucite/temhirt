@@ -59,4 +59,15 @@ return [
         'address' => env('MAIL_FROM_ADDRESS', 'no-reply@temhirt.com'),
         'name' => env('MAIL_FROM_NAME', 'Temhirt'),
     ],
+
+    // Brand for Laravel markdown mail (MailMessage notifications,
+    // <x-mail::message>). Only the overridden files live in
+    // resources/views/vendor/mail; the rest fall back to the framework.
+    // Prefer extending App\Mail\BrandedMail for new emails.
+    'markdown' => [
+        'theme' => 'temhirt',
+        'paths' => [
+            resource_path('views/vendor/mail'),
+        ],
+    ],
 ];

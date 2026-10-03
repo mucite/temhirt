@@ -4,12 +4,7 @@ namespace App\Mail;
 
 use App\Models\School;
 use App\Models\User;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Mail\Mailable;
-use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
-use Illuminate\Queue\SerializesModels;
 
 /**
  * Founder alert when a school lands in the KYC queue — either a fresh
@@ -17,10 +12,8 @@ use Illuminate\Queue\SerializesModels;
  * platform support inbox (services.support.email). Queued so a slow
  * mail provider never adds latency to the signup request.
  */
-class NewSchoolSignup extends Mailable implements ShouldQueue
+class NewSchoolSignup extends BrandedMail
 {
-    use Queueable, SerializesModels;
-
     public function __construct(
         public School $school,
         public User $principal,
@@ -36,10 +29,31 @@ class NewSchoolSignup extends Mailable implements ShouldQueue
         );
     }
 
-    public function content(): Content
+    protected function card(): array
     {
-        return new Content(
-            text: 'mail.new-school-signup',
-        );
+        $school = $this->school;
+        $principal = $this->principal;
+
+        return [
+            'preheader' => "{$school->name} · {$school->city}, {$school->region} — waiting for KYC review",
+            'badge' => $this->resubmit ? 'KYC resubmitted' : 'New school',
+            'heading' => $this->resubmit
+                ? "{$school->name} resubmitted KYC"
+                : "{$school->name} just signed up",
+            'intro' => $this->resubmit
+                ? 'The principal updated their school details after a rejection. The school is back in the review queue.'
+                : 'A new school created an account and is waiting for KYC review before it can send SMS.',
+            'rows' => [
+                'School' => $school->name,
+                'License' => $school->license_number,
+                'Location' => "{$school->city}, {$school->region}",
+                'School phone' => $school->phone,
+                'Principal' => $principal->name,
+                'Phone' => $principal->phone,
+                'Email' => $principal->email,
+            ],
+            'cta' => ['label' => 'Review school', 'url' => route('admin.schools.show', $school->id)],
+            'footerNote' => 'Platform alert for the Temhirt support inbox.',
+        ];
     }
 }
