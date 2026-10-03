@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\InviteTeacherRequest;
 use App\Http\Requests\ResubmitKycRequest;
+use App\Mail\NewSchoolSignup;
 use App\Models\Holiday;
 use App\Models\Invite;
 use App\Models\School;
@@ -15,11 +16,11 @@ use App\Services\SmsService;
 use App\Support\EthiopianDate;
 use App\Support\EthiopianPhone;
 use App\Support\PasswordAttemptLimiter;
-use App\Support\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
@@ -371,7 +372,7 @@ class SettingsController extends Controller
      * currently 'rejected' — verified schools never need to resubmit, and
      * 'pending' schools just have to wait.
      */
-    public function resubmitKyc(ResubmitKycRequest $request, SmsService $sms)
+    public function resubmitKyc(ResubmitKycRequest $request)
     {
         $me = $request->attributes->get('me');
         $school = $me->school;
@@ -406,30 +407,15 @@ class SettingsController extends Controller
             'kyc_notes' => $newNotes,
         ]);
 
-        // Best-effort founder page so the principal isn't waiting in
+        // Best-effort founder email so the principal isn't waiting in
         // limbo. Mirrors AuthController::notifyAdminOfSignup — same
-        // template (admin_new_signup) since the verifier sees the same
-        // /admin/schools queue regardless of whether it's a fresh signup
-        // or a resubmit. Failure here must not block the resubmit.
-        $adminPhone = (string) config('services.support.phone', '');
-        if ($adminPhone !== '') {
+        // mailable since the verifier sees the same /admin/schools queue
+        // regardless of whether it's a fresh signup or a resubmit.
+        // Failure here must not block the resubmit.
+        $adminEmail = (string) config('services.support.email', '');
+        if ($adminEmail !== '') {
             try {
-                TenantContext::runWithout(function () use ($sms, $adminPhone, $me, $data) {
-                    $sms->send(
-                        'platform-admin',
-                        'Platform Admin',
-                        $adminPhone,
-                        'admin_new_signup',
-                        [
-                            'schoolName' => $data['name'].' (resubmit)',
-                            'principalName' => $me->name,
-                            'phone' => $me->phone,
-                        ],
-                        'en',
-                        $me->school_id,
-                        null,
-                    );
-                });
+                Mail::to($adminEmail)->send(new NewSchoolSignup(School::findOrFail($school->id), $me, resubmit: true));
             } catch (\Throwable $e) {
                 Log::warning('[ADMIN ALERT] resubmit notify failed', ['err' => $e->getMessage()]);
             }

@@ -49,6 +49,7 @@ class User extends Model
         return $this->phone_verified_at !== null;
     }
 
+    /** @return BelongsTo<School, $this> */
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);

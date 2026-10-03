@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\AuthSchool;
 use App\Http\Requests\RegisterSchoolRequest;
+use App\Mail\NewSchoolSignup;
 use App\Models\Invite;
 use App\Models\PasswordResetToken;
 use App\Models\School;
@@ -13,13 +14,13 @@ use App\Models\User;
 use App\Services\SmsService;
 use App\Support\EthiopianPhone;
 use App\Support\PasswordAttemptLimiter;
-use App\Support\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
@@ -123,12 +124,10 @@ class AuthController extends Controller
             ]);
         });
 
-        // Real-time alert to the platform admin so a salesperson-driven
-        // signup doesn't sit unverified for a day. Sent from the
-        // platform-admin school context (TenantContext::runWithout) so
-        // it bills platform side, not the new school. Failures are
+        // Real-time email to the support inbox so a salesperson-driven
+        // signup doesn't sit unverified for a day. Failures are
         // swallowed — the signup itself must not depend on alerting
-        // working (e.g., quiet-hour or the SMS gateway outage).
+        // working (e.g., a mail provider outage).
         $this->notifyAdminOfSignup($user);
 
         // Land on phone verification (OTP) instead of the dashboard. The
@@ -138,33 +137,18 @@ class AuthController extends Controller
     }
 
     /**
-     * Page the founder when a school signs up with KYC pending. Best
-     * effort — a delivery failure must not break the signup flow.
+     * Email the support inbox when a school signs up with KYC pending.
+     * Best effort — a delivery failure must not break the signup flow.
      */
     private function notifyAdminOfSignup(User $newPrincipal): void
     {
-        $adminPhone = (string) config('services.support.phone', '');
-        if ($adminPhone === '') {
+        $adminEmail = (string) config('services.support.email', '');
+        if ($adminEmail === '' || ! $newPrincipal->school) {
             return;
         }
 
         try {
-            TenantContext::runWithout(function () use ($adminPhone, $newPrincipal) {
-                app(SmsService::class)->send(
-                    'platform-admin',
-                    'Platform Admin',
-                    $adminPhone,
-                    'admin_new_signup',
-                    [
-                        'schoolName' => $newPrincipal->school?->name ?? 'New school',
-                        'principalName' => $newPrincipal->name,
-                        'phone' => $newPrincipal->phone,
-                    ],
-                    'en',
-                    $newPrincipal->school_id,
-                    null,
-                );
-            });
+            Mail::to($adminEmail)->send(new NewSchoolSignup($newPrincipal->school, $newPrincipal));
         } catch (\Throwable $e) {
             Log::warning('[ADMIN ALERT] failed', ['err' => $e->getMessage()]);
         }
