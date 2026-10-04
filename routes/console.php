@@ -74,6 +74,10 @@ Schedule::call(function () {
     PasswordResetToken::where('expires_at', '<', now()->subDay())->delete();
 })->daily()->name('prune-reset-tokens')->onOneServer();
 
+// Expired cache rows and locks. The database cache only removes an expired row when that key is read
+// again, so one-off keys stay forever; this sweeps them, and only them. See PruneExpiredCache.
+Schedule::command('cache:prune-expired')->daily()->name('prune-expired-cache')->onOneServer();
+
 // Stale announcement drafts — anything still in 'draft' status after 24h
 // was abandoned. Pruning keeps the table clean so the index/dedupe
 // queries don't drag a year of orphans.
