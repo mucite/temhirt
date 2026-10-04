@@ -13,6 +13,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Crypt;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -22,6 +23,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+
+        // Our session check runs before any throttle. Laravel sorts route middleware by a priority list
+        // in which ThrottleRequests must precede SubstituteBindings — the last entry of the web group —
+        // so a throttle declared after auth.school was moved ahead of it, ran before `me` existed, and
+        // every limit fell back to the IP: one counter for a whole school's router. Listing AuthSchool
+        // just before ThrottleRequests keeps it first, so limits can key on the person acting.
+        $middleware->prependToPriorityList(
+            ThrottleRequests::class,
+            AuthSchool::class,
+        );
 
         // Custom middleware aliases (`->middleware('auth.school')` etc.)
         // `guest` overrides Laravel's default — we don't use Laravel's Auth

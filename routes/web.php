@@ -64,15 +64,15 @@ Route::middleware('guest')->group(function () {
     Route::view('/login', 'auth.login')->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::view('/signup', 'auth.signup')->name('register');
-    Route::post('/signup', [AuthController::class, 'register'])->middleware('throttle:3,60');
+    Route::post('/signup', [AuthController::class, 'register'])->middleware('throttle:signup');
 
     Route::get('/forgot-password', [AuthController::class, 'showForgot'])->name('password.request');
-    Route::post('/forgot-password', [AuthController::class, 'sendReset'])->middleware('throttle:3,10');
+    Route::post('/forgot-password', [AuthController::class, 'sendReset'])->middleware('throttle:forgot-password');
     Route::get('/reset-password', [AuthController::class, 'showResetForm'])->name('password.reset');
-    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:reset-password');
 
     Route::get('/join/{token}', [AuthController::class, 'showJoin'])->name('invite.accept');
-    Route::post('/join/{token}', [AuthController::class, 'acceptJoin'])->middleware('throttle:5,1');
+    Route::post('/join/{token}', [AuthController::class, 'acceptJoin'])->middleware('throttle:join');
 
     Route::get('/two-factor', [TwoFactorController::class, 'showChallenge'])->name('two-factor.challenge');
     Route::post('/two-factor', [TwoFactorController::class, 'submitChallenge'])
@@ -88,14 +88,14 @@ Route::post('/lang', [LangController::class, 'set'])->name('lang.set');
 Route::middleware('auth.school')->group(function () {
     Route::get('/verify-phone', [AuthController::class, 'showVerifyPhone'])->name('verify.phone');
     Route::post('/verify-phone/send', [AuthController::class, 'sendVerifyPhone'])
-        ->middleware('throttle:3,10')->name('verify.phone.send');
+        ->middleware('throttle:verify-send')->name('verify.phone.send');
     Route::post('/verify-phone', [AuthController::class, 'submitVerifyPhone'])
-        ->middleware('throttle:10,5')->name('verify.phone.submit');
+        ->middleware('throttle:verify-submit')->name('verify.phone.submit');
     Route::post('/verify-phone/skip', [AuthController::class, 'skipVerifyPhone'])->name('verify.phone.skip');
 
     Route::get('/dashboard', [DashboardController::class, 'show'])->name('dashboard');
     Route::post('/dashboard/test-sms', [DashboardController::class, 'sendTestSms'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:sms-test')
         ->name('dashboard.testSms');
 
     Route::post('/scope/class', [ClassScopeController::class, 'set'])->name('class.set');
@@ -132,17 +132,17 @@ Route::middleware('auth.school')->group(function () {
     Route::patch('/students/{student}', [StudentsController::class, 'update']);
     Route::delete('/students/{student}', [StudentsController::class, 'destroy']);
     Route::post('/students/{student}/note', [StudentsController::class, 'sendNote'])
-        ->middleware('throttle:10,60')
+        ->middleware('throttle:student-note')
         ->name('students.note');
 
     Route::post('/students/{student}/urgent-note', [StudentsController::class, 'sendUrgentNote'])
-        ->middleware('throttle:5,60')
+        ->middleware('throttle:urgent-note')
         ->name('students.urgentNote');
 
     Route::post('/students/{student}/tuition', [StudentsController::class, 'setTuition'])
         ->name('students.tuition');
     Route::post('/students/{student}/tuition/reminder', [StudentsController::class, 'sendTuitionReminder'])
-        ->middleware('throttle:10,60')
+        ->middleware('throttle:tuition-reminder')
         ->name('students.tuition.reminder');
     Route::post('/students/tuition/clear-bulk', [StudentsController::class, 'clearTuitionBulk'])
         ->name('students.tuition.clearBulk');
@@ -154,7 +154,7 @@ Route::middleware('auth.school')->group(function () {
     Route::post('/students/tuition/period/bulk', [StudentsController::class, 'addTuitionPeriodBulk'])
         ->name('students.tuition.addPeriodBulk');
     Route::post('/students/tuition/reminders', [StudentsController::class, 'sendTuitionRemindersBulk'])
-        ->middleware('throttle:6,60')
+        ->middleware('throttle:tuition-reminders-bulk')
         ->name('students.tuition.reminders');
 
     Route::get('/sms-log', [SmsLogController::class, 'show'])->name('sms-log');

@@ -113,6 +113,48 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinutes(5, 8)->by('tfa|'.$who);
         });
 
+        // Every other throttle, keyed by who is acting and on what — never by IP alone.
+        //
+        // The routes used plain throttle:N,M. That keys on $request->user(), which is always null here
+        // (auth.school is our own session, not a Laravel guard), so it fell back to the IP — and the
+        // key carries no route, so every one of those routes shared a single counter per IP. A school
+        // on one office router, or parents and teachers behind a carrier's shared address, used up each
+        // other's allowance across unrelated actions: a few notes from one teacher, a test SMS from the
+        // principal, and the next person to send anything got 429 "for no reason". The same trap the
+        // login and two-factor limiters above were already fixed for.
+        //
+        // Signed in: per user and action (auth.school runs first and sets `me`). Signed out: per action
+        // and the account it targets, with the IP only where there is nothing better.
+        $actor = fn (Request $request): string => (string) ($request->attributes->get('me')?->id
+            ?? 'ip:'.$request->ip());
+        $email = fn (Request $request): string => strtolower(trim((string) $request->input('email', '')));
+
+        foreach ([
+            'sms-test' => [5, 1],
+            'verify-send' => [3, 10],
+            'verify-submit' => [10, 5],
+            'student-note' => [10, 60],
+            'urgent-note' => [5, 60],
+            'tuition-reminder' => [10, 60],
+            'tuition-reminders-bulk' => [6, 60],
+        ] as $name => [$max, $minutes]) {
+            RateLimiter::for($name, fn (Request $request) => Limit::perMinutes($minutes, $max)
+                ->by($name.'|'.$actor($request)));
+        }
+
+        // A new school per address per hour, as before, but per address being signed up rather than
+        // per building: a second principal on the same network is not the first one retrying.
+        RateLimiter::for('signup', fn (Request $request) => Limit::perMinutes(60, 3)
+            ->by('signup|'.$request->ip().'|'.$email($request)));
+        RateLimiter::for('forgot-password', fn (Request $request) => Limit::perMinutes(10, 3)
+            ->by('forgot|'.$email($request)));
+        // Keyed by the account alone: this is what bounds guessing a reset code, and an attacker
+        // rotating addresses must not get a fresh five a minute with each one.
+        RateLimiter::for('reset-password', fn (Request $request) => Limit::perMinute(5)
+            ->by('reset|'.$email($request)));
+        RateLimiter::for('join', fn (Request $request) => Limit::perMinute(5)
+            ->by('join|'.sha1((string) $request->route('token'))));
+
         // Force HTTPS URL generation when behind a TLS-terminating proxy
         // (Vercel / Cloudflare / cPanel + Engintron). The `X-Forwarded-Proto`
         // header is what triggers the trust.
