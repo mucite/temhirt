@@ -77,7 +77,19 @@ class AuthSchool
         // stamps `chapa_checkout_until` before the redirect; while it's
         // in the future, we skip the idle kill so they don't return from
         // a successful payment to a /login page.
-        $idleMinutes = (int) config('auth.idle_minutes', 60);
+        //
+        // The window depends on who it is, so the user is read first. School staff get days, not an
+        // hour: at 60 minutes, closing the browser over lunch meant signing in again, which is what
+        // people meant by "it logs me out when I close the browser". Platform staff, who can see
+        // every school, keep a shorter window.
+        /** @var ?User $me */
+        $me = User::with('school')->find($session->user_id);
+        if (! $me) {
+            return redirect()->route('login');
+        }
+        $idleMinutes = $me->isAdminStaff()
+            ? (int) config('auth.admin_idle_minutes', 1440)
+            : (int) config('auth.idle_minutes', 10080);
         $inChapaGrace = $session->chapa_checkout_until !== null
             && $session->chapa_checkout_until->isFuture();
         $stale = ! $inChapaGrace
@@ -89,12 +101,6 @@ class AuthSchool
             return redirect()->route('login')
                 ->withCookie(cookie()->forget(self::SESSION_COOKIE))
                 ->with('error', __('auth.login.idleTimeout', ['minutes' => $idleMinutes]));
-        }
-
-        /** @var ?User $me */
-        $me = User::with('school')->find($session->user_id);
-        if (! $me) {
-            return redirect()->route('login');
         }
 
         // If a principal revoked this teacher mid-session, kill the session

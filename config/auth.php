@@ -24,10 +24,15 @@ return [
     //     off-site case (see AuthSchool::handle), so extending here
     //     doesn't risk a stranded payment flow.
     //
-    // Drop to 30 if you ever onboard a tier of customers handling more
-    // sensitive data (e.g. medical records). Bump to 120 if school
-    // principals complain. Override via IDLE_MINUTES in .env.
-    'idle_minutes' => (int) env('IDLE_MINUTES', 60),
+    // Principals did complain — the hour above meant closing the browser over lunch, or overnight,
+    // and signing in again every time — so school staff now get 7 days. The 30-day absolute lifetime
+    // still applies on top, signing out still works, and a principal can still sign a device out
+    // from Settings. Override via IDLE_MINUTES in .env.
+    'idle_minutes' => (int) env('IDLE_MINUTES', 60 * 24 * 7),
+
+    // Platform staff (super-admin, sales) can see every school, so their window is shorter: a day,
+    // so a laptop closed overnight still asks again. Override via ADMIN_IDLE_MINUTES.
+    'admin_idle_minutes' => (int) env('ADMIN_IDLE_MINUTES', 60 * 24),
 
     // How long a teacher invite link stays usable.
     //
