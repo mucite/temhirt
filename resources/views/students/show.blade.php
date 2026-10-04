@@ -451,7 +451,9 @@
                 {{ __('log.cancelledWasFor', ['date' => ec_date($m->scheduled_for, 'date_time')]) }}
               </span>
             @elseif ($m->error_message)
-              <span class="text-[var(--color-danger)]">· {{ $m->error_message }}</span>
+              {{-- error_message holds a translation key (sms.error.refused…) or a literal; __()
+                   resolves the first and passes the second through, as sms-log.blade.php does. --}}
+              <span class="text-[var(--color-danger)]">· {{ __($m->error_message) }}</span>
             @endif
           </div>
         </x-card>
