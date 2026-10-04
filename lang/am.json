@@ -1075,6 +1075,7 @@
   "auth.verify.skip": "ለአሁን ዝለል",
   "auth.verify.cta": "ስልክ አረጋግጥ",
   "auth.verify.sent": "ኮድ ወደ :phone ተልኳል።",
+  "auth.verify.smsFailed": "SMS መላክ አልተቻለም። እንደገና ይሞክሩ ወይም ይዝለሉ።",
   "auth.verify.done": "ስልክዎ ተረጋግጧል።",
   "auth.verify.expired": "ኮዱ አልቋል። አዲስ ኮድ ይላኩ።",
   "auth.verify.wrongCode": "ኮዱ ትክክል አይደለም። እንደገና ይሞክሩ።",

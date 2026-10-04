@@ -540,22 +540,8 @@ class AuthController extends Controller
         // re-sends if the user refreshes the verify page.
         if ($request->query('send') === '1' && ! Cache::has(self::otpCacheKey($me->id))) {
             $phone = $me->phone ?? $me->school->phone;
-            if ($phone) {
-                $code = (string) random_int(100000, 999999);
-                Cache::put(self::otpCacheKey($me->id), [
-                    'code' => $code,
-                    'attempts' => 0,
-                ], now()->addMinutes(10));
-                $sms->send(
-                    $me->school_id,
-                    $me->name,
-                    $phone,
-                    'phone_otp',
-                    ['code' => $code, 'schoolName' => $me->school->name],
-                    'am',
-                    $me->id,
-                    $me->id,
-                );
+            if ($phone && ! $this->sendOtpBySms($me, $phone, $sms)) {
+                session()->now('error', __('auth.verify.smsFailed'));
             }
         }
 
@@ -581,25 +567,11 @@ class AuthController extends Controller
             return back()->with('error', __('auth.verify.noPhone'));
         }
 
-        $code = (string) random_int(100000, 999999);
-        Cache::put(self::otpCacheKey($me->id), [
-            'code' => $code,
-            'attempts' => 0,
-        ], now()->addMinutes(10));
-
-        // SmsService logs the send + applies the standard quiet/billing
-        // gates. We tolerate quiet-hour failures here — the user can
-        // retry tomorrow morning, or skip and verify later from settings.
-        $sms->send(
-            $me->school_id,
-            $me->name,
-            $phone,
-            'phone_otp',
-            ['code' => $code, 'schoolName' => $me->school->name],
-            'am',
-            $me->id,
-            $me->id,
-        );
+        if (! $this->sendOtpBySms($me, $phone, $sms)) {
+            // It used to say "Code sent" whatever the gateway answered, so a principal whose SMS was
+            // refused waited for a message that was never coming.
+            return back()->with('error', __('auth.verify.smsFailed'));
+        }
 
         return back()->with('toast', __('auth.verify.sent', ['phone' => $phone]));
     }
@@ -649,6 +621,33 @@ class AuthController extends Controller
         // Soft skip — they get a banner on the dashboard until they finish.
         // Paid Chapa checkout still gates on KYC + verification separately.
         return redirect()->route('dashboard');
+    }
+
+    /**
+     * Sends a fresh code by SMS. False when it did not go out now: refused by the gateway or its
+     * gates (no sender, no credit), or held for quiet hours — which, for a code that expires in ten
+     * minutes, is the same as not sent. SmsService logs the attempt either way.
+     */
+    private function sendOtpBySms(User $me, string $phone, SmsService $sms): bool
+    {
+        $code = (string) random_int(100000, 999999);
+        Cache::put(self::otpCacheKey($me->id), [
+            'code' => $code,
+            'attempts' => 0,
+        ], now()->addMinutes(10));
+
+        $result = $sms->send(
+            $me->school_id,
+            $me->name,
+            $phone,
+            'phone_otp',
+            ['code' => $code, 'schoolName' => $me->school->name],
+            'am',
+            $me->id,
+            $me->id,
+        );
+
+        return ($result['ok'] ?? false) && empty($result['scheduledFor']);
     }
 
     private static function otpCacheKey(string $userId): string

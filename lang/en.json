@@ -1068,6 +1068,7 @@
   "auth.verify.skip": "Skip for now",
   "auth.verify.cta": "Verify phone",
   "auth.verify.sent": "Code sent to :phone.",
+  "auth.verify.smsFailed": "Couldn't send the SMS. Try again or skip.",
   "auth.verify.done": "Phone verified — welcome to Temhirt.",
   "auth.verify.expired": "That code has expired. Tap 'Resend the code' to get a new one.",
   "auth.verify.wrongCode": "That code didn't match. Check your SMS and try again.",
