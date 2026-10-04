@@ -16,12 +16,14 @@ use App\Services\SmsService;
 use App\Support\EthiopianDate;
 use App\Support\EthiopianPhone;
 use App\Support\PasswordAttemptLimiter;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class SettingsController extends Controller
@@ -663,36 +665,93 @@ class SettingsController extends Controller
 
         return view('settings.classes', [
             'classes' => $classes,
-            'gradeLevels' => $me->school->effectiveGradeLevels(),
+            'gradeLevels' => $this->classGradeOptions($me->school),
             'sections' => $me->school->effectiveSections(),
-            'hasStructure' => $me->school->hasCustomGradeLevels() && $me->school->hasCustomSections(),
+            // The grade list is the school's own once it has saved one; until then a default 1–12, so
+            // the form is always the guided one. The free-text form it replaces is how a class came to
+            // be "Grade 4a" with grade 12, or no grade at all.
+            'usingDefaultGrades' => ! $me->school->hasCustomGradeLevels(),
         ]);
+    }
+
+    /** The grades a class may be put in: the school's own list, or 1–12 until it has one. */
+    private function classGradeOptions($school): array
+    {
+        $own = $school->effectiveGradeLevels();
+
+        return ! empty($own) ? $own : array_map('strval', range(1, 12));
+    }
+
+    /**
+     * Grade and section, checked against the school's lists, with the name built here.
+     *
+     * The name used to arrive as a hidden input — or, without a saved structure, as free text beside
+     * an unrelated optional grade box — so nothing tied "Grade 4A" to grade 4. It is derived now, and
+     * a grade outside the school's list is refused rather than stored.
+     *
+     * @return array{name:string,grade_level:string,section:string}
+     */
+    private function validatedClass(Request $request): array
+    {
+        $school = $request->attributes->get('me')->school;
+        $data = $request->validate([
+            'grade_level' => ['required', 'string', Rule::in($this->classGradeOptions($school))],
+            // Any short letter/number label, uppercased: the school's own list, or one typed with
+            // "Other" for a section it has not listed. Empty for a grade taught as one class.
+            'section' => ['nullable', 'string', 'max:8', 'regex:/^[A-Za-z0-9]+$/'],
+        ]);
+        $section = strtoupper(trim((string) ($data['section'] ?? '')));
+
+        return [
+            'name' => SchoolClass::nameFor($data['grade_level'], $section),
+            'grade_level' => $data['grade_level'],
+            'section' => $section,
+        ];
+    }
+
+    /** Whether another class in this school already has this grade and section. */
+    private function classExists(string $schoolId, array $data, ?string $except = null): bool
+    {
+        return SchoolClass::where('school_id', $schoolId)
+            ->where('normalized_key', SchoolClass::keyFor($data['grade_level'], $data['section']))
+            ->when($except, fn ($q) => $q->where('id', '!=', $except))
+            ->exists();
     }
 
     public function storeClass(Request $request)
     {
-        $data = $request->validate([
-            'name' => 'required|string|min:2|max:30',
-            'grade_level' => 'nullable|string|max:64',
-        ]);
-        SchoolClass::create([
-            'id' => (string) Str::uuid(),
-            'school_id' => $request->attributes->get('me')->school_id,
-            ...$data,
-        ]);
+        $data = $this->validatedClass($request);
+        $schoolId = $request->attributes->get('me')->school_id;
+
+        if ($this->classExists($schoolId, $data)) {
+            return back()->withInput()->with('error', __('set.classes.duplicate', ['name' => $data['name']]));
+        }
+        try {
+            SchoolClass::create(['id' => (string) Str::uuid(), 'school_id' => $schoolId, ...$data]);
+        } catch (UniqueConstraintViolationException) {
+            // Two requests for the same class at once — a double tap, two tabs. The check above saw
+            // neither; the index caught the second.
+            return back()->withInput()->with('error', __('set.classes.duplicate', ['name' => $data['name']]));
+        }
 
         return back()->with('toast', __('common.saved'));
     }
 
     public function updateClass(Request $request, string $class)
     {
-        $data = $request->validate([
-            'name' => 'required|string|min:2|max:30',
-            'grade_level' => 'nullable|string|max:64',
-        ]);
-        SchoolClass::where('id', $class)
-            ->where('school_id', $request->attributes->get('me')->school_id)
-            ->update($data);
+        $data = $this->validatedClass($request);
+        $schoolId = $request->attributes->get('me')->school_id;
+        $row = SchoolClass::where('id', $class)->where('school_id', $schoolId)->firstOrFail();
+
+        if ($this->classExists($schoolId, $data, $row->id)) {
+            return back()->with('error', __('set.classes.duplicate', ['name' => $data['name']]));
+        }
+        try {
+            // Through the model, not a query update, so the section and key are kept in step.
+            $row->fill($data)->save();
+        } catch (UniqueConstraintViolationException) {
+            return back()->with('error', __('set.classes.duplicate', ['name' => $data['name']]));
+        }
 
         return back()->with('toast', __('common.saved'));
     }

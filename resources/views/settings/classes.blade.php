@@ -19,111 +19,30 @@
   </a>
 </header>
 
-@if ($hasStructure)
-  {{-- Structured: grade + section dropdowns. Name auto-built. --}}
-  <x-card padding="lg" class="mb-4">
-    <form method="POST" action="{{ route('settings.classes') }}"
-          x-data="{
-            grade: @js($gradeLevels[0] ?? ''),
-            section: @js($sections[0] ?? ''),
-            gradeOpen: false,
-            sectionOpen: false,
-            get className() { return this.grade && this.section ? `Grade ${this.grade}${this.section}` : ''; },
-          }"
-          class="space-y-4">
-      @csrf
-      <input type="hidden" name="name"        :value="className">
-      <input type="hidden" name="grade_level" :value="grade">
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {{-- Grade dropdown --}}
-        <div class="relative" @click.outside="gradeOpen = false">
-          <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('set.classes.grade') }}</label>
-          <button type="button" @click="gradeOpen = !gradeOpen"
-                  class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                         rounded-[var(--radius-md)] px-3.5 py-3 text-sm hover:border-[var(--color-ink-faint)]
-                         focus:border-[var(--color-accent)] focus:outline-none transition-colors">
-            <span x-text="grade ? `Grade ${grade}` : '—'" class="text-[var(--color-ink)]"></span>
-            <svg class="w-5 h-5 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="gradeOpen && 'rotate-180'"
-                 fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
-            </svg>
-          </button>
-          <div x-show="gradeOpen" x-transition.scale.origin.top
-               class="absolute z-30 left-0 right-0 mt-1 bg-[var(--color-surface)] border border-[var(--color-border)]
-                      rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1 max-h-[280px] overflow-y-auto"
-               style="display: none">
-            @foreach ($gradeLevels as $g)
-              <button type="button" @click="grade = @js($g); gradeOpen = false"
-                      :class="grade === @js($g) ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)]'"
-                      class="w-full text-left px-3.5 py-3 text-sm rounded-[var(--radius-sm)] flex items-center justify-between">
-                <span>Grade {{ $g }}</span>
-                <template x-if="grade === @js($g)">
-                  <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0" />
-                </template>
-              </button>
-            @endforeach
-          </div>
-        </div>
-
-        {{-- Section dropdown --}}
-        <div class="relative" @click.outside="sectionOpen = false">
-          <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('set.classes.section') }}</label>
-          <button type="button" @click="sectionOpen = !sectionOpen"
-                  class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                         rounded-[var(--radius-md)] px-3.5 py-3 text-sm hover:border-[var(--color-ink-faint)]
-                         focus:border-[var(--color-accent)] focus:outline-none transition-colors">
-            <span x-text="section || '—'" class="text-[var(--color-ink)]"></span>
-            <svg class="w-5 h-5 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="sectionOpen && 'rotate-180'"
-                 fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
-            </svg>
-          </button>
-          <div x-show="sectionOpen" x-transition.scale.origin.top
-               class="absolute z-30 left-0 right-0 mt-1 bg-[var(--color-surface)] border border-[var(--color-border)]
-                      rounded-[var(--radius-md)] shadow-[var(--shadow-md)] p-1 max-h-[240px] overflow-y-auto"
-               style="display: none">
-            @foreach ($sections as $sec)
-              <button type="button" @click="section = @js($sec); sectionOpen = false"
-                      :class="section === @js($sec) ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)]'"
-                      class="w-full text-left px-3.5 py-3 text-sm rounded-[var(--radius-sm)] flex items-center justify-between">
-                <span>{{ $sec }}</span>
-                <template x-if="section === @js($sec)">
-                  <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0" />
-                </template>
-              </button>
-            @endforeach
-          </div>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-between gap-3 flex-wrap">
-        <div class="text-sm text-[var(--color-ink-muted)]">
-          {{ __('set.classes.preview') }}:
-          <span class="font-serif text-sm text-[var(--color-ink)]" x-text="className || '—'"></span>
-        </div>
-        <x-button type="submit"><x-icon name="plus" class="w-4 h-4" /> {{ __('btn.add') }}</x-button>
-      </div>
-    </form>
-  </x-card>
-@else
-  {{-- No structure configured yet. Show free-text fallback + nudge to /settings/structure. --}}
+@if ($usingDefaultGrades)
+  {{-- Grades come from a default 1–12 until the school saves its own; say where to change them. --}}
   <div class="bg-[var(--color-accent-soft)]/40 border border-[var(--color-accent)]/20
               rounded-[var(--radius-md)] p-3 mb-4 text-sm text-[var(--color-ink-muted)] flex items-center gap-2 flex-wrap">
-    <span>{{ __('set.classes.noStructure') }}</span>
+    <span>{{ __('set.classes.defaultGrades') }}</span>
     <a href="{{ route('settings.structure') }}" class="text-[var(--color-accent)] hover:underline">
       {{ __('set.classes.noStructure.cta') }} →
     </a>
   </div>
-  <x-card padding="lg" class="mb-4">
-    <form method="POST" action="{{ route('settings.classes') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-      @csrf
-      <x-input name="name" :label="__('set.classes.name')" placeholder="Grade 4A" required />
-      <x-input name="grade_level" :label="__('set.classes.grade')" placeholder="4" />
-      <x-button type="submit"><x-icon name="plus" class="w-4 h-4" /> {{ __('btn.add') }}</x-button>
-    </form>
-  </x-card>
 @endif
+
+{{-- One guided form for every school: grade and section are picked, the name is built from them on
+     the server, and a class that already exists is refused. The free-text form that used to show
+     until a school saved its structure is how "Grade 4a" came to be stored with grade 12. --}}
+<x-card padding="lg" class="mb-4">
+  @include('settings.partials.class-form', [
+    'action' => route('settings.classes'),
+    'method' => null,
+    'grade' => old('grade_level', ''),
+    'section' => old('section', ''),
+    'submitLabel' => __('btn.add'),
+    'submitIcon' => 'plus',
+  ])
+</x-card>
 
 <div class="space-y-2">
   @foreach ($classes as $c)
@@ -131,8 +50,27 @@
       <div class="flex-1">
         <div class="font-serif text-base text-[var(--color-ink)]">{{ $c->name }}</div>
         <div class="text-sm text-[var(--color-ink-subtle)] mt-0.5">
-          @if ($c->grade_level) Grade {{ $c->grade_level }} · @endif
+          @if ($c->grade_level) {{ __('set.classes.grade') }} {{ $c->grade_level }} · @endif
           {{ $c->student_count }} {{ __('nav.students') }}
+        </div>
+      </div>
+      <div x-data="{ editing: false }" class="contents">
+        <x-button variant="ghost" size="sm" @click="editing = true">{{ __('set.classes.rename') }}</x-button>
+        <div x-show="editing" x-transition.opacity style="display: none"
+             class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
+             @keydown.escape.window="editing = false">
+          <div class="w-full max-w-md bg-[var(--color-surface)] rounded-[var(--radius-lg)] shadow-[var(--shadow-md)] p-5"
+               @click.outside="editing = false">
+            <div class="font-serif text-lg text-[var(--color-ink)] mb-4">{{ __('set.classes.rename') }} · {{ $c->name }}</div>
+            @include('settings.partials.class-form', [
+              'action' => url('/settings/classes/'.$c->id),
+              'method' => 'PATCH',
+              'grade' => (string) $c->grade_level,
+              'section' => (string) $c->section,
+              'submitLabel' => __('btn.save'),
+              'submitIcon' => 'check',
+            ])
+          </div>
         </div>
       </div>
       <form method="POST" action="{{ url('/settings/classes/'.$c->id) }}">

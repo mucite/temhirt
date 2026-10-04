@@ -33,14 +33,16 @@ class StudentsAuditTrailTest extends TestCase
         parent::tearDown();
     }
 
+    /** The school's Grade 4A — the fixture's if it made one, since a school has one class per grade and section. */
     private function classFor(School $school): SchoolClass
     {
-        return SchoolClass::create([
-            'id' => (string) Str::uuid(),
-            'school_id' => $school->id,
-            'name' => '4A',
-            'grade_level' => '4',
-        ]);
+        return SchoolClass::where('school_id', $school->id)->where('normalized_key', '4|A')->first()
+            ?? SchoolClass::create([
+                'id' => (string) Str::uuid(),
+                'school_id' => $school->id,
+                'name' => '4A',
+                'grade_level' => '4',
+            ]);
     }
 
     private function student(School $school, SchoolClass $class, string $name, string $phone): Student

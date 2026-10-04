@@ -31,12 +31,14 @@ class GradeOvermaxValidationTest extends TestCase
 
     private function classWithStudent(string $schoolId): array
     {
-        $class = SchoolClass::create([
-            'id' => (string) Str::uuid(),
-            'school_id' => $schoolId,
-            'name' => 'Grade 4A',
-            'grade_level' => '4',
-        ]);
+        // The fixture's Grade 4A when it made one: a school has one class per grade and section.
+        $class = SchoolClass::where('school_id', $schoolId)->where('normalized_key', '4|A')->first()
+            ?? SchoolClass::create([
+                'id' => (string) Str::uuid(),
+                'school_id' => $schoolId,
+                'name' => 'Grade 4A',
+                'grade_level' => '4',
+            ]);
         $student = Student::create([
             'id' => (string) Str::uuid(),
             'school_id' => $schoolId,
