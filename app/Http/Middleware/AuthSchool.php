@@ -190,7 +190,7 @@ class AuthSchool
             SessionRow::where('id', $sessionId)->update(['last_activity_at' => now()]);
         }
 
-        return $next($request);
+        return $this->neverStored($next($request));
     }
 
     /**
@@ -198,6 +198,22 @@ class AuthSchool
      * class loading. Routes outside /admin/* are bounced to /admin so
      * neither role accidentally lands in some empty principal view.
      */
+    /**
+     * Signed-in pages are never kept by the browser.
+     *
+     * Laravel's default is "no-cache, private", which still lets a browser store the page and show it
+     * again on Back or when a tab is reopened — so an admin could look at a school list, delete two
+     * schools in the database, and keep seeing them. no-store means every view is the database as it
+     * is now. These pages are per-user and per-school anyway, so nothing is lost by not storing them.
+     */
+    private function neverStored(Response $response): Response
+    {
+        $response->headers->set('Cache-Control', 'no-store, private');
+        $response->headers->set('Pragma', 'no-cache');
+
+        return $response;
+    }
+
     private function handleAdminStaff(Request $request, $session, string $sessionId, User $me, Closure $next): Response
     {
         // Force the admin panel for any non-admin route (except logout
@@ -253,6 +269,6 @@ class AuthSchool
             SessionRow::where('id', $sessionId)->update(['last_activity_at' => now()]);
         }
 
-        return $next($request);
+        return $this->neverStored($next($request));
     }
 }
