@@ -285,8 +285,12 @@ class AuthController extends Controller
                 // ~8.5×10^11 keyspace; with the 5/min POST throttle and the
                 // 30-min expiry, brute-force budget is ~150 guesses → safe.
                 $code = self::generateResetCode();
+                // A new code replaces any earlier one. Each request used to add a code beside the
+                // last, so every code requested in the past half hour worked at once.
+                PasswordResetToken::where('user_id', $user->id)->whereNull('used_at')
+                    ->update(['used_at' => now()]);
                 PasswordResetToken::create([
-                    'id' => $code,
+                    'id' => PasswordResetToken::codeHash($code),
                     'user_id' => $user->id,
                     'expires_at' => now()->addMinutes(30),
                 ]);
@@ -342,7 +346,7 @@ class AuthController extends Controller
         $code = strtoupper(trim((string) $data['code']));
         $user = User::where('email', strtolower($data['email']))->first();
         $row = $user
-            ? PasswordResetToken::where('id', $code)->where('user_id', $user->id)->first()
+            ? PasswordResetToken::where('id', PasswordResetToken::codeHash($code))->where('user_id', $user->id)->first()
             : null;
 
         if (! $row || $row->used_at || $row->expires_at->isPast()) {

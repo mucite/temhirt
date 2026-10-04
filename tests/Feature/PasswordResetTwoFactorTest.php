@@ -45,7 +45,7 @@ class PasswordResetTwoFactorTest extends TestCase
             'totp_enabled_at' => $totp ? now() : null,
         ]);
         PasswordResetToken::create([
-            'id' => 'ABCDEFGH',
+            'id' => PasswordResetToken::codeHash('ABCDEFGH'),
             'user_id' => $user->id,
             'expires_at' => now()->addMinutes(30),
         ]);
