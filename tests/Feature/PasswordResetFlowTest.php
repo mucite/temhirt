@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\PasswordResetToken;
 use App\Models\Session as SessionRow;
+use App\Services\Sms\SmsGateway;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Fakes\CapturingSmsGateway;
 use Tests\TestCase;
 
 /**
@@ -16,6 +18,16 @@ use Tests\TestCase;
 class PasswordResetFlowTest extends TestCase
 {
     use RefreshDatabase;
+
+    private CapturingSmsGateway $gateway;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // What the SMS actually said, as sent — the stored copy has the code masked.
+        $this->gateway = new CapturingSmsGateway;
+        $this->app->instance(SmsGateway::class, $this->gateway);
+    }
 
     /** A principal with a known password, signed out. */
     private function principal(): array
@@ -34,12 +46,10 @@ class PasswordResetFlowTest extends TestCase
         $this->flushSession();
     }
 
-    /** The code from the newest reset SMS to this phone. */
+    /** The code from the newest reset SMS sent to this phone. */
     private function codeTextedTo(string $phone): ?string
     {
-        $body = TenantContext::runWithout(fn () => DB::table('sms_messages')
-            ->where('recipient_phone', 'like', '%'.substr($phone, -9))
-            ->orderByDesc('created_at')->value('body'));
+        $body = $this->gateway->lastBodyTo($phone);
 
         return $body && preg_match('/\b([2-9A-HJKMNP-Z]{8})\b/', $body, $m) ? $m[1] : null;
     }
@@ -95,7 +105,6 @@ class PasswordResetFlowTest extends TestCase
 
         $this->post('/forgot-password', ['email' => $user->email]);
         $first = $this->codeTextedTo($user->phone);
-        $this->travel(2)->minutes(); // a distinct created_at, so the newest SMS is the second one
         $this->post('/forgot-password', ['email' => $user->email]);
         $second = $this->codeTextedTo($user->phone);
         $this->assertNotSame($first, $second);

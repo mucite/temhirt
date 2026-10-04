@@ -573,6 +573,30 @@ final class Templates
     ];
 
     /** True if the template fires regardless of Sunday / time-of-day rules. */
+    /**
+     * Templates whose `code` variable is a live secret: the sign-up verification code and the
+     * password reset code. Both bypass quiet hours, so they are sent at once and never held as a
+     * `scheduled` row that the dispatcher would later send from the stored (masked) body.
+     */
+    private const SECRET_CODE_TEMPLATES = ['phone_otp', 'password_reset'];
+
+    /**
+     * The body as it is stored: a secret code replaced by asterisks of the same length.
+     *
+     * The real body goes to the gateway; only the copy kept in sms_messages is masked, so the SMS log,
+     * a backup or a database read never holds a usable code. Same length and plain ASCII, so the
+     * stored segment count — which billing sums — is the same as what was sent.
+     */
+    public static function maskSecrets(string $templateId, string $body, array $variables): string
+    {
+        $code = (string) ($variables['code'] ?? '');
+        if ($code === '' || ! in_array($templateId, self::SECRET_CODE_TEMPLATES, true)) {
+            return $body;
+        }
+
+        return str_replace($code, str_repeat('*', strlen($code)), $body);
+    }
+
     public static function bypassesQuietHours(string $templateId): bool
     {
         return in_array($templateId, self::QUIET_HOURS_BYPASS_TEMPLATES, true);

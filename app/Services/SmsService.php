@@ -670,6 +670,9 @@ final class SmsService
         ?string $sentBy = null,
     ): array {
         $body = Templates::render($templateId, $variables, $language);
+        // What is kept: the same text with a verification or reset code masked. $body, unmasked,
+        // is what the gateway sends.
+        $storedBody = Templates::maskSecrets($templateId, $body, $variables);
         $smsId = (string) Str::uuid();
         $type = Templates::meta($templateId)['type'];
         $sender = $this->resolveSender($schoolId);
@@ -689,7 +692,7 @@ final class SmsService
         if (! $phone) {
             $reason = __('sms.error.invalidPhone');
             SmsMessage::create(self::newSmsRow(
-                $schoolId, $recipientName, $recipientPhone, $body, $type, $relatedId, $sentBy, $smsId,
+                $schoolId, $recipientName, $recipientPhone, $storedBody, $type, $relatedId, $sentBy, $smsId,
             ) + ['status' => 'failed', 'error_message' => $reason, 'scheduled_for' => null]);
 
             return ['id' => $smsId, 'ok' => false, 'error' => $reason];
@@ -698,7 +701,7 @@ final class SmsService
         // Closure binds the unchanging identity columns once so each gate
         // branch only spells out the status + error message that differs.
         $row = fn (string $status, ?string $err = null, ?CarbonImmutable $when = null) => self::newSmsRow(
-            $schoolId, $recipientName, $phone, $body, $type, $relatedId, $sentBy, $smsId,
+            $schoolId, $recipientName, $phone, $storedBody, $type, $relatedId, $sentBy, $smsId,
         ) + ['status' => $status, 'error_message' => $err, 'scheduled_for' => $when];
 
         // Sender-allocation gate. resolveSender() returns null when no
