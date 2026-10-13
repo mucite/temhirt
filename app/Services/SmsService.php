@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\DeliverDueSms;
 use App\Models\School;
 use App\Models\SmsMessage;
 use App\Models\User;
@@ -860,7 +861,8 @@ final class SmsService
     }
 
     /**
-     * Run by the every-five-min scheduled task in routes/console.php.
+     * Run by the hourly deliver-scheduled-sms sweep in routes/console.php
+     * and by the DeliverDueSms job when a row becomes due between sweeps.
      * Claims due 'scheduled' rows atomically, then groups them by school
      * and submits one bulk gateway call per school — turning N HTTP
      * round-trips into one-per-school. The throughput unlock matters
@@ -875,9 +877,9 @@ final class SmsService
      *
      * Default batch=500 sized to the gateway's safe per-call payload
      * (their bulk endpoint comfortably handles a few hundred items per
-     * POST). A multi-school 17:00 storm typically drains in one tick;
-     * any tail spills to the next 5-minute tick. NOT a foot-to-foot
-     * per-row loop — the bulk-per-school grouping is the whole point.
+     * POST). A multi-school 17:00 storm typically drains in one pass;
+     * a school with a full batch sets 'more' and DeliverDueSms re-runs.
+     * NOT a foot-to-foot per-row loop — the bulk-per-school grouping is the whole point.
      *
      * Schools with exactly one row in the tick fall through to /api/send
      * because the gateway's bulk endpoint misbehaves on single-entry
@@ -891,7 +893,7 @@ final class SmsService
      *
      * Returns counts so the scheduler can log a one-line summary.
      *
-     * @return array{claimed:int, sent:int, failed:int}
+     * @return array{claimed:int, sent:int, failed:int, more:bool}
      */
     public function deliverDue(int $batch = 500): array
     {
@@ -899,7 +901,7 @@ final class SmsService
         // the 21:00 tick itself are still quiet. Nothing that bypasses
         // quiet hours is ever scheduled, so the general rule applies.
         if (self::quietReason() !== null) {
-            return ['claimed' => 0, 'sent' => 0, 'failed' => 0];
+            return ['claimed' => 0, 'sent' => 0, 'failed' => 0, 'more' => false];
         }
 
         // Cross-tenant scan — running on the platform side, not inside a
@@ -925,7 +927,7 @@ final class SmsService
         });
 
         if ($due->isEmpty()) {
-            return ['claimed' => 0, 'sent' => 0, 'failed' => 0];
+            return ['claimed' => 0, 'sent' => 0, 'failed' => 0, 'more' => false];
         }
 
         // Drop stale rows BEFORE the per-school billing/cap loop.
@@ -952,12 +954,16 @@ final class SmsService
         }
 
         if ($due->isEmpty()) {
-            return ['claimed' => 0, 'sent' => 0, 'failed' => 0];
+            return ['claimed' => 0, 'sent' => 0, 'failed' => 0, 'more' => false];
         }
 
         $sent = 0;
         $failed = 0;
         $claimed = 0;
+        // A school whose whole batch fit its budget may have more due rows
+        // behind it. DeliverDueSms re-runs on this instead of leaving the
+        // tail for the next hourly sweep.
+        $more = false;
 
         // Per-school loop: each school has its own billing plan, its own
         // daily/monthly cap, and its own approved sender ID. We never
@@ -1040,6 +1046,9 @@ final class SmsService
                 continue;
             }
             $sendableIds = $sendable->pluck('id')->all();
+            if ($schoolDue->count() >= $batch && $sendable->count() === $schoolDue->count()) {
+                $more = true;
+            }
 
             // Atomic batch claim, restricted to the cap-fitting subset.
             TenantContext::runWithout(fn () => SmsMessage::query()
@@ -1142,7 +1151,7 @@ final class SmsService
             }
         }
 
-        return ['claimed' => $claimed, 'sent' => $sent, 'failed' => $failed];
+        return ['claimed' => $claimed, 'sent' => $sent, 'failed' => $failed, 'more' => $more];
     }
 
     /**
@@ -1268,15 +1277,19 @@ final class SmsService
             'segments' => Segments::count((string) $stale->body),
             'type' => $type,
             'status' => 'scheduled',
-            // 'send' gets scheduled_for = now() so the very next deliverDue
-            // tick (within ≤5 min) claims and ships. Defer outcomes get
-            // their respective wall-clock targets.
+            // 'send' gets scheduled_for = now() and a DeliverDueSms job
+            // below ships it straight away. Defer outcomes get their
+            // respective wall-clock targets.
             'scheduled_for' => ($when ?? now())->setTimezone('UTC'),
             'related_id' => $stale->related_id,
             'sent_by' => $sentBy,
             'error_message' => null,
             'created_at' => now(),
         ]));
+
+        if ($when === null) {
+            DeliverDueSms::dispatch();
+        }
 
         return [
             'ok' => true,

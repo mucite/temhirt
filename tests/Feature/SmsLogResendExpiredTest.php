@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\DeliverDueSms;
 use App\Models\SmsMessage;
 use App\Support\TenantContext;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -59,9 +61,10 @@ class SmsLogResendExpiredTest extends TestCase
     {
         // Wed 17:30 Addis (= 14:30 UTC). Past evening-push hour, in
         // window → previewOutcome('grade') returns 'send', so the
-        // resend's scheduled_for ≈ now() and the next deliverDue tick
-        // ships it.
+        // resend's scheduled_for ≈ now() and a DeliverDueSms job ships
+        // it without waiting for the hourly sweep.
         Carbon::setTestNow('2026-04-15 14:30:00');
+        Queue::fake([DeliverDueSms::class]);
         $ctx = $this->actingAsPrincipal();
         $stale = $this->expiredRow($ctx['school']->id);
 
@@ -84,6 +87,7 @@ class SmsLogResendExpiredTest extends TestCase
         $this->assertSame($stale->body, $fresh->body, 'resend keeps the original message body');
         $this->assertSame($ctx['user']->id, $fresh->sent_by,
             'sent_by attributes the resend to whoever clicked the button');
+        Queue::assertPushed(DeliverDueSms::class);
     }
 
     public function test_resending_twice_queues_only_one_copy(): void

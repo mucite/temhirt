@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Jobs\DeliverDueSms;
 use App\Models\School;
 use App\Models\SmsMessage;
 use App\Services\BillingGate;
@@ -237,6 +238,46 @@ class SmsServiceTest extends TestCase
             'deferred sends must not call the gateway in the request thread');
     }
 
+    public function test_deliver_due_flags_more_when_a_school_fills_its_batch(): void
+    {
+        // Three rows due, batch of two: the first pass ships two and says
+        // there's more, the second ships the last one and says done.
+        // DeliverDueSms re-runs on 'more' instead of leaving the tail for
+        // the next hourly sweep.
+        Carbon::setTestNow('2026-04-15 19:00:00'); // 22:00 Addis Wed
+        $s = $this->school();
+        for ($i = 0; $i < 3; $i++) {
+            $this->svc()->send($s->id, "Parent $i", '091100099'.$i, 'grade_result', [
+                'childName' => "Kid $i", 'subject' => 'Math', 'score' => 80, 'maxScore' => 100,
+                'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $s->name,
+            ]);
+        }
+
+        Carbon::setTestNow('2026-04-16 14:30:00'); // Thu 17:30 Addis
+        $this->assertSame(['claimed' => 2, 'sent' => 2, 'failed' => 0, 'more' => true], $this->svc()->deliverDue(2));
+        $this->assertSame(['claimed' => 1, 'sent' => 1, 'failed' => 0, 'more' => false], $this->svc()->deliverDue(2));
+    }
+
+    public function test_deliver_due_job_requeues_itself_until_the_tail_drains(): void
+    {
+        Carbon::setTestNow('2026-04-15 19:00:00'); // 22:00 Addis Wed
+        $s = $this->school();
+        for ($i = 0; $i < 3; $i++) {
+            $this->svc()->send($s->id, "Parent $i", '091100099'.$i, 'grade_result', [
+                'childName' => "Kid $i", 'subject' => 'Math', 'score' => 80, 'maxScore' => 100,
+                'classAvgSuffix' => '', 'termSuffix' => '', 'schoolName' => $s->name,
+            ]);
+        }
+
+        // Sync queue: the re-dispatch runs inline, so one dispatch drains
+        // all three rows across two passes.
+        Carbon::setTestNow('2026-04-16 14:30:00'); // Thu 17:30 Addis
+        DeliverDueSms::dispatch(2);
+
+        $this->assertSame(3, SmsMessage::where('school_id', $s->id)->where('status', 'sent')->count());
+        $this->assertSame(2, $this->gateway()->countOfKind('bulkSendPersonalized') + $this->gateway()->countOfKind('send'));
+    }
+
     public function test_deliver_due_walks_scheduled_rows_and_calls_gateway(): void
     {
         // Step 1: at 22:00 Addis Wednesday, four grade_result sends defer
@@ -266,7 +307,7 @@ class SmsServiceTest extends TestCase
         Carbon::setTestNow('2026-04-16 14:30:00');
         $result = $this->svc()->deliverDue();
 
-        $this->assertSame(['claimed' => 4, 'sent' => 4, 'failed' => 0], $result);
+        $this->assertSame(['claimed' => 4, 'sent' => 4, 'failed' => 0, 'more' => false], $result);
         $this->assertSame(1, $this->gateway()->countOfKind('bulkSendPersonalized'),
             'all 4 rows for one school must collapse into a single bulk gateway call');
         $this->assertSame(0, $this->gateway()->countOfKind('send'),
@@ -330,7 +371,7 @@ class SmsServiceTest extends TestCase
         Carbon::setTestNow('2026-04-16 14:30:00');
         $result = $this->svc()->deliverDue();
 
-        $this->assertSame(['claimed' => 1, 'sent' => 0, 'failed' => 1], $result);
+        $this->assertSame(['claimed' => 1, 'sent' => 0, 'failed' => 1, 'more' => false], $result);
         $this->assertSame(0, $this->gateway()->countOfKind('bulkSendPersonalized'),
             'an inactive plan must not lead to gateway sends at delivery time');
         $this->assertSame(0, $this->gateway()->countOfKind('send'));
@@ -464,7 +505,7 @@ class SmsServiceTest extends TestCase
         Carbon::setTestNow('2026-04-16 14:30:00'); // Thu 17:30 Addis
         $result = $this->svc()->deliverDue();
 
-        $this->assertSame(['claimed' => 6, 'sent' => 6, 'failed' => 0], $result);
+        $this->assertSame(['claimed' => 6, 'sent' => 6, 'failed' => 0, 'more' => false], $result);
         // Two schools → exactly two bulk calls. NOT one (would lump
         // schools together with the wrong sender), NOT six (per-row).
         $this->assertSame(2, $this->gateway()->countOfKind('bulkSendPersonalized'),
@@ -498,7 +539,7 @@ class SmsServiceTest extends TestCase
         Carbon::setTestNow('2026-04-16 14:30:00');
         $result = $this->svc()->deliverDue();
 
-        $this->assertSame(['claimed' => 2, 'sent' => 1, 'failed' => 1], $result);
+        $this->assertSame(['claimed' => 2, 'sent' => 1, 'failed' => 1, 'more' => false], $result);
         // Only the still-paid school's row gets dispatched. School B has
         // a single row, so it routes through /api/send, not the bulk
         // endpoint — same one-entry-payload escape sendPerRecipient uses.
@@ -723,7 +764,7 @@ class SmsServiceTest extends TestCase
 
         $result = $this->svc()->deliverDue();
 
-        $this->assertSame(['claimed' => 0, 'sent' => 0, 'failed' => 0], $result,
+        $this->assertSame(['claimed' => 0, 'sent' => 0, 'failed' => 0, 'more' => false], $result,
             'a paid school at 0 remaining must contribute nothing to the tick — no claim, no fail, no gateway call');
         $this->assertSame(0, $this->gateway()->countOfKind('bulkSendPersonalized'));
         $this->assertSame(0, $this->gateway()->countOfKind('send'));
@@ -760,7 +801,7 @@ class SmsServiceTest extends TestCase
 
         $result = $this->svc()->deliverDue();
 
-        $this->assertSame(['claimed' => 0, 'sent' => 0, 'failed' => 0], $result,
+        $this->assertSame(['claimed' => 0, 'sent' => 0, 'failed' => 0, 'more' => false], $result,
             'a stale row never claims, never reaches the gateway');
         $this->assertSame(0, $this->gateway()->countOfKind('bulkSendPersonalized'));
         $this->assertSame(0, $this->gateway()->countOfKind('send'));
@@ -798,7 +839,7 @@ class SmsServiceTest extends TestCase
 
         $result = $this->svc()->deliverDue();
 
-        $this->assertSame(['claimed' => 2, 'sent' => 2, 'failed' => 0], $result);
+        $this->assertSame(['claimed' => 2, 'sent' => 2, 'failed' => 0, 'more' => false], $result);
         // Two-row bulk for the fresh pair, single skip for the stale.
         $this->assertSame(1, $this->gateway()->countOfKind('bulkSendPersonalized'));
         $this->assertSame('skipped', SmsMessage::find($stale->id)->status);
@@ -852,7 +893,7 @@ class SmsServiceTest extends TestCase
 
         $result = $this->svc()->deliverDue();
 
-        $this->assertSame(['claimed' => 2, 'sent' => 0, 'failed' => 2], $result);
+        $this->assertSame(['claimed' => 2, 'sent' => 0, 'failed' => 2, 'more' => false], $result);
         $this->assertSame(0, $this->gateway()->countOfKind('bulkSendPersonalized'));
         $this->assertSame(2, SmsMessage::whereIn('id', $rowIds)
             ->where('status', 'failed')->count(),

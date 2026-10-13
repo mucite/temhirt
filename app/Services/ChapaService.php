@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\DeliverDueSms;
 use App\Mail\PaymentReceived;
 use App\Models\School;
 use App\Models\Subscription;
@@ -413,6 +414,10 @@ final class ChapaService
                     'topup_purchased_at' => $now,
                 ]);
         });
+
+        // Cap-deferred SMS can go out now rather than at the next hourly
+        // sweep. afterCommit: activate() still holds its transaction.
+        DeliverDueSms::dispatch()->afterCommit();
 
         return [
             'ok' => true,

@@ -246,14 +246,37 @@ Schedule::call(function () {
 // the gateway. Atomic batch claim (status: scheduled → pending) makes
 // double-tick races safe. Tenant scope is bypassed inside SmsService so
 // one platform-side run can drain every school's backlog.
+//
+// Hourly, not every five minutes: the database scales to zero after a
+// few idle minutes, and a five-minute poll kept it awake all day. Rows
+// are scheduled for window open or evening-push open, which get their
+// own exact-time runs below; anything that becomes due in between (a
+// resend, a top-up lifting a cap) dispatches DeliverDueSms instead of
+// waiting for this sweep.
 Schedule::call(function () {
     app(SmsService::class)->deliverDue();
 })
-    ->everyFiveMinutes()
+    ->hourly()
     ->between('06:00', '21:00')->timezone('Africa/Addis_Ababa')
     ->name('deliver-scheduled-sms')
     ->withoutOverlapping(10)
     ->onOneServer();
+
+// Window open and evening-push open, when they aren't on the hour the
+// sweep above already covers.
+foreach (['send_window_start' => '06:00', 'evening_push_start' => '17:00'] as $key => $default) {
+    $at = (string) config("services.sms.{$key}", $default);
+    if (str_ends_with($at, ':00')) {
+        continue;
+    }
+    Schedule::call(function () {
+        app(SmsService::class)->deliverDue();
+    })
+        ->dailyAt($at)->timezone('Africa/Addis_Ababa')
+        ->name("deliver-scheduled-sms-{$key}")
+        ->withoutOverlapping(10)
+        ->onOneServer();
+}
 
 // End-of-day rollover. Any row still status='scheduled' with a past
 // scheduled_for at 21:01 didn't drain in today's window — bump

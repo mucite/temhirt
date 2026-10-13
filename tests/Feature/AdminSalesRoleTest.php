@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\AuthSchool;
+use App\Jobs\DeliverDueSms;
 use App\Models\School;
 use App\Models\Session as SessionRow;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -174,6 +176,23 @@ class AdminSalesRoleTest extends TestCase
         ])->assertForbidden();
 
         $this->post('/admin/schools/'.$school->id.'/unsuspend')->assertForbidden();
+    }
+
+    public function test_comp_topup_kicks_delivery_of_cap_deferred_sms(): void
+    {
+        // Cap-deferred rows become sendable the moment credit lands; the
+        // hourly sweep is too slow, so the top-up dispatches a pass.
+        Queue::fake([DeliverDueSms::class]);
+        $this->actingAsRole('super_admin');
+        $school = $this->makeSchool();
+
+        $this->post('/admin/schools/'.$school->id.'/comp-topup', [
+            'credits' => 500,
+            'reason' => 'Goodwill credit after the outage.',
+        ])->assertRedirect();
+
+        $this->assertSame(500, (int) $school->fresh()->sms_topup_balance);
+        Queue::assertPushed(DeliverDueSms::class);
     }
 
     public function test_sales_is_403_on_comp_topup_and_plan_extensions(): void

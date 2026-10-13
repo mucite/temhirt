@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AdminCreateSchoolRequest;
+use App\Jobs\DeliverDueSms;
 use App\Models\AdminAction;
 use App\Models\School;
 use App\Models\Session as SessionRow;
@@ -550,6 +551,9 @@ class SchoolsController extends Controller
                 'credits' => (int) $data['credits'],
             ], $data['reason'] ?? null);
         });
+
+        // Cap-deferred SMS can go out now, not at the next hourly sweep.
+        DeliverDueSms::dispatch();
 
         return back()->with('toast', __('admin.schools.toast.compTopup', [
             'credits' => number_format((int) $data['credits']),
