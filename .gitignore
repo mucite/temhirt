@@ -30,3 +30,10 @@ yarn-error.log
 /.zed
 .DS_Store
 /onboarding_flow.html
+
+# Octane / FrankenPHP local binaries
+/frankenphp
+/frankenphp-worker.php
+/caddy
+/rr
+/.rr.yaml
