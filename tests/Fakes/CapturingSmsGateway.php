@@ -30,7 +30,7 @@ class CapturingSmsGateway implements SmsGateway
     public function bulkSendPersonalized(array $items, ?string $senderOverride = null, ?string $campaignName = null): array
     {
         foreach ($items as $item) {
-            $this->sent[] = ['to' => (string) ($item['to'] ?? ''), 'body' => (string) ($item['message'] ?? $item['body'] ?? '')];
+            $this->sent[] = ['to' => $item['phone'], 'body' => $item['body']];
         }
 
         return ['success' => true, 'campaignId' => 'fake-bulk-'.Str::random(8)];

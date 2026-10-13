@@ -651,7 +651,7 @@ class AuthController extends Controller
             $me->id,
         );
 
-        return ($result['ok'] ?? false) && empty($result['scheduledFor']);
+        return $result['ok'] && empty($result['scheduledFor']);
     }
 
     private static function otpCacheKey(string $userId): string

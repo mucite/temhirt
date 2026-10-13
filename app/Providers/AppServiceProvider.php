@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Controllers\TwoFactorController;
+use App\Models\User;
 use App\Services\ChapaService;
 use App\Services\Sms\AfroGateway;
 use App\Services\Sms\NullGateway;
@@ -125,8 +126,11 @@ class AppServiceProvider extends ServiceProvider
         //
         // Signed in: per user and action (auth.school runs first and sets `me`). Signed out: per action
         // and the account it targets, with the IP only where there is nothing better.
-        $actor = fn (Request $request): string => (string) ($request->attributes->get('me')?->id
-            ?? 'ip:'.$request->ip());
+        $actor = function (Request $request): string {
+            $me = $request->attributes->get('me');
+
+            return $me instanceof User ? (string) $me->id : 'ip:'.$request->ip();
+        };
         $email = fn (Request $request): string => strtolower(trim((string) $request->input('email', '')));
 
         foreach ([
