@@ -156,12 +156,12 @@ return [
         // before Chapa's fee — a top-up that sold at a loss the moment
         // anyone sent a long note.
         'topup_1k_price_etb' => (int) env('BILLING_TOPUP_1K_PRICE_ETB', 1750),
-        // Trial length in days. New schools (signup, admin-created,
-        // demo-seeded) get this many days of trial. Change in .env to
-        // run a longer-trial promo or tighten the founder's exposure.
-        // Note: some marketing copy ("14-day free trial") is hardcoded
-        // in lang/landing — update those manually if you change this.
-        'trial_days' => (int) env('BILLING_TRIAL_DAYS', 14),
+        // Trial length in days. 0: there is no free trial — a new school
+        // (signup, admin-created) sets up classes and students, and SMS to
+        // parents starts once it subscribes. Selling is by a free demo at
+        // the school instead. Raising this brings the trial back, but the
+        // marketing copy in lang/ no longer mentions one.
+        'trial_days' => (int) env('BILLING_TRIAL_DAYS', 0),
     ],
 
     // Platform support contact — shown to schools wherever we tell them to
