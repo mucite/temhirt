@@ -1689,7 +1689,7 @@
 
   "landing.pricing.eyebrow": "Pricing",
   "landing.pricing.title": "Simple pricing — pay once every 3 months",
-  "landing.pricing.subtitle": "No auto-renew. One flat price covers your whole school for a 3-month term.",
+  "landing.pricing.subtitle": "No auto-renew. One flat price covers your whole school for 3 months.",
   "landing.pricing.badge": "Free demo at your school",
   "landing.pricing.fineprint": "No auto-renew. Includes :monthly SMS / month and :daily / day. Need more? Top-up bundle: :topupSms SMS for :topup ETB. Larger schools (:students+ students) — contact us.",
   "landing.pricing.label": "School Pass",
@@ -1781,7 +1781,7 @@
   "guide.s3.quiet": "Nothing leaves the system outside 6 AM–9 PM Addis time. A message written at midnight waits for the morning.",
   "guide.s4.title": "What school SMS costs in Ethiopia",
   "guide.s4.p1": "Temhirt is one flat fee every 3 months — not per message, not per student: :price ETB for three months, covering the whole school up to :students students, every teacher and every class. It includes :monthly SMS a month with a :daily-a-day ceiling, and a :topupSms-message top-up costs :topup ETB when an exam week runs the count up.",
-  "guide.s4.p2": "For a school of :students students that works out at roughly :perStudentTerm ETB per student per term — about :perStudentMonth birr a month per family for same-day attendance, evening grade reports and every school notice. Payment is once per term through Chapa (Telebirr, CBE or mobile money). No auto-renew, no card kept on file.",
+  "guide.s4.p2": "For a school of :students students that works out at roughly :perStudentTerm ETB per student every 3 months — about :perStudentMonth birr a month per family for same-day attendance, evening grade reports and every school notice. Payment is once per term through Chapa (Telebirr, CBE or mobile money). No auto-renew, no card kept on file.",
   "guide.s4.stat1.value": ":price ETB / 3 months",
   "guide.s4.stat1.label": "Whole school, up to :students students",
   "guide.s4.stat2.value": ":monthly SMS",

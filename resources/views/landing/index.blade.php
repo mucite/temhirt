@@ -99,18 +99,16 @@
     $schemas = [
       // SoftwareApplication — the "what is this product" record. Tells
       // Google this is an EducationalApplication priced in ETB for Ethiopia.
-      // Two offers: the free 14-day trial (price 0) and the paid School
-      // Pass at the live ChapaService price. Surfacing the paid price
-      // here lets Google render an "$X" badge on the SERP listing — a
-      // measurable CTR boost for search shoppers.
+      // One offer: the paid School Pass at the live ChapaService price.
+      // There is no free trial (a free demo at the school instead), so no
+      // price-0 offer either. Surfacing the paid price here lets Google
+      // render an "$X" badge on the SERP listing.
       [
         '@context' => 'https://schema.org', '@type' => 'SoftwareApplication',
         'name' => 'Temhirt by Easymaz', 'description' => $description, 'url' => $url,
         'inLanguage' => ['am', 'en'],
         'applicationCategory' => 'EducationalApplication', 'operatingSystem' => 'Web',
         'offers' => [
-          ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'ETB',
-           'description' => __('landing.meta.trialOffer')],
           ['@type' => 'Offer',
            'name'           => \App\Services\ChapaService::plans()['school']['name'],
            'price'          => (string) \App\Services\ChapaService::plans()['school']['price'],
@@ -551,7 +549,7 @@
       // language: same p-8 padding, same border-t divider before the
       // bullet block, same plain ✓ glyph, same shadow-sm, same hover
       // border. The cadence sits as a small role-tinted badge in the
-      // header — mirrors the "14 days free" green badge that sits
+      // header — mirrors the "Free demo at your school" badge that sits
       // alongside SCHOOL PASS. Decorative icon backdrops, doubled
       // separators, and the heavier checkmark bubble have been
       // stripped out to match the school-pass restraint.
