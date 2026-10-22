@@ -217,12 +217,22 @@
             <div>
               <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">
                 {{ __('stu.tuition.unpaidHeading', ['count' => $unpaidPeriods->count()]) }}
+                {{-- The total only when every period has an amount: a sum
+                     over some of them would understate what is owed --}}
+                @if ($unpaidPeriods->every(fn ($p) => $p->amount !== null))
+                  · {{ __('stu.tuition.totalOwed', ['amount' => number_format($unpaidPeriods->sum('amount'))]) }}
+                @endif
               </div>
               <div class="space-y-2">
                 @foreach ($unpaidPeriods as $p)
                   <div class="flex items-center justify-between gap-3 bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 rounded-[var(--radius-md)] px-3 py-2">
                     <div class="min-w-0 flex-1">
-                      <div class="text-sm text-[var(--color-ink)] font-medium truncate">{{ $p->period_label }}</div>
+                      <div class="text-sm text-[var(--color-ink)] font-medium truncate">
+                        {{ $p->period_label }}
+                        @if ($p->amount !== null)
+                          · {{ __('stu.tuition.amountBirr', ['amount' => number_format($p->amount)]) }}
+                        @endif
+                      </div>
                       <div class="text-sm text-[var(--color-ink-muted)]">
                         {{ __('stu.tuition.markedAt', ['date' => ec_date($p->marked_at, 'long')]) }}
                         @if ($p->note)
@@ -259,6 +269,12 @@
             </div>
             <input type="text" name="period_label" maxlength="64" required minlength="1"
                    placeholder="{{ __('stu.tuition.addPeriod.labelPlaceholder') }}"
+                   class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
+                          px-3.5 py-3 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+            {{-- Optional: with an amount on every owed period the reminder
+                 SMS tells the parent the total --}}
+            <input type="number" name="amount" min="1" max="10000000" step="1" inputmode="numeric"
+                   placeholder="{{ __('stu.tuition.addPeriod.amountPlaceholder') }}"
                    class="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
                           px-3.5 py-3 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
             <textarea name="note" rows="2" maxlength="200"
@@ -302,6 +318,9 @@
                   <div class="text-sm text-[var(--color-ink-subtle)] pl-3 border-l border-[var(--color-border)]">
                     <span class="text-[var(--color-success)]">✓</span>
                     {{ $p->period_label }}
+                    @if ($p->amount !== null)
+                      · {{ __('stu.tuition.amountBirr', ['amount' => number_format($p->amount)]) }}
+                    @endif
                     · {{ __('stu.tuition.paidOn', ['date' => ec_date($p->cleared_at, 'long')]) }}
                   </div>
                 @endforeach

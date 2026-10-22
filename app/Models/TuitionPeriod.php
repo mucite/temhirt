@@ -34,11 +34,12 @@ class TuitionPeriod extends Model
     public $incrementing = false;
 
     protected $fillable = [
-        'id', 'school_id', 'student_id', 'period_label', 'note',
+        'id', 'school_id', 'student_id', 'period_label', 'amount', 'note',
         'marked_at', 'cleared_at', 'cleared_by', 'created_at',
     ];
 
     protected $casts = [
+        'amount' => 'integer',
         'marked_at' => 'datetime',
         'cleared_at' => 'datetime',
         'created_at' => 'datetime',

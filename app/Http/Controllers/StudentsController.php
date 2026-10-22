@@ -17,6 +17,7 @@ use App\Services\SmsService;
 use App\Sms\Templates;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -680,6 +681,7 @@ class StudentsController extends Controller
         $data = $request->validate([
             'overdue' => 'required|boolean',
             'period_label' => 'nullable|string|max:64',
+            'amount' => 'nullable|integer|min:1|max:10000000',
             'note' => 'nullable|string|max:200',
         ]);
 
@@ -691,7 +693,7 @@ class StudentsController extends Controller
             $label = trim((string) ($data['period_label'] ?? '')) !== ''
                 ? trim((string) $data['period_label'])
                 : 'Outstanding';
-            self::addPeriodFor($row, $label, $data['note'] ?? null);
+            self::addPeriodFor($row, $label, $data['note'] ?? null, $data['amount'] ?? null);
         } else {
             self::clearAllPeriodsFor($row, $me->id);
         }
@@ -726,10 +728,10 @@ class StudentsController extends Controller
         // Pull the period labels owed so the SMS body lists them
         // explicitly. Falls back to legacy tuition_note inside the
         // template if no period rows exist (back-compat).
-        $periods = TuitionPeriod::where('student_id', $row->id)
+        $owed = self::owedSummary(TuitionPeriod::where('student_id', $row->id)
             ->whereNull('cleared_at')
             ->orderBy('marked_at')
-            ->pluck('period_label')->unique()->implode(', ');
+            ->get(['period_label', 'amount']));
 
         $result = $sms->send(
             $me->school_id,
@@ -738,7 +740,8 @@ class StudentsController extends Controller
             'tuition_overdue',
             [
                 'childName' => $row->name,
-                'periods' => $periods,
+                'periods' => $owed['periods'],
+                'total' => $owed['total'],
                 'note' => $row->tuition_note ?? '',
                 'schoolPhone' => $me->school->phone ?? '',
                 'schoolName' => $me->school->name,
@@ -790,9 +793,9 @@ class StudentsController extends Controller
             ->whereIn('student_id', $rows->pluck('id'))
             ->whereNull('cleared_at')
             ->orderBy('marked_at')
-            ->get(['student_id', 'period_label'])
+            ->get(['student_id', 'period_label', 'amount'])
             ->groupBy('student_id')
-            ->map(fn ($group) => $group->pluck('period_label')->unique()->implode(', '));
+            ->map(fn ($group) => self::owedSummary($group));
 
         // Pre-filter rows whose parent already received a fee reminder
         // inside the cooldown window. The gateway would skip them
@@ -834,7 +837,8 @@ class StudentsController extends Controller
         $perStudentVars = $sendable->mapWithKeys(fn ($row) => [
             $row->id => [
                 'childName' => $row->name,
-                'periods' => $periodsByStudent[$row->id] ?? '',
+                'periods' => $periodsByStudent[$row->id]['periods'] ?? '',
+                'total' => $periodsByStudent[$row->id]['total'] ?? '',
                 // Keep `note` populated for back-compat — the template
                 // falls back to it when `periods` is empty (e.g. legacy
                 // rows that don't yet have period rows).
@@ -940,6 +944,7 @@ class StudentsController extends Controller
 
         $data = $request->validate([
             'period_label' => 'required|string|min:1|max:64',
+            'amount' => 'nullable|integer|min:1|max:10000000',
             'note' => 'nullable|string|max:200',
         ]);
 
@@ -947,7 +952,7 @@ class StudentsController extends Controller
             ->where('school_id', $me->school_id)
             ->firstOrFail();
 
-        self::addPeriodFor($row, trim($data['period_label']), $data['note'] ?? null);
+        self::addPeriodFor($row, trim($data['period_label']), $data['note'] ?? null, $data['amount'] ?? null);
 
         return back()->with('toast', __('stu.tuition.toast.periodAdded', [
             'name' => $row->name,
@@ -1003,6 +1008,7 @@ class StudentsController extends Controller
             'student_ids' => 'required|array|min:1|max:500',
             'student_ids.*' => 'required|string',
             'period_label' => 'required|string|min:1|max:64',
+            'amount' => 'nullable|integer|min:1|max:10000000',
             'note' => 'nullable|string|max:200',
         ]);
 
@@ -1024,6 +1030,7 @@ class StudentsController extends Controller
             'school_id' => $me->school_id,
             'student_id' => $s->id,
             'period_label' => $label,
+            'amount' => $data['amount'] ?? null,
             'note' => $data['note'] ?? null,
             'marked_at' => $now,
             'cleared_at' => null,
@@ -1047,13 +1054,33 @@ class StudentsController extends Controller
      * sync with "any uncleared periods exist" without scattering the
      * recompute logic.
      */
-    private static function addPeriodFor(Student $student, string $periodLabel, ?string $note): TuitionPeriod
+    /**
+     * What a reminder says is owed: the period labels, and the total in
+     * birr ("7,000") when every owed period has an amount. A total over
+     * only some of them would understate the debt, so it is left out.
+     *
+     * @param  Collection<int, TuitionPeriod>  $periods
+     * @return array{periods: string, total: string}
+     */
+    private static function owedSummary($periods): array
+    {
+        $labels = $periods->pluck('period_label')->unique()->implode(', ');
+        $complete = $periods->isNotEmpty() && $periods->every(fn ($p) => $p->amount !== null);
+
+        return [
+            'periods' => $labels,
+            'total' => $complete ? number_format((int) $periods->sum('amount')) : '',
+        ];
+    }
+
+    private static function addPeriodFor(Student $student, string $periodLabel, ?string $note, ?int $amount = null): TuitionPeriod
     {
         $period = TuitionPeriod::create([
             'id' => (string) Str::uuid(),
             'school_id' => $student->school_id,
             'student_id' => $student->id,
             'period_label' => $periodLabel,
+            'amount' => $amount,
             'note' => $note,
             'marked_at' => now(),
         ]);

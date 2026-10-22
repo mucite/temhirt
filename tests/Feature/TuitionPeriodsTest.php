@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\School;
 use App\Models\SchoolClass;
+use App\Models\SmsMessage;
 use App\Models\Student;
 use App\Models\TuitionPeriod;
+use App\Sms\Templates;
 use App\Support\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -216,5 +218,60 @@ class TuitionPeriodsTest extends TestCase
 
         $this->post('/students/tuition/period/'.$period->id.'/clear')
             ->assertRedirect()->assertSessionHas('error');
+    }
+
+    public function test_a_period_records_its_amount(): void
+    {
+        $ctx = $this->actingAsPrincipal();
+        $s = $this->student($ctx['school']->id);
+
+        $this->post('/students/'.$s->id.'/tuition/period', [
+            'period_label' => 'Tikimt 2019',
+            'amount' => 3500,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $period = TenantContext::runWithout(fn () => TuitionPeriod::where('student_id', $s->id)->first());
+        $this->assertSame(3500, $period->amount);
+    }
+
+    public function test_a_negative_or_fractional_amount_is_refused(): void
+    {
+        $ctx = $this->actingAsPrincipal();
+        $s = $this->student($ctx['school']->id);
+
+        foreach ([-5, 0, 12.5] as $bad) {
+            $this->post('/students/'.$s->id.'/tuition/period', ['period_label' => 'Tikimt', 'amount' => $bad])
+                ->assertSessionHasErrors('amount');
+        }
+    }
+
+    public function test_the_reminder_tells_the_parent_the_total_when_every_period_has_an_amount(): void
+    {
+        Carbon::setTestNow('2026-10-21 07:00:00'); // 10:00 Addis, outside quiet hours
+        $ctx = $this->actingAsPrincipal();
+        $s = $this->student($ctx['school']->id);
+
+        $this->post('/students/'.$s->id.'/tuition/period', ['period_label' => 'Meskerem', 'amount' => 3500]);
+        $this->post('/students/'.$s->id.'/tuition/period', ['period_label' => 'Tikimt', 'amount' => 3500]);
+        $this->post('/students/'.$s->id.'/tuition/reminder')->assertRedirect()->assertSessionHasNoErrors();
+
+        $body = TenantContext::runWithout(fn () => SmsMessage::where('related_id', $s->id)->value('body'));
+        $this->assertStringContainsString('Meskerem, Tikimt', $body);
+        $this->assertStringContainsString('ጠቅላላ 7,000 ብር', $body);
+    }
+
+    public function test_the_total_is_left_out_when_a_period_has_no_amount(): void
+    {
+        $am = Templates::render('tuition_overdue', [
+            'childName' => 'Liya', 'periods' => 'Meskerem', 'total' => '',
+            'schoolPhone' => '0911', 'schoolName' => 'Test',
+        ], 'am');
+        $en = Templates::render('tuition_overdue', [
+            'childName' => 'Liya', 'periods' => 'Meskerem', 'total' => '3,500',
+            'schoolPhone' => '0911', 'schoolName' => 'Test',
+        ], 'en');
+
+        $this->assertStringNotContainsString('ጠቅላላ', $am);
+        $this->assertStringContainsString('Total 3,500 birr.', $en);
     }
 }

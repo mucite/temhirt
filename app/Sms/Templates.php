@@ -107,18 +107,17 @@ final class Templates
         ];
 
         // ── Tuition ────────────────────────────────────────
-        // Communication-only design: Temhirt deliberately does not track
-        // amounts, due dates, or payment history — that lives in the
-        // school's accountant tools. The principal flips a "tuition
-        // overdue" toggle on a student and sends this generic reminder.
-        // The optional `note` lets the principal add free-text context
-        // ("Term 1 + Term 2 outstanding") without us modeling periods.
+        // Names the periods owed and, when the school entered an amount
+        // for every one of them, the total in birr (`total`, already
+        // formatted, e.g. "7,000"). Payment itself still happens at the
+        // school. The legacy free-form `note` stands in for `periods`
+        // on rows from before periods existed.
         $tuitionOverdue = [
             'id' => 'tuition_overdue',
             'type' => 'fee',
             'subject' => 'Tuition reminder',
             'description' => 'Tuition reminder listing the periods the parent owes',
-            'variables' => ['childName', 'periods', 'note', 'schoolPhone', 'schoolName'],
+            'variables' => ['childName', 'periods', 'total', 'note', 'schoolPhone', 'schoolName'],
             'body' => function (array $v, string $lang) {
                 // The caller passes `periods` as a comma-joined string of
                 // period labels owed (e.g. "April 2026, May 2026"). For
@@ -129,10 +128,13 @@ final class Templates
                 $detail = $periods !== '' ? $periods : $note;
                 $detailAm = $detail !== '' ? " ({$detail})" : '';
                 $detailEn = $detail !== '' ? " ({$detail})" : '';
+                $total = trim((string) ($v['total'] ?? ''));
+                $totalAm = $total !== '' ? " ጠቅላላ {$total} ብር።" : '';
+                $totalEn = $total !== '' ? " Total {$total} birr." : '';
 
                 return $lang === 'am'
-                    ? "ሰላም! የ{$v['childName']} የትምህርት ክፍያ አልተከፈለም{$detailAm}። እባክዎ ወደ ትምህርት ቤት ይምጡ ወይም ይደውሉ: {$v['schoolPhone']} — {$v['schoolName']}"
-                    : "Hello! Tuition for {$v['childName']} is unpaid{$detailEn}. Please come to the school or call: {$v['schoolPhone']} — {$v['schoolName']}";
+                    ? "ሰላም! የ{$v['childName']} የትምህርት ክፍያ አልተከፈለም{$detailAm}።{$totalAm} እባክዎ ወደ ትምህርት ቤት ይምጡ ወይም ይደውሉ: {$v['schoolPhone']} — {$v['schoolName']}"
+                    : "Hello! Tuition for {$v['childName']} is unpaid{$detailEn}.{$totalEn} Please come to the school or call: {$v['schoolPhone']} — {$v['schoolName']}";
             },
         ];
 
