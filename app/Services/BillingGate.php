@@ -374,7 +374,7 @@ final class BillingGate
                 'graceEndsAt' => $graceEnd,
                 'daysLeft' => 0,
                 'inGracePeriod' => true,
-                'reason' => $usage['capReason'] ?? 'Grace period — pay today to avoid service interruption.',
+                'reason' => $usage['capReason'] ?? 'Grace period: pay today to avoid service interruption.',
             ] + $usage);
         }
 

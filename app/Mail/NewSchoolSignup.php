@@ -35,7 +35,7 @@ class NewSchoolSignup extends BrandedMail
         $principal = $this->principal;
 
         return [
-            'preheader' => "{$school->name} · {$school->city}, {$school->region} — waiting for KYC review",
+            'preheader' => "{$school->name} · {$school->city}, {$school->region}. Waiting for KYC review",
             'badge' => $this->resubmit ? 'KYC resubmitted' : 'New school',
             'heading' => $this->resubmit
                 ? "{$school->name} resubmitted KYC"

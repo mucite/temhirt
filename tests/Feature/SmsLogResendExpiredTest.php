@@ -47,7 +47,7 @@ class SmsLogResendExpiredTest extends TestCase
                 'body' => 'Liya scored 80/100 on the math quiz.',
                 'type' => $type,
                 'status' => 'skipped',
-                'error_message' => 'Message expired before delivery — past its freshness window',
+                'error_message' => 'Message expired before delivery, past its freshness window',
                 'sent_by' => $sentBy,
                 'created_at' => now()->subDays(3),
             ]);

@@ -42,8 +42,8 @@ final class Templates
             'description' => 'Sent within 30 min of child not arriving',
             'variables' => ['childName', 'schoolName', 'schoolPhone'],
             'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "ሰላም! {$v['childName']} ዛሬ በትምህርት ቤት የለም። እባክዎ {$v['schoolPhone']} ይደውሉ። — {$v['schoolName']}"
-                : "ሰላም! {$v['childName']} did not arrive at school today. Please call: {$v['schoolPhone']} — {$v['schoolName']}",
+                ? "ሰላም! {$v['childName']} ዛሬ በትምህርት ቤት የለም። እባክዎ {$v['schoolPhone']} ይደውሉ።\n{$v['schoolName']}"
+                : "ሰላም! {$v['childName']} did not arrive at school today. Please call: {$v['schoolPhone']}\n{$v['schoolName']}",
         ];
 
         $absentFollowup = [
@@ -53,8 +53,8 @@ final class Templates
             'description' => 'After 2+ consecutive days absent',
             'variables' => ['childName', 'days', 'schoolName'],
             'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "{$v['childName']} {$v['days']} ቀን ከትምህርት ቀርተዋል። እባክዎ በአስቸኳይ ቢሮውን ያግኙ። — {$v['schoolName']}"
-                : "{$v['childName']} has missed {$v['days']} days of school. Please contact the office urgently. — {$v['schoolName']}",
+                ? "{$v['childName']} {$v['days']} ቀን ከትምህርት ቀርተዋል። እባክዎ በአስቸኳይ ቢሮውን ያግኙ።\n{$v['schoolName']}"
+                : "{$v['childName']} has missed {$v['days']} days of school. Please contact the office urgently.\n{$v['schoolName']}",
         ];
 
         // ── Grades ─────────────────────────────────────────
@@ -69,30 +69,30 @@ final class Templates
             'description' => 'Test score (with class average when sample is meaningful)',
             'variables' => ['childName', 'score', 'maxScore', 'subject', 'classAvgSuffix', 'termSuffix', 'schoolName'],
             'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "የ{$v['childName']} የ{$v['subject']}{$v['termSuffix']} ውጤት {$v['score']}/{$v['maxScore']} ነው።{$v['classAvgSuffix']} — {$v['schoolName']}"
-                : "{$v['childName']} scored {$v['score']}/{$v['maxScore']} on {$v['subject']}{$v['termSuffix']}.{$v['classAvgSuffix']} — {$v['schoolName']}",
+                ? "የ{$v['childName']} የ{$v['subject']}{$v['termSuffix']} ውጤት {$v['score']}/{$v['maxScore']} ነው።{$v['classAvgSuffix']}\n{$v['schoolName']}"
+                : "{$v['childName']} scored {$v['score']}/{$v['maxScore']} on {$v['subject']}{$v['termSuffix']}.{$v['classAvgSuffix']}\n{$v['schoolName']}",
         ];
 
         $gradeLow = [
             'id' => 'grade_low',
             'type' => 'grade',
-            'subject' => 'Low score — please contact school',
+            'subject' => 'Low score: please contact school',
             'description' => 'When child scores below 50%',
             'variables' => ['childName', 'score', 'maxScore', 'subject', 'termSuffix', 'schoolName'],
             'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "የ{$v['childName']} የ{$v['subject']}{$v['termSuffix']} ውጤት {$v['score']}/{$v['maxScore']} ነው። እባክዎ መምህሩን ለመነጋገር ያግኙ። — {$v['schoolName']}"
-                : "{$v['childName']} scored {$v['score']}/{$v['maxScore']} on {$v['subject']}{$v['termSuffix']}. Please meet teacher to discuss support. — {$v['schoolName']}",
+                ? "የ{$v['childName']} የ{$v['subject']}{$v['termSuffix']} ውጤት {$v['score']}/{$v['maxScore']} ነው። እባክዎ መምህሩን ለመነጋገር ያግኙ።\n{$v['schoolName']}"
+                : "{$v['childName']} scored {$v['score']}/{$v['maxScore']} on {$v['subject']}{$v['termSuffix']}. Please meet teacher to discuss support.\n{$v['schoolName']}",
         ];
 
         $gradeExcellent = [
             'id' => 'grade_excellent',
             'type' => 'grade',
-            'subject' => 'Excellent score — celebrate!',
+            'subject' => 'Excellent score: celebrate!',
             'description' => 'When child scores 90%+',
             'variables' => ['childName', 'score', 'maxScore', 'subject', 'termSuffix', 'schoolName'],
             'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "እንኳን ደስ አለዎት! የ{$v['childName']} የ{$v['subject']}{$v['termSuffix']} ውጤት {$v['score']}/{$v['maxScore']} ነው። — {$v['schoolName']}"
-                : "Excellent! {$v['childName']} scored {$v['score']}/{$v['maxScore']} on {$v['subject']}{$v['termSuffix']}. Well done! — {$v['schoolName']}",
+                ? "እንኳን ደስ አለዎት! የ{$v['childName']} የ{$v['subject']}{$v['termSuffix']} ውጤት {$v['score']}/{$v['maxScore']} ነው።\n{$v['schoolName']}"
+                : "Excellent! {$v['childName']} scored {$v['score']}/{$v['maxScore']} on {$v['subject']}{$v['termSuffix']}. Well done!\n{$v['schoolName']}",
         ];
 
         $gradeSummary = [
@@ -102,8 +102,8 @@ final class Templates
             'description' => 'One SMS containing every grade just recorded for a student',
             'variables' => ['childName', 'entries', 'averagePct', 'termSuffix', 'schoolName'],
             'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "የ{$v['childName']}{$v['termSuffix']} ውጤቶች: {$v['entries']}። አማካኝ {$v['averagePct']}%። — {$v['schoolName']}"
-                : "{$v['childName']}{$v['termSuffix']} grades: {$v['entries']}. Average {$v['averagePct']}%. — {$v['schoolName']}",
+                ? "የ{$v['childName']}{$v['termSuffix']} ውጤቶች: {$v['entries']}። አማካኝ {$v['averagePct']}%።\n{$v['schoolName']}"
+                : "{$v['childName']}{$v['termSuffix']} grades: {$v['entries']}. Average {$v['averagePct']}%.\n{$v['schoolName']}",
         ];
 
         // ── Tuition ────────────────────────────────────────
@@ -133,8 +133,8 @@ final class Templates
                 $totalEn = $total !== '' ? " Total {$total} birr." : '';
 
                 return $lang === 'am'
-                    ? "ሰላም! የ{$v['childName']} የትምህርት ክፍያ አልተከፈለም{$detailAm}።{$totalAm} እባክዎ ወደ ትምህርት ቤት ይምጡ ወይም ይደውሉ: {$v['schoolPhone']} — {$v['schoolName']}"
-                    : "Hello! Tuition for {$v['childName']} is unpaid{$detailEn}.{$totalEn} Please come to the school or call: {$v['schoolPhone']} — {$v['schoolName']}";
+                    ? "ሰላም! የ{$v['childName']} የትምህርት ክፍያ አልተከፈለም{$detailAm}።{$totalAm} እባክዎ ወደ ትምህርት ቤት ይምጡ ወይም ይደውሉ: {$v['schoolPhone']}\n{$v['schoolName']}"
+                    : "Hello! Tuition for {$v['childName']} is unpaid{$detailEn}.{$totalEn} Please come to the school or call: {$v['schoolPhone']}\n{$v['schoolName']}";
             },
         ];
 
@@ -152,8 +152,8 @@ final class Templates
                 $time = EthiopianTime::format($v['time'], $lang);
 
                 return $lang === 'am'
-                    ? "{$v['title']} {$date} {$time} ይካሄዳል። ሁሉም ወላጆች እንዲገኙ ተጋብዘዋል። — {$v['schoolName']}"
-                    : "{$v['title']} on {$date} at {$time}. All parents please attend. — {$v['schoolName']}";
+                    ? "{$v['title']} {$date} {$time} ይካሄዳል። ሁሉም ወላጆች እንዲገኙ ተጋብዘዋል።\n{$v['schoolName']}"
+                    : "{$v['title']} on {$date} at {$time}. All parents please attend.\n{$v['schoolName']}";
             },
         ];
 
@@ -167,8 +167,8 @@ final class Templates
                 $date = ec_date($v['date'], 'long', $lang);
 
                 return $lang === 'am'
-                    ? "ትምህርት ቤት በ{$date} ለ{$v['reason']} ዝግ ይሆናል። ቀጣዩ የስራ ቀን ትምህርት ይቀጥላል። — {$v['schoolName']}"
-                    : "School will be closed on {$date} for {$v['reason']}. Classes resume the next working day. — {$v['schoolName']}";
+                    ? "ትምህርት ቤት በ{$date} ለ{$v['reason']} ዝግ ይሆናል። ቀጣዩ የስራ ቀን ትምህርት ይቀጥላል።\n{$v['schoolName']}"
+                    : "School will be closed on {$date} for {$v['reason']}. Classes resume the next working day.\n{$v['schoolName']}";
             },
         ];
 
@@ -182,8 +182,8 @@ final class Templates
                 $date = ec_date($v['date'], 'long', $lang);
 
                 return $lang === 'am'
-                    ? "የ{$v['subject']} ፈተና በ{$date} ይሰጣል። ልጅዎ ለፈተናው እንዲዘጋጅ ያረጋግጡ። — {$v['schoolName']}"
-                    : "{$v['subject']} exam on {$date}. Please ensure your child is prepared. — {$v['schoolName']}";
+                    ? "የ{$v['subject']} ፈተና በ{$date} ይሰጣል። ልጅዎ ለፈተናው እንዲዘጋጅ ያረጋግጡ።\n{$v['schoolName']}"
+                    : "{$v['subject']} exam on {$date}. Please ensure your child is prepared.\n{$v['schoolName']}";
             },
         ];
 
@@ -194,7 +194,7 @@ final class Templates
             'description' => 'Free-form school-wide message',
             'variables' => ['title', 'body', 'schoolName'],
             // Free-form: sent verbatim regardless of language.
-            'body' => fn (array $v) => "{$v['title']}: {$v['body']} — {$v['schoolName']}",
+            'body' => fn (array $v) => "{$v['title']}: {$v['body']}\n{$v['schoolName']}",
         ];
 
         // ── Welcome / password reset ───────────────────────
@@ -216,8 +216,8 @@ final class Templates
             'description' => 'Sent to a teacher who requested a password reset',
             'variables' => ['name', 'code', 'schoolName'],
             'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "ሰላም {$v['name']}፣ የTemhirt የይለፍ ቃል መቀየሪያ ኮድዎ: {$v['code']}። በ30 ደቂቃ ውስጥ ጊዜው ያበቃል። — {$v['schoolName']}"
-                : "Hi {$v['name']}, your Temhirt password reset code is {$v['code']}. It expires in 30 minutes. — {$v['schoolName']}",
+                ? "ሰላም {$v['name']}፣ የTemhirt የይለፍ ቃል መቀየሪያ ኮድዎ: {$v['code']}። በ30 ደቂቃ ውስጥ ጊዜው ያበቃል።\n{$v['schoolName']}"
+                : "Hi {$v['name']}, your Temhirt password reset code is {$v['code']}. It expires in 30 minutes.\n{$v['schoolName']}",
         ];
 
         // ── KYC outcome notifications (super-admin → principal) ──
@@ -227,12 +227,12 @@ final class Templates
         $verifiedNotice = [
             'id' => 'school_verified_notice',
             'type' => 'custom',
-            'subject' => 'School verified — checkout unlocked',
+            'subject' => 'School verified: checkout unlocked',
             'description' => 'Sent to the principal when KYC review approves the school',
             'variables' => ['name', 'schoolName'],
             'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "ሰላም {$v['name']}! የ{$v['schoolName']} ማረጋገጫ ተጠናቋል። ምዝገባ መፈጸም ይችላሉ — Temhirt → ቅንብሮች → ክፍያ።"
-                : "Hello {$v['name']}! {$v['schoolName']} is now verified. Subscription is unlocked — Temhirt → Settings → Billing.",
+                ? "ሰላም {$v['name']}! የ{$v['schoolName']} ማረጋገጫ ተጠናቋል። ምዝገባ መፈጸም ይችላሉ፦ Temhirt → ቅንብሮች → ክፍያ።"
+                : "Hello {$v['name']}! {$v['schoolName']} is now verified. Subscription is unlocked: Temhirt → Settings → Billing.",
         ];
 
         // ── Subscription lifecycle reminders (cron-driven) ─────
@@ -250,12 +250,12 @@ final class Templates
         $subInGrace = [
             'id' => 'sub_in_grace',
             'type' => 'custom',
-            'subject' => 'Subscription expired — grace day',
+            'subject' => 'Subscription expired: grace day',
             'description' => 'Sent the day after expiry, during the 1-day grace',
             'variables' => ['name', 'schoolName'],
             'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "ሰላም {$v['name']}, የ{$v['schoolName']} ምዝገባ አበቃ። ዛሬ ብቻ የማድላት ጊዜ — ካልተከፈለ ነገ አገልግሎት ይቆማል።"
-                : "Hello {$v['name']}, {$v['schoolName']}'s subscription has ended. Today is your grace day — service pauses tomorrow if not renewed.",
+                ? "ሰላም {$v['name']}, የ{$v['schoolName']} ምዝገባ አበቃ። ዛሬ ብቻ የማድላት ጊዜ፤ ካልተከፈለ ነገ አገልግሎት ይቆማል።"
+                : "Hello {$v['name']}, {$v['schoolName']}'s subscription has ended. Today is your grace day. Service pauses tomorrow if not renewed.",
         ];
 
         $trialEndingSoon = [
@@ -291,8 +291,8 @@ final class Templates
             'description' => 'Sent at signup to confirm the principal\'s phone',
             'variables' => ['code', 'schoolName'],
             'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "የTemhirt ማረጋገጫ ኮድዎ: {$v['code']}። በ10 ደቂቃ ውስጥ ያበቃል። — {$v['schoolName']}"
-                : "Your Temhirt verification code: {$v['code']}. Expires in 10 minutes. — {$v['schoolName']}",
+                ? "የTemhirt ማረጋገጫ ኮድዎ: {$v['code']}። በ10 ደቂቃ ውስጥ ያበቃል።\n{$v['schoolName']}"
+                : "Your Temhirt verification code: {$v['code']}. Expires in 10 minutes.\n{$v['schoolName']}",
         ];
 
         // ── Security: account-changed alert ────────────────
@@ -309,8 +309,8 @@ final class Templates
             'description' => 'Sent to the principal when a sensitive account field changes',
             'variables' => ['name', 'what', 'schoolName', 'supportPhone'],
             'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "ሰላም {$v['name']}፣ የTemhirt መለያዎ {$v['what']} አሁን ተቀይሯል። እርስዎ ካልሆኑ ወዲያውኑ {$v['supportPhone']} ይደውሉ — {$v['schoolName']}"
-                : "Hi {$v['name']}, your Temhirt account {$v['what']} was just changed. If this wasn't you, call {$v['supportPhone']} immediately — {$v['schoolName']}",
+                ? "ሰላም {$v['name']}፣ የTemhirt መለያዎ {$v['what']} አሁን ተቀይሯል። እርስዎ ካልሆኑ ወዲያውኑ {$v['supportPhone']} ይደውሉ\n{$v['schoolName']}"
+                : "Hi {$v['name']}, your Temhirt account {$v['what']} was just changed. If this wasn't you, call {$v['supportPhone']} immediately\n{$v['schoolName']}",
         ];
 
         // ── Dashboard test SMS ─────────────────────────────
@@ -320,12 +320,12 @@ final class Templates
         $dashboardTest = [
             'id' => 'dashboard_test',
             'type' => 'custom',
-            'subject' => 'Test SMS — Temhirt is connected',
+            'subject' => 'Test SMS: Temhirt is connected',
             'description' => 'Self-send test from the principal dashboard',
             'variables' => ['schoolName'],
             'body' => fn (array $v, string $lang) => $lang === 'am'
-                ? "የ{$v['schoolName']} Temhirt SMS ሙከራ — ይህን መልዕክት ካዩ ከወላጆች ጋር ለመገናኘት ዝግጁ ነዎት።"
-                : "Temhirt SMS test for {$v['schoolName']} — if you got this, you're ready to reach parents.",
+                ? "የ{$v['schoolName']} Temhirt SMS ሙከራ። ይህን መልዕክት ካዩ ከወላጆች ጋር ለመገናኘት ዝግጁ ነዎት።"
+                : "Temhirt SMS test for {$v['schoolName']}. If you got this, you're ready to reach parents.",
         ];
 
         // ── Teacher → parent note (free-text, per-student) ─────
@@ -355,8 +355,8 @@ final class Templates
                 $title = __("role.{$role}", [], $lang);
 
                 return $lang === 'am'
-                    ? "የ{$v['childName']} {$title} {$v['teacherName']} ይላሉ: {$v['message']} — {$v['schoolName']}"
-                    : "About {$v['childName']} — from ".mb_strtolower($title)." {$v['teacherName']}: {$v['message']} — {$v['schoolName']}";
+                    ? "የ{$v['childName']} {$title} {$v['teacherName']} ይላሉ: {$v['message']}\n{$v['schoolName']}"
+                    : "About {$v['childName']}, from ".mb_strtolower($title)." {$v['teacherName']}: {$v['message']}\n{$v['schoolName']}";
             },
         ];
 
@@ -377,15 +377,15 @@ final class Templates
             'id' => 'urgent_student_note',
             'type' => 'custom',
             'subject' => 'Urgent note about a student',
-            'description' => 'Time-critical free-text from staff to one parent — bypasses quiet hours.',
+            'description' => 'Time-critical free-text from staff to one parent. Bypasses quiet hours.',
             'variables' => ['childName', 'message', 'senderName', 'senderRole', 'schoolName'],
             'body' => function (array $v, string $lang) {
                 $role = $v['senderRole'] ?? 'teacher';
                 $title = __("role.{$role}", [], $lang);
 
                 return $lang === 'am'
-                    ? "አስቸኳይ — ስለ{$v['childName']}: {$v['message']} — {$title} {$v['senderName']}, {$v['schoolName']}"
-                    : 'URGENT — about '.$v['childName'].': '.$v['message'].' — '.mb_strtolower($title).' '.$v['senderName'].', '.$v['schoolName'];
+                    ? "አስቸኳይ፦ ስለ{$v['childName']}: {$v['message']}\n{$title} {$v['senderName']}, {$v['schoolName']}"
+                    : 'URGENT: about '.$v['childName'].': '.$v['message']."\n".mb_strtolower($title).' '.$v['senderName'].', '.$v['schoolName'];
             },
         ];
 

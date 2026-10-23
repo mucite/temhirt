@@ -947,7 +947,7 @@ final class SmsService
                 ->where('status', 'scheduled')
                 ->update([
                     'status' => 'skipped',
-                    'error_message' => 'Message expired before delivery — past its freshness window',
+                    'error_message' => 'Message expired before delivery, past its freshness window',
                 ])
             );
             $due = $due->reject(fn ($r) => in_array($r->id, $staleIds, true));

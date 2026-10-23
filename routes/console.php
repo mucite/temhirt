@@ -373,7 +373,7 @@ Artisan::command('school:verify {id} {--note=}', function (string $id, SmsServic
     // Same principal notice the admin Verify button sends.
     $result = $sms->sendSchoolVerifiedNotice($s);
     if ($result === null) {
-        $this->warn('No principal phone on file — verification SMS not sent.');
+        $this->warn('No principal phone on file. Verification SMS not sent.');
     } elseif (! $result['ok']) {
         $this->warn('Verification SMS failed: '.__((string) ($result['error'] ?? 'unknown error')));
     } elseif (! empty($result['deferred'])) {
@@ -539,7 +539,7 @@ Artisan::command('school:reject {id} {--note=}', function (string $id) {
         'kyc_verified_at' => null,
         'kyc_notes' => $note,
     ]);
-    $this->warn("Rejected: {$s->name} — {$note}");
+    $this->warn("Rejected: {$s->name}: {$note}");
 })->purpose('Mark a school as KYC-rejected (do not allow paid checkout)');
 
 // admin:create previously had an inline definition here with positional
@@ -566,7 +566,7 @@ Artisan::command('school:reject {id} {--note=}', function (string $id) {
 Artisan::command('seo:indexnow {urls?*} {--dry}', function () {
     $key = config('services.seo.indexnow_key');
     if (! $key) {
-        $this->error('INDEXNOW_KEY is not set in .env — see .env.example.');
+        $this->error('INDEXNOW_KEY is not set in .env. See .env.example.');
 
         return 1;
     }
@@ -597,7 +597,7 @@ Artisan::command('seo:indexnow {urls?*} {--dry}', function () {
 
     if ($this->option('dry')) {
         $this->line(json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-        $this->info('Dry run — nothing posted.');
+        $this->info('Dry run: nothing posted.');
 
         return 0;
     }
@@ -609,7 +609,7 @@ Artisan::command('seo:indexnow {urls?*} {--dry}', function () {
     // IndexNow returns 200 (accepted) or 202 (received, processing).
     // Anything else is a problem worth surfacing.
     if (in_array($resp->status(), [200, 202], true)) {
-        $this->info("IndexNow {$resp->status()} — submitted ".count($urls)." URL(s) to {$host}.");
+        $this->info("IndexNow {$resp->status()}: submitted ".count($urls)." URL(s) to {$host}.");
 
         return 0;
     }
@@ -647,10 +647,10 @@ Artisan::command('seo:check', function () {
     if (! $host) {
         $blockers[] = "APP_URL has no host: {$appUrl}";
     } elseif (in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
-        $msg = "APP_URL points at {$host} — canonical, hreflang, og:url and the sitemap would all be un-crawlable.";
+        $msg = "APP_URL points at {$host}, so canonical, hreflang, og:url and the sitemap would all be un-crawlable.";
         $isProd ? $blockers[] = $msg : $warnings[] = $msg.' (fine locally.)';
     } elseif ($scheme !== 'https') {
-        $blockers[] = "APP_URL is {$scheme}://, not https:// — Google treats the http variant as a separate, weaker property.";
+        $blockers[] = "APP_URL is {$scheme}://, not https://. Google treats the http variant as a separate, weaker property.";
     }
 
     // og:image — a 404 here breaks every share preview on Telegram,
@@ -658,13 +658,13 @@ Artisan::command('seo:check', function () {
     // actually shared. Silent failure: the tag renders fine either way.
     $ogImage = public_path('og-image.png');
     if (! is_file($ogImage)) {
-        $blockers[] = 'public/og-image.png is missing — og:image and twitter:image both 404.';
+        $blockers[] = 'public/og-image.png is missing, so og:image and twitter:image both 404.';
     }
 
     // Instant indexing. Search Console verification isn't checked here —
     // it's a DNS TXT record on the domain, invisible to the app.
     if (! config('services.seo.indexnow_key')) {
-        $warnings[] = 'INDEXNOW_KEY is unset — /{key}.txt route is not registered, so seo:indexnow cannot submit.';
+        $warnings[] = 'INDEXNOW_KEY is unset: /{key}.txt route is not registered, so seo:indexnow cannot submit.';
     }
 
     foreach ($blockers as $line) {
@@ -675,7 +675,7 @@ Artisan::command('seo:check', function () {
     }
 
     if (! $blockers && ! $warnings) {
-        $this->info("SEO pre-flight clean — serving {$appUrl}.");
+        $this->info("SEO pre-flight clean, serving {$appUrl}.");
 
         return 0;
     }

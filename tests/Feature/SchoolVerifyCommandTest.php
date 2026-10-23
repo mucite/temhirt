@@ -100,7 +100,7 @@ class SchoolVerifyCommandTest extends TestCase
 
         $this->artisan('school:verify', ['id' => $school->id])
             ->expectsOutput('Verified: Bole Primary')
-            ->expectsOutput('No principal phone on file — verification SMS not sent.')
+            ->expectsOutput('No principal phone on file. Verification SMS not sent.')
             ->assertSuccessful();
 
         $this->assertSame('verified', $school->fresh()->kyc_status);

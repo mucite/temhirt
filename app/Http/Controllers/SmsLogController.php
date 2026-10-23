@@ -358,7 +358,7 @@ class SmsLogController extends Controller
         $claimed = SmsMessage::where('id', $row->id)
             ->where('status', 'skipped')
             ->where('error_message', $row->error_message)
-            ->update(['error_message' => 'Message expired — resent as a new SMS']);
+            ->update(['error_message' => 'Message expired. Resent as a new SMS']);
         if ($claimed !== 1) {
             return back()->with('error', __('log.resend.notExpired'));
         }

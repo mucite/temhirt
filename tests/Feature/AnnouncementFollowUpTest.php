@@ -56,7 +56,7 @@ class AnnouncementFollowUpTest extends TestCase
         for ($i = 0; $i < $expired; $i++) {
             $rows[] = $this->smsRow(
                 $schoolId, $ann->id, 'skipped',
-                'Message expired before delivery — past its freshness window',
+                'Message expired before delivery, past its freshness window',
                 sprintf('+25191100060%d', $i),
             );
         }

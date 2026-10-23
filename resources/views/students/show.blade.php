@@ -379,7 +379,7 @@
     <x-card>
       <div class="flex flex-wrap gap-1.5">
         @foreach ($attendance as $a)
-          <div title="{{ ec_date($a->date, 'short') }} — {{ $a->status }}"
+          <div title="{{ ec_date($a->date, 'short') }} · {{ $a->status }}"
                class="w-8 h-8 rounded-md flex items-center justify-center text-sm font-medium
                       {{ $a->status === 'present' ? 'bg-[var(--color-success-bg)] text-[var(--color-success)]'
                        : ($a->status === 'late' ? 'bg-[var(--color-warning-bg)] text-[var(--color-warning)]'

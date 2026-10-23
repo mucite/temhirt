@@ -43,7 +43,7 @@
   @elseif ($justPaid && $justPaid->status === 'paid')
     <x-card class="mb-4 border-[var(--color-success)]/30 bg-[var(--color-success-bg)]">
       <div class="text-sm text-[var(--color-success)]">
-        ✓ Payment received — your school is active
+        ✓ Payment received. Your school is active
         @if ($justPaid->period_end)
           until <strong>{{ ec_date($justPaid->period_end, 'long') }}</strong>
         @endif.
@@ -51,7 +51,7 @@
     </x-card>
   @elseif ($justPaid && $justPaid->status === 'pending')
     <x-card class="mb-4">
-      <div class="text-sm text-[var(--color-ink-muted)]">Payment is processing — refresh in a minute.</div>
+      <div class="text-sm text-[var(--color-ink-muted)]">Payment is processing. Refresh in a minute.</div>
     </x-card>
   @endif
 

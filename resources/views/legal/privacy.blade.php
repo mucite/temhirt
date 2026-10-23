@@ -49,8 +49,8 @@
       <h2 class="font-serif text-xl text-[var(--color-ink)] mt-6">{{ __('legal.privacy.s3.title') }}</h2>
       <p>{{ __('legal.privacy.s3.body') }}</p>
       <ul class="list-disc pl-5 space-y-1.5 text-sm">
-        <li><strong>AfroMessage</strong> — {{ __('legal.privacy.s3.afromessage') }}</li>
-        <li><strong>Chapa</strong> — {{ __('legal.privacy.s3.chapa') }}</li>
+        <li><strong>AfroMessage</strong>: {{ __('legal.privacy.s3.afromessage') }}</li>
+        <li><strong>Chapa</strong>: {{ __('legal.privacy.s3.chapa') }}</li>
       </ul>
 
       <h2 class="font-serif text-xl text-[var(--color-ink)] mt-6">{{ __('legal.privacy.s4.title') }}</h2>
