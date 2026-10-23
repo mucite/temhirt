@@ -23,7 +23,7 @@
       <x-card padding="lg">
         <h1 class="font-serif text-2xl text-[var(--color-ink)] mb-1">{{ __('auth.verify.title') }}</h1>
         <p class="text-sm text-[var(--color-ink-muted)] mb-5">
-          {{ __('auth.verify.subtitle', ['phone' => $phone ?? '—']) }}
+          {{ __('auth.verify.subtitle', ['phone' => $phone ?? '-']) }}
         </p>
 
         @if (session('toast'))

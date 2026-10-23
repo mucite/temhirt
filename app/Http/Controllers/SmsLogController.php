@@ -376,7 +376,7 @@ class SmsLogController extends Controller
         }
 
         if ($result['deferred'] ?? false) {
-            return back()->with('toast', __('log.resend.queued', ['time' => $result['whenLabel'] ?? '—']));
+            return back()->with('toast', __('log.resend.queued', ['time' => $result['whenLabel'] ?? '-']));
         }
 
         return back()->with('toast', __('log.resend.queuedNow'));

@@ -284,7 +284,7 @@
           <div class="min-w-0 flex-1">
             <div class="text-[var(--color-ink)] tabular-nums">{{ number_format($s->amount) }} {{ $s->currency }}</div>
             <div class="text-sm text-[var(--color-ink-subtle)] mt-0.5">
-              {{ ec_date($s->created_at, 'short') ?: '—' }}
+              {{ ec_date($s->created_at, 'short') ?: '-' }}
               @if ($s->period_end)
                 · covers through {{ ec_date($s->period_end, 'short') }}
               @endif

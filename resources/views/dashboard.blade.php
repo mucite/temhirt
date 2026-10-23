@@ -127,7 +127,7 @@
       <div class="text-sm" style="color: {{ $tx }};">
         {{ __($msgKey, [
           'days'    => $b['daysLeft'] ?? 0,
-          'date'    => $b['expiresAt'] ? ec_date($b['expiresAt'], 'short') : '—',
+          'date'    => $b['expiresAt'] ? ec_date($b['expiresAt'], 'short') : '-',
           'used'    => number_format($b['monthlyUsed'] ?? 0),
           'cap'     => number_format($b['monthlyCap'] ?? 0),
           'percent' => $monthlyPct,

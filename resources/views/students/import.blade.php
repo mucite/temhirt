@@ -23,7 +23,7 @@
     $r = session('importResult');
     $created = (int) $r['created'];
     $skippedCount = (int) $r['skipped'];
-    $clsName = $r['class_name'] ?? '—';
+    $clsName = $r['class_name'] ?? '-';
     $clsId = $r['class_id'] ?? null;
     $allSkipped = $created === 0 && $skippedCount > 0;
   @endphp
@@ -104,7 +104,7 @@
 
 @php
   $defaultClassId   = $activeClass?->id ?? optional($classes->first())->id;
-  $defaultClassName = $activeClass?->name ?? optional($classes->first())->name ?? '—';
+  $defaultClassName = $activeClass?->name ?? optional($classes->first())->name ?? '-';
 @endphp
 
 <form id="import-form" method="POST" action="{{ route('students.import') }}" enctype="multipart/form-data" class="space-y-4"

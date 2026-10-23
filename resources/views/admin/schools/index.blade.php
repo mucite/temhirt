@@ -293,7 +293,7 @@
                 <span class="font-mono">{{ $s->license_number }}</span>
                 <span class="text-[var(--color-ink-faint)]">·</span>
               @endif
-              <span>{{ __($s->region ?? '—') }}{{ $s->city ? ' · '.AuthController::labelForCity($s->city) : '' }}</span>
+              <span>{{ __($s->region ?? '-') }}{{ $s->city ? ' · '.AuthController::labelForCity($s->city) : '' }}</span>
               <span class="text-[var(--color-ink-faint)]">·</span>
               <span class="tabular-nums">{{ __('admin.schools.list.studentCount', ['count' => number_format($s->student_count)]) }}</span>
               @if ($s->monthly_sms_used !== null)

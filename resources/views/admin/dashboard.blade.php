@@ -215,7 +215,7 @@
           $preLaunch = $revenueMonthGross == 0 && $smsThisMonthAll == 0;
         @endphp
         @if ($preLaunch)
-          <div class="font-serif text-2xl tabular-nums leading-none text-[var(--color-ink-faint)]">—</div>
+          <div class="font-serif text-2xl tabular-nums leading-none text-[var(--color-ink-faint)]">-</div>
           <div class="text-xs text-[var(--color-ink-muted)] mt-1.5">{{ __('admin.dashboard.netMargin.preLaunch') }}</div>
         @else
           <div class="font-serif text-2xl tabular-nums leading-none {{ $netMarginMonth >= 0 ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]' }}">{{ $etb($netMarginMonth) }} <span class="text-sm text-[var(--color-ink-muted)]">ETB</span></div>
@@ -423,7 +423,7 @@
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0 flex-1">
                 <div class="font-serif text-sm text-[var(--color-ink)] truncate">{{ $s->name }}</div>
-                <div class="text-xs text-[var(--color-ink-subtle)]">{{ ec_date($s->created_at, 'short') }} · {{ __($s->region ?? '—') }}</div>
+                <div class="text-xs text-[var(--color-ink-subtle)]">{{ ec_date($s->created_at, 'short') }} · {{ __($s->region ?? '-') }}</div>
               </div>
               <x-badge :variant="$variant" class="shrink-0">{{ __('admin.schools.kyc.'.$s->kyc_status) }}</x-badge>
             </div>
@@ -445,7 +445,7 @@
                     hover:border-[var(--color-ink-faint)] transition-colors">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0 flex-1">
-                <div class="font-serif text-sm text-[var(--color-ink)] truncate">{{ $p->school->name ?? '—' }}</div>
+                <div class="font-serif text-sm text-[var(--color-ink)] truncate">{{ $p->school->name ?? '-' }}</div>
                 <div class="text-xs text-[var(--color-ink-subtle)]">{{ ec_date($p->paid_at ?? $p->created_at, 'short') }}</div>
               </div>
               <div class="font-serif text-sm tabular-nums text-[var(--color-success)] shrink-0">{{ number_format($p->amount) }} {{ $p->currency }}</div>

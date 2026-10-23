@@ -507,7 +507,7 @@
          open: {{ $editAutoOpen ? 'true' : 'false' }},
          lang: '{{ old('parent_language', $profile->parent_language ?? 'am') }}',
          classId: '{{ old('class_id', $profile->class_id) }}',
-         className: @js($availableClasses->firstWhere('id', $profile->class_id)?->name ?? ($profile->class_->name ?? '—')),
+         className: @js($availableClasses->firstWhere('id', $profile->class_id)?->name ?? ($profile->class_->name ?? '-')),
          classOpen: false,
        }"
        {{-- $nextTick + double rAF: the open transition runs for ~150ms,

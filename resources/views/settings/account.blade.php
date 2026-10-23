@@ -40,7 +40,7 @@
       </div>
       <div>
         <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('common.phone') }}</label>
-        <div class="text-sm text-[var(--color-ink)] py-2 font-mono">{{ $me->phone ?? '—' }}</div>
+        <div class="text-sm text-[var(--color-ink)] py-2 font-mono">{{ $me->phone ?? '-' }}</div>
       </div>
       <div class="text-sm text-[var(--color-ink-subtle)]">{{ __('set.account.identityLocked') }}</div>
     @endif

@@ -62,15 +62,15 @@
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
     <div>
       <div class="text-xs text-[var(--color-ink-subtle)] mb-0.5">{{ __('auth.signup.licenseNumber') }}</div>
-      <div class="font-mono text-sm text-[var(--color-ink)]">{{ $school->license_number ?? '—' }}</div>
+      <div class="font-mono text-sm text-[var(--color-ink)]">{{ $school->license_number ?? '-' }}</div>
     </div>
     <div>
       <div class="text-xs text-[var(--color-ink-subtle)] mb-0.5">{{ __('auth.signup.region') }} · {{ __('auth.signup.city') }}</div>
-      <div class="text-sm text-[var(--color-ink)]">{{ __($school->region ?? '—') }} · {{ AuthController::labelForCity($school->city) ?? '—' }}</div>
+      <div class="text-sm text-[var(--color-ink)]">{{ __($school->region ?? '-') }} · {{ AuthController::labelForCity($school->city) ?? '-' }}</div>
     </div>
     <div>
       <div class="text-xs text-[var(--color-ink-subtle)] mb-0.5">{{ __('auth.signup.schoolPhone') }}</div>
-      <div class="font-mono tabular-nums text-sm text-[var(--color-ink)]">{{ $school->phone ?? '—' }}</div>
+      <div class="font-mono tabular-nums text-sm text-[var(--color-ink)]">{{ $school->phone ?? '-' }}</div>
     </div>
     <div>
       <div class="text-xs text-[var(--color-ink-subtle)] mb-0.5">{{ __('admin.schools.created') }}</div>
@@ -512,7 +512,7 @@
               @endif
             </div>
             <div class="text-xs text-[var(--color-ink-subtle)] shrink-0 tabular-nums">
-              {{ optional($a->admin)->name ?? '—' }} · {{ ec_date($a->created_at, 'date_time') }}
+              {{ optional($a->admin)->name ?? '-' }} · {{ ec_date($a->created_at, 'date_time') }}
             </div>
           </div>
         </li>

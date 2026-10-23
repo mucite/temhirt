@@ -348,10 +348,10 @@ Artisan::command('school:list-pending', function () {
             $s->id,
             $s->name,
             trim(($s->region ?? '?').' · '.($s->city ?? '?')),
-            $s->license_number ?? '—',
+            $s->license_number ?? '-',
             $s->phone,
-            $s->school_type ?? '—',
-            optional($s->created_at)->format('Y-m-d') ?? '—',
+            $s->school_type ?? '-',
+            optional($s->created_at)->format('Y-m-d') ?? '-',
         ])->all()
     );
 })->purpose('List schools awaiting KYC review');

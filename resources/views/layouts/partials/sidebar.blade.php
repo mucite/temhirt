@@ -63,7 +63,7 @@
     >
       <div class="min-w-0 flex-1 text-left">
         <div class="font-serif text-base text-[var(--color-ink)] leading-tight truncate">
-          {{ $activeClass->name ?? '—' }}
+          {{ $activeClass->name ?? '-' }}
         </div>
         @if ($activeClass?->grade_level)
           <div class="text-sm text-[var(--color-ink-subtle)] mt-0.5">

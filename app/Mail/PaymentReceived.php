@@ -52,7 +52,7 @@ class PaymentReceived extends BrandedMail
         if ($sub->period_end) {
             $rows['Paid until'] = $sub->period_end->timezone($addis)->format('j M Y');
         }
-        $rows['Chapa ref'] = $sub->provider_ref ?? '—';
+        $rows['Chapa ref'] = $sub->provider_ref ?? '-';
         $rows['Transaction'] = $sub->id;
 
         return [

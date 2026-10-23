@@ -112,7 +112,7 @@
   <div class="flex items-center justify-between gap-3 flex-wrap">
     <div class="text-sm">
       <span class="text-[var(--color-ink-muted)]">{{ __('set.classes.preview') }}:</span>
-      <span class="font-serif text-[var(--color-ink)]" x-text="className || '—'"></span>
+      <span class="font-serif text-[var(--color-ink)]" x-text="className || '-'"></span>
       <div x-show="exists" style="display: none" class="text-[var(--color-danger)] mt-1">
         {{ __('set.classes.duplicateHint') }}
       </div>

@@ -174,9 +174,9 @@
       <div class="space-y-1.5">
         @foreach ($recentSessions as $s)
           <div class="flex items-baseline gap-3 text-xs">
-            <span class="text-[var(--color-ink)]">{{ $s->user?->name ?? '—' }}</span>
-            <span class="text-[var(--color-ink-faint)]">{{ $s->user?->role ?? '—' }}</span>
-            <span class="text-[var(--color-ink-faint)] font-mono">{{ $s->user?->phone ?? '—' }}</span>
+            <span class="text-[var(--color-ink)]">{{ $s->user?->name ?? '-' }}</span>
+            <span class="text-[var(--color-ink-faint)]">{{ $s->user?->role ?? '-' }}</span>
+            <span class="text-[var(--color-ink-faint)] font-mono">{{ $s->user?->phone ?? '-' }}</span>
             <span class="ml-auto text-[var(--color-ink-muted)]">
               @if ($s->last_activity_at)
                 {{ __('admin.schools.debug.lastActivity') }} {{ $s->last_activity_at->diffForHumans() }}
@@ -225,7 +225,7 @@
         @foreach ($adminActions as $a)
           <div class="flex items-baseline gap-3 text-xs">
             <span class="font-mono text-[var(--color-ink)]">{{ $a->action }}</span>
-            <span class="text-[var(--color-ink-faint)]">{{ $a->admin?->name ?? '—' }}</span>
+            <span class="text-[var(--color-ink-faint)]">{{ $a->admin?->name ?? '-' }}</span>
             <span class="ml-auto text-[var(--color-ink-muted)]">{{ $a->created_at->diffForHumans() }}</span>
           </div>
           @if ($a->reason)

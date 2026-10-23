@@ -241,7 +241,7 @@
             $defaultClass = $activeClass ?: $classes->first();
           @endphp
           <div class="relative"
-               x-data="{ classId: '{{ $defaultClass?->id }}', className: @js($defaultClass?->name ?? '—'), classOpen: false }"
+               x-data="{ classId: '{{ $defaultClass?->id }}', className: @js($defaultClass?->name ?? '-'), classOpen: false }"
                @click.outside="classOpen = false">
             <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('stu.field.class') }}</label>
             <input type="hidden" name="class_id" :value="classId">
