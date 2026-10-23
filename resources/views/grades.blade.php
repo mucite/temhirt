@@ -4,10 +4,7 @@
 <header class="mb-6">
   <div class="text-sm text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.grades') }}</div>
   <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('grades.title') }}</h1>
-  <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('grades.subtitle') }}</p>
 </header>
-
-  <x-delivery-window-hint />
 
 @if ($students->isEmpty())
   <x-card padding="lg">
@@ -36,22 +33,13 @@
        targets a route teachers can't open (403). For teachers the school's
        defaults already drive their grade form correctly, so the nudge
        isn't actionable. --}}
+  {{-- Kept to one quiet line (not a card) so it doesn't compete with
+       the grade form, which is the page's job. --}}
   @if (! $hasCustomSubjects && $me->isPrincipal())
-    <x-card class="mb-4 bg-[var(--color-accent-soft)]/40 border-[var(--color-accent)]/20">
-      <div class="flex items-start gap-3">
-        <div class="w-8 h-8 rounded-[var(--radius-sm)] bg-[var(--color-accent-soft)] text-[var(--color-accent)] flex items-center justify-center shrink-0">
-          <x-icon name="award" class="w-4 h-4" />
-        </div>
-        <div class="flex-1 min-w-0">
-          <div class="text-sm font-medium text-[var(--color-ink)]">{{ __('grades.subjects.usingDefaults') }}</div>
-          <a href="{{ route('settings.subjects') }}"
-             class="inline-flex items-center gap-1.5 mt-1.5 text-sm text-[var(--color-accent)] hover:underline">
-            <x-icon name="arrow-right" class="w-4 h-4" />
-            {{ __('grades.subjects.manageLink') }}
-          </a>
-        </div>
-      </div>
-    </x-card>
+    <p class="mb-4 text-sm text-[var(--color-ink-muted)]">
+      {{ __('grades.subjects.usingDefaults') }}
+      <a href="{{ route('settings.subjects') }}" class="text-[var(--color-accent-text)] underline ml-1">{{ __('grades.subjects.manageLink') }}</a>
+    </p>
   @endif
   {{-- Server-side validation errors. Pre-fix, a submission that didn't
        satisfy `grades: required|array|min:1` (e.g. user mashed submit
@@ -83,7 +71,7 @@
 
       <template x-if="picked">
         <div class="flex items-center gap-3 p-3 bg-[var(--color-accent-soft)] border border-[var(--color-accent)] rounded-[var(--radius-md)]">
-          <div class="w-9 h-9 rounded-full bg-white text-[var(--color-accent)] flex items-center justify-center font-semibold"
+          <div class="w-9 h-9 rounded-full bg-white text-[var(--color-accent-text)] flex items-center justify-center font-semibold"
                x-text="picked.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase()"></div>
           <div class="flex-1">
             <div class="font-serif text-base text-[var(--color-ink)]" x-text="picked.name"></div>
@@ -107,7 +95,7 @@
             <template x-for="s in students.filter(x => !search || x.name.toLowerCase().includes(search.toLowerCase()))" :key="s.id">
               <button type="button" @click="picked = s; rows = [{ subject: (subjectsByClass[s.classId] || [''])[0] || '', score: '', max: '100' }]"
                       class="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-[var(--color-elevated)]">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold bg-[#E0EAFB] text-[#1F3F73]"
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]"
                      x-text="s.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase()"></div>
                 <div class="flex-1 min-w-0">
                   <div class="text-sm text-[var(--color-ink)] truncate" x-text="s.name"></div>
@@ -138,10 +126,7 @@
         <input type="hidden" name="grades"     x-ref="gradesField">
 
         <x-card padding="lg" class="mb-4">
-          <div class="flex items-baseline justify-between mb-3 flex-wrap gap-2">
-            <div class="font-serif text-base text-[var(--color-ink)]">{{ __('grades.step2.title') }}</div>
-            <div class="text-sm text-[var(--color-ink-subtle)]">{{ __('grades.step2.hint') }}</div>
-          </div>
+          <div class="font-serif text-base text-[var(--color-ink)] mb-3">{{ __('grades.step2.title') }}</div>
 
           <div class="space-y-2">
             <template x-for="(r, i) in rows" :key="i">
@@ -172,7 +157,7 @@
                     <template x-for="s in (subjectsByClass[picked?.classId] || [])" :key="s">
                       <button type="button"
                               @click="r.subject = s; openSubjectIdx = null"
-                              :class="r.subject === s ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]' : 'text-[var(--color-ink)] hover:bg-[var(--color-elevated)]'"
+                              :class="r.subject === s ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'text-[var(--color-ink)] hover:bg-[var(--color-elevated)]'"
                               class="w-full text-left px-3.5 py-3 text-sm flex items-center justify-between gap-2 transition-colors">
                         <span x-text="s"></span>
                         <x-icon name="check" class="w-4 h-4 shrink-0" x-show="r.subject === s" />
@@ -229,6 +214,10 @@
              rows or a 150/100 row submitted silently and either
              reset the form (0 rows) or sent inflated grades (over-max).
              Server still re-validates as the source of truth. --}}
+        {{-- Outside SMS hours: say when the SMS goes out, right above
+             the button that triggers it. Renders nothing otherwise. --}}
+        <x-delivery-window-hint />
+
         @php $validJs = "rows.filter(r => r.subject && r.score !== '' && Number(r.score) >= 0 && Number(r.score) <= Number(r.max) && Number(r.max) > 0).length"; @endphp
         <div class="flex items-center justify-end gap-3 flex-wrap">
           <span x-show="rows.some(r => r.score !== '' && Number(r.score) > Number(r.max))"
@@ -236,7 +225,7 @@
             {{ __('grades.error.scoreOverMaxInline') }}
           </span>
           <x-button type="submit" size="lg" x-bind:disabled="{{ $validJs }} === 0">
-            <span x-text="{{ $validJs }} === 1 ? '{{ __('grades.cta.single') }}' : `{{ __('grades.cta.bundled', ['count' => '__N__']) }}`.replace('__N__', {{ $validJs }})"></span>
+            <span x-text="{{ $validJs }} <= 1 ? '{{ __('grades.cta.single') }}' : `{{ __('grades.cta.bundled', ['count' => '__N__']) }}`.replace('__N__', {{ $validJs }})"></span>
           </x-button>
         </div>
       </form>

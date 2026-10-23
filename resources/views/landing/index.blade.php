@@ -31,8 +31,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F7F9FC" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0A0A0A" media="(prefers-color-scheme: dark)">
 
   {{-- Apply dark mode before paint to avoid flash --}}
   <script>
@@ -86,7 +86,7 @@
        that face alongside the CSS instead of after it. Amharic headlines
        render in a system Ethiopic font, so /am skips the preload. --}}
   @unless ($isAm)
-    <link rel="preload" href="/fonts/lora-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/barlow-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
   @endunless
   @vite(['resources/css/app.css', 'resources/js/app.js'])
 
@@ -233,8 +233,8 @@
       <a href="{{ url('/') }}" class="flex items-center gap-2.5 group">
         <div class="w-8 h-8 rounded-[var(--radius-sm)] flex items-center justify-center
                     font-serif text-lg text-white transition-transform group-hover:scale-105"
-             style="background: var(--color-accent)">
-          <span style="color: var(--color-brand-gold)">ት</span>
+             style="background: #000">
+          <span class="text-white">ት</span>
         </div>
         {{-- "by Easymaz" drops below sm: at 375px it pushed the nav buttons
              onto two lines. --}}
@@ -278,15 +278,16 @@
 
       {{-- Headline column --}}
       <div class="lg:col-span-7">
-        <div class="inline-flex items-center gap-2 text-xs sm:text-sm font-mono uppercase tracking-wider
+        <div class="inline-flex items-center gap-2 text-xs sm:text-sm font-serif uppercase tracking-wider
                     text-[var(--color-ink-subtle)] mb-5">
           <span class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--color-success)]"></span>
           {{ __('landing.hero.eyebrow') }}
         </div>
 
-        <h1 class="editorial-h1 text-4xl sm:text-5xl text-[var(--color-ink)] mb-6 text-balance">
+        {{-- Uppercase, lut.fi style. Ge'ez has no case, so /am is unchanged. --}}
+        <h1 class="editorial-h1 uppercase text-4xl sm:text-5xl text-[var(--color-ink)] mb-6 text-balance">
           {{ __('landing.hero.headline.line1') }}
-          <span class="text-[var(--color-accent)] block">{{ __('landing.hero.headline.line2') }}</span>
+          <span class="text-[var(--color-accent-text)] block">{{ __('landing.hero.headline.line2') }}</span>
         </h1>
 
         <p class="text-base sm:text-lg text-[var(--color-ink-muted)] max-w-xl leading-relaxed mb-8">
@@ -317,7 +318,7 @@
           <div class="absolute -inset-4 bg-gradient-to-br from-[var(--color-accent-soft)] to-transparent rounded-[3rem] blur-2xl opacity-60" aria-hidden="true"></div>
           <div class="relative bg-[var(--color-surface)] border border-[var(--color-border)]
                       rounded-[2rem] shadow-[var(--shadow-lg)] p-5 sm:p-6">
-            <div class="flex items-center justify-between text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+            <div class="flex items-center justify-between text-sm font-serif uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
               <span>{{ __('landing.preview.from', ['name' => 'BOLE PRIMARY']) }}</span>
               <span class="tabular-nums">{{ __('landing.preview.time') }}</span>
             </div>
@@ -367,7 +368,7 @@
   {{-- ── Features — three deep-dives, alternating layout ──── --}}
   <section id="features" class="max-w-6xl mx-auto px-6 py-16 sm:py-24">
     <div class="max-w-2xl mb-16">
-      <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+      <div class="text-sm font-serif uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.features.eyebrow') }}
       </div>
       <h2 class="font-serif text-3xl sm:text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.features.title') }}</h2>
@@ -377,23 +378,23 @@
            with the page's own title as anchor, is what tells a crawler
            which page answers which query. --}}
       <a href="{{ $isAm ? route('topic.school-management-system-ethiopia.am') : route('topic.school-management-system-ethiopia') }}"
-         class="inline-block mt-4 text-sm text-[var(--color-accent)] hover:underline">{{ __('topic.mgmt.h1') }} →</a>
+         class="inline-block mt-4 text-sm text-[var(--color-accent-text)] hover:underline">{{ __('topic.mgmt.h1') }} →</a>
     </div>
 
     {{-- Block 1: Attendance --}}
     <div class="grid lg:grid-cols-12 gap-10 items-center mb-24">
       <div class="lg:col-span-5">
-        <div class="inline-flex w-11 h-11 rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] text-[var(--color-accent)] items-center justify-center mb-4">
+        <div class="inline-flex w-11 h-11 rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] items-center justify-center mb-4">
           <x-icon name="check" class="w-5 h-5" />
         </div>
         <h3 class="font-serif text-2xl text-[var(--color-ink)] mb-3">{{ __('landing.feat.attendance.title') }}</h3>
         <p class="text-[var(--color-ink-muted)] leading-relaxed">{{ __('landing.feat.attendance.desc') }}</p>
         <a href="{{ $isAm ? route('topic.student-attendance-system-ethiopia.am') : route('topic.student-attendance-system-ethiopia') }}"
-           class="inline-block mt-3 text-sm text-[var(--color-accent)] hover:underline">{{ __('topic.att.h1') }} →</a>
+           class="inline-block mt-3 text-sm text-[var(--color-accent-text)] hover:underline">{{ __('topic.att.h1') }} →</a>
       </div>
       <div class="lg:col-span-7">
         <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] p-5 shadow-sm">
-          <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+          <div class="text-sm font-serif uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
             {{ __('landing.demo.attendance.heading') }}
           </div>
           @foreach ([
@@ -425,7 +426,7 @@
     {{-- Block 2: Grades — flipped layout --}}
     <div class="grid lg:grid-cols-12 gap-10 items-center mb-24">
       <div class="lg:col-span-7 lg:order-2">
-        <div class="inline-flex w-11 h-11 rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] text-[var(--color-accent)] items-center justify-center mb-4">
+        <div class="inline-flex w-11 h-11 rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] items-center justify-center mb-4">
           <x-icon name="award" class="w-5 h-5" />
         </div>
         <h3 class="font-serif text-2xl text-[var(--color-ink)] mb-3">{{ __('landing.feat.grades.title') }}</h3>
@@ -446,7 +447,7 @@
     {{-- Block 3: Announcements --}}
     <div class="grid lg:grid-cols-12 gap-10 items-center">
       <div class="lg:col-span-5">
-        <div class="inline-flex w-11 h-11 rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] text-[var(--color-accent)] items-center justify-center mb-4">
+        <div class="inline-flex w-11 h-11 rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] items-center justify-center mb-4">
           <x-icon name="megaphone" class="w-5 h-5" />
         </div>
         <h3 class="font-serif text-2xl text-[var(--color-ink)] mb-3">{{ __('landing.feat.announce.title') }}</h3>
@@ -456,11 +457,11 @@
         <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] p-5 shadow-sm">
           <div class="grid grid-cols-2 gap-3 mb-4">
             <div class="bg-[var(--color-elevated)] rounded-[var(--radius-md)] p-3">
-              <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('landing.demo.announce.date') }}</div>
+              <div class="text-sm font-serif uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('landing.demo.announce.date') }}</div>
               <div class="font-serif text-base text-[var(--color-ink)]">{{ __('landing.demo.announce.dateValue') }}</div>
             </div>
             <div class="bg-[var(--color-elevated)] rounded-[var(--radius-md)] p-3">
-              <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('landing.demo.announce.audience') }}</div>
+              <div class="text-sm font-serif uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('landing.demo.announce.audience') }}</div>
               <div class="font-serif text-base text-[var(--color-ink)]">{{ __('landing.demo.announce.audienceValue') }}</div>
             </div>
           </div>
@@ -479,10 +480,12 @@
     </div>
   </section>
 
-  {{-- ── Quiet feature row — three secondary capabilities ──── --}}
+  {{-- ── Quiet feature row — secondary capabilities ──────────
+       Per-parent language used to be a third item here; the trust strip
+       and FAQ already say it, so it was dropped. --}}
   <section class="border-y border-[var(--color-border)] bg-[var(--color-elevated)]/30">
-    <div class="max-w-5xl mx-auto px-6 py-14 grid sm:grid-cols-3 gap-8">
-      @foreach (['fees', 'lang', 'roster'] as $key)
+    <div class="max-w-3xl mx-auto px-6 py-14 grid sm:grid-cols-2 gap-8">
+      @foreach (['fees', 'roster'] as $key)
         <div>
           <div class="font-serif text-lg text-[var(--color-ink)] mb-2">{{ __("landing.feat.{$key}.title") }}</div>
           <p class="text-sm text-[var(--color-ink-muted)] leading-relaxed">{{ __("landing.feat.{$key}.desc") }}</p>
@@ -501,7 +504,7 @@
        as a defined panel instead of loose text on the page bg. --}}
   <section id="how" class="max-w-3xl mx-auto px-6 py-16 sm:py-24">
     <div class="text-center mb-12">
-      <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+      <div class="text-sm font-serif uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.how.eyebrow') }}
       </div>
       <h2 class="font-serif text-3xl sm:text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.how.title') }}</h2>
@@ -537,11 +540,12 @@
        palette here to keep the visual identity tight. --}}
   <section id="roles" class="max-w-6xl mx-auto px-6 py-16 sm:py-24">
     <div class="text-center max-w-2xl mx-auto mb-12">
-      <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+      <div class="text-sm font-serif uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.roles.eyebrow') }}
       </div>
+      {{-- No subtitle: it restated the three cadence badges below word
+           for word. --}}
       <h2 class="font-serif text-3xl sm:text-4xl text-[var(--color-ink)] leading-tight">{{ __('landing.roles.title') }}</h2>
-      <p class="text-[var(--color-ink-muted)] mt-4 leading-relaxed">{{ __('landing.roles.subtitle') }}</p>
     </div>
 
     @php
@@ -552,9 +556,11 @@
       // header — mirrors the "Free demo at your school" badge that sits
       // alongside SCHOOL PASS. Decorative icon backdrops, doubled
       // separators, and the heavier checkmark bubble have been
-      // stripped out to match the school-pass restraint.
+      // stripped out to match the school-pass restraint. Bullets are
+      // titles only: their descriptions restated the five steps above
+      // and the feature blocks, so the card is now a quick scan.
       $roles = [
-        ['key' => 'principal', 'badge' => 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'],
+        ['key' => 'principal', 'badge' => 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]'],
         ['key' => 'teachers',  'badge' => 'bg-[var(--color-elevated)] text-[var(--color-ink-muted)]'],
         ['key' => 'parents',   'badge' => 'bg-[var(--color-success-bg)] text-[var(--color-success)]'],
       ];
@@ -569,7 +575,7 @@
                serif name underneath — same shape as the pricing card's
                (LABEL · BADGE) → big number layout. --}}
           <div class="flex items-baseline justify-between gap-3">
-            <div class="font-mono text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] truncate">
+            <div class="font-serif text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] truncate">
               {{ __("landing.roles.{$role['key']}.am") }}
             </div>
             <div class="text-sm uppercase tracking-wider {{ $role['badge'] }} px-2 py-0.5 rounded-full whitespace-nowrap">
@@ -580,14 +586,11 @@
             {{ __("landing.roles.{$role['key']}.name") }}
           </div>
 
-          <div class="border-t border-[var(--color-border)] pt-5 space-y-4">
+          <div class="border-t border-[var(--color-border)] pt-5 space-y-3">
             @for ($i = 1; $i <= 3; $i++)
               <div class="flex items-start gap-2.5 text-sm text-[var(--color-ink)]">
                 <span class="text-[var(--color-success)] flex-shrink-0 mt-0.5">✓</span>
-                <div class="flex-1 min-w-0">
-                  <div class="font-medium leading-snug">{{ __("landing.roles.{$role['key']}.b{$i}.title") }}</div>
-                  <div class="text-sm text-[var(--color-ink-muted)] mt-1 leading-relaxed">{{ __("landing.roles.{$role['key']}.b{$i}.desc") }}</div>
-                </div>
+                <span class="flex-1 min-w-0 font-medium leading-snug">{{ __("landing.roles.{$role['key']}.b{$i}.title") }}</span>
               </div>
             @endfor
           </div>
@@ -599,16 +602,18 @@
   {{-- ── Pricing — single confident card ───────────────────── --}}
   <section id="pricing" class="bg-[var(--color-elevated)]/30 border-y border-[var(--color-border)]">
     <div class="max-w-3xl mx-auto px-6 py-16 sm:py-24 text-center">
-      <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+      <div class="text-sm font-serif uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.pricing.eyebrow') }}
       </div>
       <h2 class="font-serif text-3xl sm:text-4xl text-[var(--color-ink)] leading-tight mb-4">{{ __('landing.pricing.title') }}</h2>
       <p class="text-[var(--color-ink-muted)] mb-10 max-w-xl mx-auto">{{ __('landing.pricing.subtitle') }}</p>
 
       <div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] p-8 max-w-md mx-auto text-left shadow-sm">
-        <div class="flex items-baseline justify-between mb-1">
-          <div class="font-mono text-sm uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('landing.pricing.label') }}</div>
-          <div class="text-sm uppercase tracking-wider text-[var(--color-success)] bg-[var(--color-success-bg)] px-2 py-0.5 rounded-full">
+        {{-- Wraps as a unit: on a phone the badge drops under the label
+             instead of both breaking mid-phrase. --}}
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <div class="font-serif text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] whitespace-nowrap">{{ __('landing.pricing.label') }}</div>
+          <div class="text-sm uppercase tracking-wider text-[var(--color-success)] bg-[var(--color-success-bg)] px-2 py-0.5 rounded-full whitespace-nowrap">
             {{ __('landing.pricing.badge') }}
           </div>
         </div>
@@ -640,7 +645,7 @@
   {{-- ── FAQ ────────────────────────────────────────────────── --}}
   <section id="faq" class="max-w-3xl mx-auto px-6 py-16 sm:py-24">
     <div class="text-center mb-12">
-      <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
+      <div class="text-sm font-serif uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
         {{ __('landing.faq.eyebrow') }}
       </div>
       <h2 class="font-serif text-3xl sm:text-4xl text-[var(--color-ink)]">{{ __('landing.faq.title') }}</h2>
@@ -663,7 +668,7 @@
     <div class="text-center mt-10 text-sm text-[var(--color-ink-muted)]">
       {{ __('landing.faq.more') }}
       @if ($supportEmail)
-        <a href="mailto:{{ $supportEmail }}" class="text-[var(--color-accent)] hover:underline">{{ $supportEmail }}</a>
+        <a href="mailto:{{ $supportEmail }}" class="text-[var(--color-accent-text)] hover:underline">{{ $supportEmail }}</a>
       @endif
     </div>
   </section>
@@ -687,8 +692,8 @@
     <div class="max-w-6xl mx-auto px-6 py-10 grid sm:grid-cols-2 gap-6 items-center">
       <div class="flex items-center gap-2.5">
         <div class="w-7 h-7 rounded-[var(--radius-sm)] flex items-center justify-center
-                    font-serif text-base text-white" style="background: var(--color-accent)">
-          <span style="color: var(--color-brand-gold)">ት</span>
+                    font-serif text-base text-white" style="background: #000">
+          <span class="text-white">ት</span>
         </div>
         <div>
           <x-brand class="font-serif text-sm text-[var(--color-ink)]" />

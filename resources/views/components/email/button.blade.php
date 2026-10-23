@@ -6,7 +6,7 @@
 @props(['url'])
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;">
   <tr>
-    <td align="center" bgcolor="#1F3F73" style="border-radius:8px;">
+    <td align="center" bgcolor="#000000" style="border-radius:0;">
       <a href="{{ $url }}" target="_blank" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:8px;">{{ $slot }} &rarr;</a>
     </td>
   </tr>

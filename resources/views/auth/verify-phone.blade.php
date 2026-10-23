@@ -14,10 +14,10 @@
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
   @include("layouts.partials.guest-lang-toggle")
-  <div class="min-h-screen flex items-center justify-center p-6">
+  <div class="min-h-screen flex items-center justify-center p-6 pt-20 sm:pt-6">
     <div class="w-full max-w-md">
       <div class="text-center mb-8">
-        <x-brand class="font-serif text-2xl text-[var(--color-ink)] block" />
+        @include("layouts.partials.guest-home-link")
       </div>
 
       <x-card padding="lg">
@@ -60,7 +60,7 @@
             @csrf
             <button type="submit"
                     x-bind:disabled="resending"
-                    class="text-[var(--color-accent)] hover:underline disabled:opacity-60 disabled:cursor-wait">
+                    class="text-[var(--color-accent-text)] hover:underline disabled:opacity-60 disabled:cursor-wait">
               <span x-show="!resending">{{ __('auth.verify.resend') }}</span>
               <span x-show="resending" class="inline-flex items-center gap-1.5" style="display:none">
                 <x-icon name="spinner" class="w-4 h-4 animate-spin" />
@@ -76,10 +76,6 @@
           </form>
         </div>
       </x-card>
-
-      <p class="text-sm text-[var(--color-ink-subtle)] text-center mt-6">
-        {{ __('auth.verify.fineprint') }}
-      </p>
     </div>
   </div>
 </body>

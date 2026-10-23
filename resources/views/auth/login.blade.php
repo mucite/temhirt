@@ -4,8 +4,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F7F9FC" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0A0A0A" media="(prefers-color-scheme: dark)">
   @php
     $pageTitle = __('auth.login.title').' · Temhirt by Easymaz';
     $pageDescription = __('auth.login.meta.description');
@@ -32,10 +32,10 @@
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
   @include("layouts.partials.guest-lang-toggle")
-  <div class="min-h-screen flex items-center justify-center p-6">
+  <div class="min-h-screen flex items-center justify-center p-6 pt-20 sm:pt-6">
     <div class="w-full max-w-md">
       <div class="text-center mb-10">
-        <x-brand class="font-serif text-2xl text-[var(--color-ink)] block" />
+        @include("layouts.partials.guest-home-link")
       </div>
 
       <x-card padding="lg">
@@ -82,7 +82,7 @@
 
           <div class="text-center">
             <a href="{{ route('password.request') }}"
-               class="font-sans text-sm text-[var(--color-ink-subtle)] hover:text-[var(--color-accent)] hover:underline">
+               class="font-sans text-sm text-[var(--color-ink-subtle)] hover:text-[var(--color-accent-text)] hover:underline">
               {{ __('auth.login.forgot') }}
             </a>
           </div>
@@ -92,7 +92,7 @@
       <p class="font-sans text-sm text-[var(--color-ink-muted)] text-center mt-6">
         {{ __('auth.login.noAccount') }}
         <a href="{{ route('register') }}"
-           class="text-[var(--color-accent)] hover:underline font-medium">
+           class="text-[var(--color-accent-text)] hover:underline font-medium">
           {{ __('btn.signUp') }}
         </a>
       </p>

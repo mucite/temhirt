@@ -38,8 +38,7 @@
 </div>
 
 <header class="mb-6">
-  <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('ann.compose.title') }}</h1>
-  <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('ann.compose.subtitle') }}</p>
+  <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ $isEditing ? __('ann.edit.title') : __('ann.compose.title') }}</h1>
 </header>
 
 @if (isset($followUpSource) && $followUpSource)
@@ -62,14 +61,14 @@
       </div>
     </div>
     <a href="{{ route('sms-log') }}?related={{ $followUpSource->id }}&reason=expired"
-       class="text-sm text-[var(--color-accent)] hover:underline shrink-0">
+       class="text-sm text-[var(--color-accent-text)] hover:underline shrink-0">
       {{ __('ann.compose.followUp.viewExpired') }} →
     </a>
   </div>
 @endif
 
-  <x-delivery-window-hint />
-
+{{-- No <x-delivery-window-hint /> here: nothing is sent from this page.
+     The hint shows once, on the review page, right above Send. --}}
 @if (! $canBroadcastSchoolWide && $classes->isEmpty())
   <x-card padding="lg">
     <div class="text-center py-8 max-w-md mx-auto">
@@ -144,9 +143,6 @@
         :ec-months="$ecMonths"
         :ec-years="$ecYears"
       />
-      <div x-show="needsDate" class="text-sm text-[var(--color-ink-subtle)]">
-        {{ __('ann.compose.dateHint') }}
-      </div>
     </div>
   </x-card>
 

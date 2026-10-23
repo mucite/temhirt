@@ -25,7 +25,7 @@
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
   @include("layouts.partials.guest-lang-toggle")
   <main class="max-w-2xl mx-auto p-6 py-12">
-    <a href="/" class="text-sm text-[var(--color-accent)] hover:underline">← {{ __('common.appName') }}</a>
+    <a href="/" class="text-sm text-[var(--color-accent-text)] hover:underline">← {{ __('common.appName') }}</a>
     <header class="mt-6 mb-8">
       <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('legal.terms.title') }}</h1>
       <p class="text-sm text-[var(--color-ink-subtle)] mt-2">{{ __('legal.lastUpdated', ['date' => '2026-04-25']) }}</p>

@@ -20,9 +20,10 @@
   $variantClasses = match($variant) {
     'secondary' => 'bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-ink)] hover:bg-[var(--color-elevated)] hover:border-[var(--color-ink-faint)]',
     'ghost'     => 'bg-transparent text-[var(--color-ink-muted)] hover:bg-[var(--color-elevated)] hover:text-[var(--color-ink)]',
-    'danger'    => 'bg-[var(--color-danger)] text-white hover:opacity-90 shadow-sm',
+    'danger'    => 'bg-[var(--color-danger)] text-white hover:opacity-90',
     'accent'    => 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] hover:brightness-95',
-    default     => 'bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)] shadow-sm',
+    // lut.fi primary: black, turns green on hover.
+    default     => 'bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)]',
   };
 
   // Heights are tap-target sizes, not decoration. Principals and teachers
@@ -37,7 +38,8 @@
     default => 'h-12 px-5 text-sm rounded-[var(--radius-md)]',
   };
 
-  $base = "inline-flex items-center justify-center gap-2 font-medium transition-all "
+  // lut.fi button voice: the heading face, uppercase, a little tracking.
+  $base = "inline-flex items-center justify-center gap-2 font-serif font-semibold uppercase tracking-[0.03em] transition-all "
         . "disabled:cursor-not-allowed disabled:opacity-50 select-none active:scale-[0.98]";
   $width = $full ? 'w-full' : '';
   $cls = "{$base} {$variantClasses} {$sizeClasses} {$width}";

@@ -159,7 +159,7 @@
                     <form method="POST" action="{{ route('admin.queue.retry') }}" class="inline">
                       @csrf
                       <input type="hidden" name="uuid" value="{{ $row['uuid'] }}">
-                      <button type="submit" class="text-xs text-[var(--color-accent)] hover:underline">{{ __('admin.queue.failed.retry') }}</button>
+                      <button type="submit" class="text-xs text-[var(--color-accent-text)] hover:underline">{{ __('admin.queue.failed.retry') }}</button>
                     </form>
                     <span class="text-[var(--color-ink-faint)]">·</span>
                     <form method="POST" action="{{ route('admin.queue.forget') }}" class="inline"

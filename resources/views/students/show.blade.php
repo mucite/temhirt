@@ -86,11 +86,8 @@
         <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 text-[var(--color-danger)]
                     rounded-[var(--radius-md)] px-3.5 py-3 text-sm mb-3">{{ session('error') }}</div>
       @endif
-      <p class="text-sm text-[var(--color-ink-muted)] mb-3">
-        {{ __('stu.compose.desc', ['parent' => $profile->parent_name, 'phone' => $profile->parent_phone]) }}
-      </p>
-
-      {{-- Reason chips --}}
+      {{-- Reason chips. No "Message <parent> (<phone>)" line: the header
+           right above already shows who the SMS goes to. --}}
       <div class="flex gap-1.5 mb-4 flex-wrap">
         <button type="button" @click="tab='note'"
                 :class="tab === 'note' ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border-[var(--color-accent)] font-medium' : 'bg-[var(--color-surface)] text-[var(--color-ink-muted)] border-[var(--color-border)] hover:border-[var(--color-ink-faint)]'"
@@ -162,11 +159,9 @@
             {{ __('stu.urgent.cooldown', ['minutes' => $urgentWaitMinutes]) }}
           </div>
         @else
-          <div class="rounded-[var(--radius-md)] px-3.5 py-3 text-sm"
-               style="background: var(--color-danger-bg); border: 1px solid var(--color-danger); color: var(--color-danger);">
-            {{ __('stu.urgent.banner') }}
-          </div>
-
+          {{-- No extra red banner here: the description above says it
+               skips the quiet window, the hint under the box says how it
+               is prefixed, and the confirm dialog repeats the warning. --}}
           <form method="POST" action="{{ route('students.urgentNote', $profile->id) }}" class="space-y-3"
                 @submit="submitting = true">
             @csrf
@@ -215,7 +210,7 @@
             </div>
           @else
             <div>
-              <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">
+              <div class="text-sm font-serif uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">
                 {{ __('stu.tuition.unpaidHeading', ['count' => $unpaidPeriods->count()]) }}
                 {{-- The total only when every period has an amount: a sum
                      over some of them would understate what is owed --}}
@@ -264,7 +259,7 @@
                the audit will. --}}
           <form method="POST" action="{{ route('students.tuition.addPeriod', $profile->id) }}" class="space-y-2">
             @csrf
-            <div class="text-sm font-mono uppercase tracking-wider text-[var(--color-ink-subtle)]">
+            <div class="text-sm font-serif uppercase tracking-wider text-[var(--color-ink-subtle)]">
               {{ __('stu.tuition.addPeriod.heading') }}
             </div>
             <input type="text" name="period_label" maxlength="64" required minlength="1"
@@ -364,7 +359,7 @@
          deep-link to the cursor-paginated history page. --}}
     <div class="mt-3 text-right">
       <a href="{{ route('students.grades', $profile->id) }}"
-         class="text-sm text-[var(--color-accent)] hover:underline">
+         class="text-sm text-[var(--color-accent-text)] hover:underline">
         {{ __('stu.show.viewAllGrades') }} →
       </a>
     </div>
@@ -396,7 +391,7 @@
          the full date and status name, paginated. --}}
     <div class="mt-3 text-right">
       <a href="{{ route('students.attendance', $profile->id) }}"
-         class="text-sm text-[var(--color-accent)] hover:underline">
+         class="text-sm text-[var(--color-accent-text)] hover:underline">
         {{ __('stu.show.viewAllAttendance') }} →
       </a>
     </div>
@@ -484,7 +479,7 @@
          scoped to this phone number for the rest. --}}
     <div class="mt-3 text-right">
       <a href="{{ route('sms-log') }}?student={{ urlencode($profile->id) }}"
-         class="text-sm text-[var(--color-accent)] hover:underline">
+         class="text-sm text-[var(--color-accent-text)] hover:underline">
         {{ __('stu.show.viewAllSms') }} →
       </a>
     </div>
@@ -538,8 +533,7 @@
            class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)]
                   shadow-[var(--shadow-lg)] w-full max-w-md p-6 max-h-[90vh] overflow-y-auto"
            x-transition.scale.origin.center>
-        <h2 class="font-serif text-xl text-[var(--color-ink)] mb-1">{{ __('stu.dialog.editTitle') }}</h2>
-        <p class="text-sm text-[var(--color-ink-muted)] mb-5">{{ __('stu.dialog.editDesc') }}</p>
+        <h2 class="font-serif text-xl text-[var(--color-ink)] mb-5">{{ __('stu.dialog.editTitle') }}</h2>
 
         @if ($errors->any())
           <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/30 text-[var(--color-danger)]
@@ -624,7 +618,7 @@
                     @endif
                   </div>
                   <template x-if="classId === '{{ $c->id }}'">
-                    <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0 mt-0.5" />
+                    <x-icon name="check" class="w-5 h-5 text-[var(--color-accent-text)] shrink-0 mt-0.5" />
                   </template>
                 </button>
               @endforeach

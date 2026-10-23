@@ -61,10 +61,10 @@
       <span class="text-[var(--color-ink-faint)]">·</span>
       <span class="text-sm text-[var(--color-ink)]">{{ ucfirst($billing['plan']) }}</span>
       @if (! empty($billing['active']))
-        <span class="text-xs uppercase tracking-wider px-2 py-1 rounded font-mono"
+        <span class="text-xs uppercase tracking-wider px-2 py-1 rounded font-serif"
               style="background: var(--color-success-bg); color: var(--color-success);">{{ __('admin.schools.debug.active') }}</span>
       @else
-        <span class="text-xs uppercase tracking-wider px-2 py-1 rounded font-mono"
+        <span class="text-xs uppercase tracking-wider px-2 py-1 rounded font-serif"
               style="background: var(--color-danger-bg); color: var(--color-danger);">{{ __('admin.schools.debug.blocked') }}</span>
       @endif
     </div>
@@ -203,7 +203,7 @@
             <span class="text-[var(--color-ink-faint)]">{{ $sub->plan }}</span>
             <span class="font-mono text-[var(--color-ink-muted)]">{{ number_format((int) $sub->amount) }} ETB</span>
             @if ($sub->is_sandbox)
-              <span class="text-xs uppercase tracking-wider px-2 py-1 rounded font-mono"
+              <span class="text-xs uppercase tracking-wider px-2 py-1 rounded font-serif"
                     style="background: var(--color-warning-bg); color: var(--color-warning);">sandbox</span>
             @endif
             <span class="ml-auto text-[var(--color-ink-muted)]">{{ $sub->created_at->diffForHumans() }}</span>

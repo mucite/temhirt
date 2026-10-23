@@ -13,10 +13,10 @@
   @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
-  <div class="min-h-screen flex items-center justify-center p-6">
+  <div class="min-h-screen flex items-center justify-center p-6 pt-20 sm:pt-6">
     <div class="w-full max-w-md">
       <div class="text-center mb-8">
-        <x-brand class="font-serif text-2xl text-[var(--color-ink)] block" />
+        @include("layouts.partials.guest-home-link")
       </div>
       <x-card padding="lg">
         <h1 class="font-serif text-2xl text-[var(--color-ink)] mb-1">{{ __('auth.tfa.title') }}</h1>
@@ -31,7 +31,6 @@
           @csrf
           <x-input name="code"
                    :label="__('auth.tfa.code')"
-                   :hint="__('auth.tfa.codeHint')"
                    placeholder="123456"
                    inputmode="numeric"
                    pattern="\d{6}|[a-z0-9]{4}-[a-z0-9]{4}"
@@ -40,10 +39,6 @@
                    required autofocus />
           <x-button type="submit" full>{{ __('auth.tfa.continue') }}</x-button>
         </form>
-
-        <div class="mt-5 pt-5 border-t border-[var(--color-border)] text-sm text-[var(--color-ink-subtle)]">
-          {{ __('auth.tfa.recoveryHint') }}
-        </div>
       </x-card>
     </div>
   </div>

@@ -82,7 +82,7 @@
 {{-- Format guide --}}
 <x-card padding="lg" class="mb-4 bg-[var(--color-elevated)]">
   <div class="flex items-start gap-3">
-    <div class="w-8 h-8 rounded-[var(--radius-sm)] bg-[var(--color-accent-soft)] text-[var(--color-accent)] flex items-center justify-center shrink-0">
+    <div class="w-8 h-8 rounded-[var(--radius-sm)] bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] flex items-center justify-center shrink-0">
       <x-icon name="message" class="w-4 h-4" />
     </div>
     <div class="flex-1 min-w-0">
@@ -94,7 +94,7 @@
         <li><code class="font-mono px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)]">parent_language</code>: {{ __('stu.import.col.parentLanguage') }}</li>
       </ul>
       <a href="{{ route('students.import.template') }}"
-         class="inline-flex items-center gap-1.5 mt-3 text-sm text-[var(--color-accent)] hover:underline">
+         class="inline-flex items-center gap-1.5 mt-3 text-sm text-[var(--color-accent-text)] hover:underline">
         <x-icon name="arrow-right" class="w-4 h-4" />
         {{ __('stu.import.downloadTemplate') }}
       </a>
@@ -147,7 +147,7 @@
                 @endif
               </div>
               <template x-if="classId === '{{ $c->id }}'">
-                <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0 mt-0.5" />
+                <x-icon name="check" class="w-5 h-5 text-[var(--color-accent-text)] shrink-0 mt-0.5" />
               </template>
             </button>
           @endforeach

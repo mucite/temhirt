@@ -35,8 +35,8 @@
   <div class="flex items-center gap-2.5">
     <div class="w-8 h-8 rounded-[var(--radius-sm)] flex items-center justify-center
                 font-serif text-lg text-white"
-         style="background: var(--color-accent)">
-      <span style="color: var(--color-brand-gold)">ት</span>
+         style="background: #000">
+      <span class="text-white">ት</span>
     </div>
     <x-brand class="font-serif text-lg leading-none text-[var(--color-ink)]" />
   </div>
@@ -106,7 +106,7 @@
               </div>
             </div>
             @if ($c->id === ($activeClass?->id ?? null))
-              <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0 mt-0.5" />
+              <x-icon name="check" class="w-5 h-5 text-[var(--color-accent-text)] shrink-0 mt-0.5" />
             @endif
           </button>
         </form>
@@ -239,7 +239,7 @@
     <button type="button" x-show="$store.install && $store.install.installable"
             @click="$store.install.show()"
             class="w-full flex items-center gap-2 px-3 py-2.5 text-sm rounded-[var(--radius-sm)]
-                   hover:bg-[var(--color-elevated)] text-[var(--color-accent)]"
+                   hover:bg-[var(--color-elevated)] text-[var(--color-accent-text)]"
             style="display: none">
       <x-icon name="plus" class="w-5 h-5" /> {{ __('pwa.install.cta') }}
     </button>

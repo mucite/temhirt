@@ -18,7 +18,7 @@
 
   $iconBg = match($variant) {
     'warning' => 'bg-[var(--color-warning-bg)] text-[var(--color-warning)]',
-    'accent'  => 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]',
+    'accent'  => 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]',
     default   => 'bg-[var(--color-danger-bg)] text-[var(--color-danger)]',
   };
 @endphp

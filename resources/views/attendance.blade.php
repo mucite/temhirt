@@ -69,6 +69,7 @@
     @php
       $prevDate = Carbon::parse($date)->subDay()->toDateString();
       $today    = now()->toDateString();
+      $canEdit  = $isToday && $isPrimaryTeacher && $isClassDay && ! $isAfterNoonToday && ! $isBeforeSchoolDay;
     @endphp
     <header class="mb-6">
       <div class="flex items-start justify-between gap-4 flex-wrap">
@@ -77,7 +78,8 @@
           <h1 class="font-serif text-3xl text-[var(--color-ink)] leading-tight">
             {{ ec_date(Carbon::parse($date), 'weekday') }}
           </h1>
-          {{-- Date navigation: only prev / today. No future days. --}}
+          {{-- Date navigation (prev / today, no future days) with the
+               live present/absent count on the same row. --}}
           <div class="flex items-center gap-1 mt-2">
             <a href="{{ url()->current() }}?date={{ $prevDate }}@if($activeClass)&class={{ $activeClass->id }}@endif"
                class="inline-flex items-center justify-center w-11 h-11 rounded-[var(--radius-sm)]
@@ -87,69 +89,47 @@
             </a>
             @if (! $isToday)
               <a href="{{ url()->current() }}?date={{ $today }}@if($activeClass)&class={{ $activeClass->id }}@endif"
-                 class="px-3 py-2.5 text-sm rounded-[var(--radius-sm)] text-[var(--color-accent)] hover:bg-[var(--color-elevated)]">
+                 class="px-3 py-2.5 text-sm rounded-[var(--radius-sm)] text-[var(--color-accent-text)] hover:bg-[var(--color-elevated)]">
                 {{ __('att.date.today') }}
               </a>
             @endif
+            <span class="text-sm text-[var(--color-ink-muted)] ml-2"
+                  x-text="`${Object.values(records).filter(v => v === 'present').length} {{ __('att.filter.present') }} · ${Object.values(records).filter(v => v === 'absent').length} {{ __('att.filter.absent') }}`"></span>
           </div>
-          <p class="text-sm text-[var(--color-ink-muted)] mt-2"
-             x-text="`${Object.values(records).filter(v => v === 'present').length} {{ __('att.filter.present') }} · ${Object.values(records).filter(v => v === 'absent').length} {{ __('att.filter.absent') }}`">
-          </p>
-          @if (! $isClassDay)
-            <div class="mt-2 inline-flex items-center gap-2 text-sm text-[var(--color-ink-muted)]
-                        bg-[var(--color-elevated)] border border-[var(--color-border)]
-                        rounded-[var(--radius-sm)] px-3 py-2">
-              <x-icon name="alert" class="w-4 h-4" />
-              {{ __('att.readonly.notClassDay') }}
-              @if ($me->isPrincipal())
-                <a href="{{ route('settings.school') }}#class-days" class="underline ml-1">{{ __('att.readonly.notClassDay.cta') }}</a>
-              @endif
-            </div>
-          @elseif ($isPast)
-            <div class="mt-2 inline-flex items-center gap-2 text-sm text-[var(--color-ink-muted)]
-                        bg-[var(--color-elevated)] border border-[var(--color-border)]
-                        rounded-[var(--radius-sm)] px-3 py-2">
-              <x-icon name="alert" class="w-4 h-4" />
-              {{ __('att.readonly.past') }}
-            </div>
-          @elseif ($isAfterNoonToday)
-            {{-- Window state notices (after-noon lock / before-school
-                 wait) come BEFORE the role-mismatch notice so subject
-                 teachers also see WHY the page is read-only — pre-fix
-                 they only saw "you're not the attendance taker" and
-                 had no way to know whether attendance was already
-                 marked or simply hadn't happened yet. The locked
-                 banner is informational; everyone benefits from it. --}}
-            <div class="mt-2 inline-flex items-center gap-2 text-sm text-[var(--color-warning)]
-                        bg-[var(--color-warning-bg)] border border-[var(--color-warning)]/20
-                        rounded-[var(--radius-sm)] px-3 py-2">
-              <x-icon name="alert" class="w-4 h-4" />
-              {{ __('att.readonly.afterNoon') }}
-            </div>
-          @elseif ($isBeforeSchoolDay)
-            <div class="mt-2 inline-flex items-center gap-2 text-sm text-[var(--color-ink-muted)]
-                        bg-[var(--color-elevated)] border border-[var(--color-border)]
-                        rounded-[var(--radius-sm)] px-3 py-2">
-              <x-icon name="clock" class="w-4 h-4" />
-              {{ __('att.readonly.beforeSchoolDay', ['time' => \App\Support\EthiopianTime::format($smsWindowStart)]) }}
-            </div>
-          @elseif (! $isPrimaryTeacher)
-            {{-- Teacher viewing this class isn't the assigned attendance
-                 taker. Falls below the window-state branches so the
-                 locked / before-school notices win when both apply —
-                 a subject teacher who opens the page at 3pm should
-                 read "today's attendance is locked", not "you're not
-                 the taker" (the latter is true but not the headline). --}}
-            <div class="mt-2 inline-flex items-center gap-2 text-sm text-[var(--color-ink-muted)]
-                        bg-[var(--color-elevated)] border border-[var(--color-border)]
-                        rounded-[var(--radius-sm)] px-3 py-2">
-              <x-icon name="alert" class="w-4 h-4" />
-              {{ __('att.readonly.notPrimary') }}
+          @php
+            // One read-only notice, first match wins. Window states
+            // (after-noon lock / before-school wait) come BEFORE the
+            // role-mismatch notice so subject teachers also see WHY the
+            // page is read-only: at 3pm "today's attendance is locked"
+            // is the headline, not "you're not the attendance taker".
+            $notice = match (true) {
+              ! $isClassDay       => ['alert', __('att.readonly.notClassDay'), false],
+              $isPast             => ['alert', __('att.readonly.past'), false],
+              $isAfterNoonToday   => ['alert', __('att.readonly.afterNoon'), true],
+              $isBeforeSchoolDay  => ['clock', __('att.readonly.beforeSchoolDay', ['time' => \App\Support\EthiopianTime::format($smsWindowStart)]), false],
+              ! $isPrimaryTeacher => ['alert', __('att.readonly.notPrimary'), false],
+              default             => null,
+            };
+          @endphp
+          @if ($notice)
+            @php [$noticeIcon, $noticeText, $noticeWarn] = $notice; @endphp
+            <div @class([
+                   'mt-2 inline-flex items-center gap-2 text-sm rounded-[var(--radius-sm)] px-3 py-2 border',
+                   'text-[var(--color-warning)] bg-[var(--color-warning-bg)] border-[var(--color-warning)]/20' => $noticeWarn,
+                   'text-[var(--color-ink-muted)] bg-[var(--color-elevated)] border-[var(--color-border)]' => ! $noticeWarn,
+                 ])>
+              <x-icon :name="$noticeIcon" class="w-4 h-4 shrink-0" />
+              <span>
+                {{ $noticeText }}
+                @if (! $isClassDay && $me->isPrincipal())
+                  <a href="{{ route('settings.school') }}#class-days" class="underline ml-1">{{ __('att.readonly.notClassDay.cta') }}</a>
+                @endif
+              </span>
             </div>
           @endif
         </div>
 
-        @if ($isToday && $isPrimaryTeacher && $isClassDay && ! $isAfterNoonToday && ! $isBeforeSchoolDay)
+        @if ($canEdit)
           @php
             // Reflect what the click will actually do — the label must
             // never promise more than the system delivers:
@@ -161,8 +141,13 @@
             $isQuietNow = SmsService::isQuietNow();
             $nextWindowLabel = $isQuietNow ? SmsService::nextWindowOpenLabel() : null;
           @endphp
+          {{-- On phones the save button is a bar pinned to the bottom of
+               the screen, so it stays in reach after scrolling a 40-student
+               list; from md up it sits in the header as before. --}}
           <form
             method="POST" action="{{ route('attendance') }}"
+            class="fixed inset-x-0 bottom-0 z-10 p-4 bg-[var(--color-surface)] border-t border-[var(--color-border)]
+                   md:static md:z-auto md:p-0 md:bg-transparent md:border-0"
             @submit="$refs.recordsField.value = JSON.stringify(Object.entries(records).map(([id, status]) => ({ id, status })))"
           >
             @csrf
@@ -170,7 +155,7 @@
             <input type="hidden" name="date"     value="{{ $date }}">
             <input type="hidden" name="records"  x-ref="recordsField">
             <input type="hidden" x-ref="dirty" value="0">
-            <x-button type="submit" size="lg" :variant="$isQuietNow ? 'secondary' : 'primary'">
+            <x-button type="submit" size="lg" class="w-full md:w-auto">
               <span x-text="
                 (() => {
                   const absent = Object.values(records).filter(v => v === 'absent').length;
@@ -210,8 +195,8 @@
       </div>
     </div>
 
-    {{-- Student list --}}
-    <div class="space-y-2">
+    {{-- Student list (bottom padding on phones clears the pinned save bar) --}}
+    <div @class(['space-y-2', 'pb-24 md:pb-0' => $canEdit])>
       <template x-for="s in students" :key="s.id">
         <div
           x-show="(!search || s.name.toLowerCase().includes(search.toLowerCase()) || s.parent_name.toLowerCase().includes(search.toLowerCase())) &&
@@ -219,7 +204,7 @@
           :class="records[s.id] !== 'present' ? 'bg-[var(--color-danger-bg)]/30 border-[var(--color-danger)]/30' : ''"
           class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-lg)] p-4 flex items-center gap-4 transition-all"
         >
-          <div class="w-11 h-11 rounded-full flex items-center justify-center font-semibold shrink-0 bg-[#E0EAFB] text-[#1F3F73]"
+          <div class="w-11 h-11 rounded-full flex items-center justify-center font-semibold shrink-0 bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]"
                x-text="s.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase()"></div>
           <div class="flex-1 min-w-0">
             <div class="font-serif text-lg text-[var(--color-ink)] truncate" x-text="s.name"></div>
@@ -231,11 +216,11 @@
                   x-text="records[s.id] === 'present' ? '{{ __('att.filter.present') }}' : '{{ __('att.filter.absent') }}'"></span>
             <button type="button"
                     @click="records[s.id] = records[s.id] === 'present' ? 'absent' : 'present'"
-                    @if (! $isToday || ! $isPrimaryTeacher || ! $isClassDay || $isAfterNoonToday || $isBeforeSchoolDay) disabled @endif
+                    @disabled(! $canEdit)
                     :class="records[s.id] === 'present' ? 'bg-[var(--color-success)]' : 'bg-[var(--color-border)]'"
                     @class([
                       'relative inline-flex h-8 w-14 items-center rounded-full transition-colors',
-                      'opacity-50 cursor-not-allowed' => ! $isToday || ! $isPrimaryTeacher || ! $isClassDay || $isAfterNoonToday || $isBeforeSchoolDay,
+                      'opacity-50 cursor-not-allowed' => ! $canEdit,
                     ])>
               <span :class="records[s.id] === 'present' ? 'translate-x-7' : 'translate-x-1'"
                     class="inline-block h-6 w-6 rounded-full bg-white shadow-sm transition-transform"></span>

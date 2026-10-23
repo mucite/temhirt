@@ -148,7 +148,7 @@
                  value="{{ $platformDefaultIsCustom ? $platformDefaultSender : '' }}"
                  placeholder="{{ __('admin.schools.tools.sender.placeholder') }}"
                  class="w-40 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
-                        px-3.5 py-3 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+                        px-3.5 py-3 text-sm font-serif uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
         </div>
       </div>
       <div class="text-xs text-[var(--color-ink-faint)]">{{ __('admin.schools.platformDefault.hint') }}</div>
@@ -212,7 +212,7 @@
             <input type="text" name="sender" maxlength="11" pattern="[A-Za-z0-9]{3,11}"
                    placeholder="{{ __('admin.schools.tools.sender.placeholder') }}"
                    class="w-40 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]
-                          px-3.5 py-3 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+                          px-3.5 py-3 text-sm font-serif uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
           </div>
         </div>
         <div class="text-xs text-[var(--color-ink-faint)]">{{ __('admin.schools.tools.sender.hint') }}</div>
@@ -275,7 +275,7 @@
         <label class="shrink-0 flex items-center pl-3 pr-1 cursor-pointer"
                onclick="event.stopPropagation()">
           <input type="checkbox" name="school_ids[]" value="{{ $s->id }}"
-                 class="h-4 w-4 rounded border-[var(--color-border)] text-[var(--color-accent)] focus:ring-[var(--color-accent)]/30">
+                 class="h-4 w-4 rounded border-[var(--color-border)] text-[var(--color-accent-text)] focus:ring-[var(--color-accent)]/30">
         </label>
         @endif
 
@@ -320,7 +320,7 @@
             @if ($s->principal_phone)
               <a href="tel:{{ $s->principal_phone }}"
                  onclick="event.stopPropagation()"
-                 class="font-mono text-xs tabular-nums text-[var(--color-accent)] hover:underline mt-0.5">
+                 class="font-mono text-xs tabular-nums text-[var(--color-accent-text)] hover:underline mt-0.5">
                 {{ $s->principal_phone }}
               </a>
             @endif

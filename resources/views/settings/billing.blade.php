@@ -43,24 +43,30 @@
   @elseif ($justPaid && $justPaid->status === 'paid')
     <x-card class="mb-4 border-[var(--color-success)]/30 bg-[var(--color-success-bg)]">
       <div class="text-sm text-[var(--color-success)]">
-        ✓ Payment received. Your school is active
-        @if ($justPaid->period_end)
-          until <strong>{{ ec_date($justPaid->period_end, 'long') }}</strong>
-        @endif.
+        ✓ @if ($justPaid->period_end)
+          {{ __('bill.justPaid', ['date' => ec_date($justPaid->period_end, 'long')]) }}
+        @else
+          {{ __('bill.justPaid.received') }}
+        @endif
       </div>
     </x-card>
   @elseif ($justPaid && $justPaid->status === 'pending')
     <x-card class="mb-4">
-      <div class="text-sm text-[var(--color-ink-muted)]">Payment is processing. Refresh in a minute.</div>
+      <div class="text-sm text-[var(--color-ink-muted)]">{{ __('bill.processing') }}</div>
     </x-card>
   @endif
 
+  {{-- There is no free trial any more (BILLING_TRIAL_DAYS defaults to 0),
+       so a school that has never paid reads as "School Pass · Not
+       subscribed" with no trial wording or trial-ended date. The trial
+       title and end date only show while a trial is actually running. --}}
+  @php $trialRunning = $status['state'] === 'trial_active'; @endphp
   <x-card padding="lg" class="mb-4">
     <div>
       <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('bill.status') }}</div>
       <div class="flex items-center gap-2 mt-1 flex-wrap">
       <span class="font-serif text-2xl text-[var(--color-ink)]">
-        {{ $status['plan'] === 'trial' ? __('bill.status.trial') : __('bill.status.schoolPass') }}
+        {{ $trialRunning ? __('bill.status.trial') : __('bill.status.schoolPass') }}
       </span>
         @if ($status['state'] === 'trial_active')
           <x-badge variant="success">{{ __('bill.badge.trial', ['days' => $status['daysLeft']]) }}</x-badge>
@@ -72,24 +78,23 @@
           <x-badge variant="danger">{{ __('bill.badge.expired') }}</x-badge>
         @endif
       </div>
-      @if ($status['expiresAt'])
+      @if ($status['expiresAt'] && ($trialRunning || ($status['plan'] ?? null) !== 'trial'))
         <div class="text-sm text-[var(--color-ink-muted)] mt-1">
           @php
             // Trials end (one-shot, no auto-renew). Paid subs renew (school
             // pays again at period_end). Wrong verb on a trial reads as if
-            // a card on file will auto-charge — alarming for first-time
-            // users who deliberately picked the free option.
-            $isTrial = ($status['plan'] ?? null) === 'trial';
-            $key = $status['active']
-                ? ($isTrial ? 'bill.trialEndsOn' : 'bill.renewsOn')
-                : ($isTrial ? 'bill.trialEndedOn' : 'bill.endedOn');
+            // a card on file will auto-charge.
+            $key = $trialRunning ? 'bill.trialEndsOn'
+                 : ($status['active'] ? 'bill.renewsOn' : 'bill.endedOn');
           @endphp
           {{ __($key, ['date' => ec_date($status['expiresAt'], 'long')]) }}
         </div>
       @endif
     </div>
 
-    @if (in_array($status['state'], ['trial_expired', 'paid_expired']))
+    {{-- Only a lapsed paid plan gets the red notice; a school that never
+         subscribed already reads "Not subscribed" and the Pay button below. --}}
+    @if ($status['state'] === 'paid_expired')
       <div class="mt-4 text-sm text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger)]/20 rounded-md px-3 py-2">
         {{ __('bill.paused') }}
       </div>
@@ -160,7 +165,7 @@
     <div class="font-serif text-xl text-[var(--color-ink)]">{{ $plan['name'] }}</div>
     <div class="flex items-baseline gap-2 mt-1">
       <span class="font-serif text-4xl text-[var(--color-ink)] tabular-nums">{{ number_format($plan['price']) }}</span>
-      <span class="text-sm text-[var(--color-ink-muted)]">ETB · every {{ $plan['cadenceMonths'] }} months</span>
+      <span class="text-sm text-[var(--color-ink-muted)]">{{ __('bill.priceSuffix', ['months' => $plan['cadenceMonths']]) }}</span>
     </div>
 
     <ul class="mt-5 space-y-2">
@@ -255,10 +260,6 @@
         </x-button>
       </form>
     @endif
-
-    <div class="text-sm text-[var(--color-ink-subtle)] mt-3">
-      {{ __('bill.payVia') }}
-    </div>
   </x-card>
 
   @if ($recentSubs->isNotEmpty())
@@ -286,17 +287,17 @@
             <div class="text-sm text-[var(--color-ink-subtle)] mt-0.5">
               {{ ec_date($s->created_at, 'short') ?: '-' }}
               @if ($s->period_end)
-                · covers through {{ ec_date($s->period_end, 'short') }}
+                · {{ __('bill.coverage', ['date' => ec_date($s->period_end, 'short')]) }}
               @endif
             </div>
             @if ($receiptUrl)
               <a href="{{ $receiptUrl }}" target="_blank" rel="noopener noreferrer"
-                 class="inline-block mt-1 text-sm font-medium text-[var(--color-accent)] hover:underline">
+                 class="inline-block mt-1 text-sm font-medium text-[var(--color-accent-text)] hover:underline">
                 {{ __('bill.history.viewReceipt') }} →
               </a>
             @endif
           </div>
-          <x-badge :variant="$vmap[$s->status]">{{ ucfirst($s->status) }}</x-badge>
+          <x-badge :variant="$vmap[$s->status]">{{ __('bill.'.$s->status) }}</x-badge>
         </div>
       @endforeach
     </x-card>

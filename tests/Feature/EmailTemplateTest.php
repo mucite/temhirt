@@ -96,7 +96,7 @@ class EmailTemplateTest extends TestCase
             ->render();
 
         // Brand accent from temhirt.css is inlined; Laravel's default ink isn't.
-        $this->assertStringContainsStringIgnoringCase('#1F3F73', $html);
+        $this->assertStringContainsStringIgnoringCase('#000000', $html);
         $this->assertStringNotContainsStringIgnoringCase('#18181b', $html);
         $this->assertStringNotContainsString('notification-logo', $html);
     }

@@ -148,12 +148,12 @@
           @if ($canFollowUp)
             <span class="text-[var(--color-ink-subtle)]">·</span>
             <a href="{{ route('announcements.create') }}?follow_up={{ $a->id }}"
-               class="text-[var(--color-accent)] hover:underline">
+               class="text-[var(--color-accent-text)] hover:underline">
               {{ __('ann.list.followUpCta', ['count' => $expired]) }} →
             </a>
           @endif
           <a href="{{ route('sms-log') }}?type=announce&related={{ $a->id }}"
-             class="ml-auto text-[var(--color-accent)] hover:underline">
+             class="ml-auto text-[var(--color-accent-text)] hover:underline">
             {{ __('ann.list.viewLog') }} →
           </a>
         </div>

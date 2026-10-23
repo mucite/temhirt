@@ -4,7 +4,6 @@
 <header class="mb-6">
   <div class="text-sm text-[var(--color-ink-subtle)] uppercase tracking-wider mb-2">{{ __('nav.smsLog') }}</div>
   <h1 class="font-serif text-3xl text-[var(--color-ink)]">{{ __('log.title') }}</h1>
-  <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('log.subtitle') }}</p>
 </header>
 
 <x-card padding="lg" class="mb-4">
@@ -56,7 +55,7 @@
           @endforeach
         </div>
         @if ($senderFilter)
-          <a href="{{ url()->current() }}" class="inline-block mt-3 text-sm text-[var(--color-accent)] hover:underline">
+          <a href="{{ url()->current() }}" class="inline-block mt-3 text-sm text-[var(--color-accent-text)] hover:underline">
             {{ __('log.stats.clearSender') }}
           </a>
         @endif
@@ -214,7 +213,14 @@
                 $canCancel = $m->status === 'scheduled'
                     && ($me->isPrincipal() || $m->sent_by === $me->id);
               @endphp
-              <x-badge :variant="$badgeVariant">{{ $m->status }}</x-badge>
+              {{-- Translated label; the raw DB value used to show here
+                   ("skipped") even on the Amharic UI. Unknown statuses
+                   fall back to the raw value. --}}
+              @php
+                $statusKey = $m->status === 'delivered' ? 'log.status.delivered' : "log.filter.{$m->status}";
+                $statusLabel = \Illuminate\Support\Facades\Lang::has($statusKey) ? __($statusKey) : $m->status;
+              @endphp
+              <x-badge :variant="$badgeVariant">{{ $statusLabel }}</x-badge>
             </div>
             <div class="font-mono text-sm text-[var(--color-ink-muted)] bg-[var(--color-elevated)] rounded-md p-2.5 mt-2">{{ $m->body }}</div>
             @if ($m->status === 'scheduled' && $m->scheduled_for)
@@ -282,7 +288,7 @@
                 <form method="POST" action="{{ route('sms-log.resend', $m->id) }}" class="inline mt-1.5">
                   @csrf
                   <button type="submit"
-                          class="text-sm text-[var(--color-accent)] hover:underline">
+                          class="text-sm text-[var(--color-accent-text)] hover:underline">
                     {{ __('log.resend.trigger') }} →
                   </button>
                 </form>

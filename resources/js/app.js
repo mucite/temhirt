@@ -75,8 +75,8 @@ window.tmhRenderProfitChart = async function (canvasId, data) {
   // var is missing — chart still renders.
   const css = (name, fallback) =>
     getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-  const success = css("--color-success", "#16a34a");
-  const danger  = css("--color-danger",  "#dc2626");
+  const success = css("--color-success", "#146E00");
+  const danger  = css("--color-danger",  "#C8102E");
   const accent  = css("--color-accent",  "#2563eb");
   const subtle  = css("--color-ink-subtle", "#94a3b8");
   const border  = css("--color-border",  "#e5e7eb");

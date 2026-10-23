@@ -68,7 +68,7 @@
           ]) }}
         @endif
       </div>
-      <span class="text-sm font-medium text-[var(--color-accent)] shrink-0">{{ __('btn.viewDetails') }} →</span>
+      <span class="text-sm font-medium text-[var(--color-accent-text)] shrink-0">{{ __('btn.viewDetails') }} →</span>
     </div>
   </a>
 @endif

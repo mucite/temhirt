@@ -15,10 +15,10 @@
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
   @include("layouts.partials.guest-lang-toggle")
-  <div class="min-h-screen flex items-center justify-center p-6">
+  <div class="min-h-screen flex items-center justify-center p-6 pt-20 sm:pt-6">
     <div class="w-full max-w-md">
       <div class="text-center mb-10">
-        <x-brand class="font-serif text-2xl text-[var(--color-ink)] block" />
+        @include("layouts.partials.guest-home-link")
       </div>
       <x-card padding="lg">
         <div class="mb-6">
@@ -40,7 +40,7 @@
         </form>
       </x-card>
       <p class="font-sans text-sm text-[var(--color-ink-muted)] text-center mt-6">
-        <a href="{{ route('login') }}" class="text-[var(--color-accent)] hover:underline">← {{ __('btn.signIn') }}</a>
+        <a href="{{ route('login') }}" class="text-[var(--color-accent-text)] hover:underline">← {{ __('btn.signIn') }}</a>
       </p>
     </div>
   </div>

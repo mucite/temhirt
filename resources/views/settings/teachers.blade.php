@@ -17,13 +17,36 @@
 
 @if (session('inviteUrl'))
   <x-card class="mb-4 border-[var(--color-success)]/30 bg-[var(--color-success-bg)]">
+    @php $joinUrl = session('inviteUrl'); @endphp
     <div class="text-sm text-[var(--color-success)] mb-2">{{ __('tch.invite.shareTitle') }}</div>
-    <code class="font-mono text-sm break-all bg-[var(--color-surface)] border border-[var(--color-border)] rounded p-2 block">{{ session('inviteUrl') }}</code>
+    <code class="font-mono text-sm break-all bg-[var(--color-surface)] border border-[var(--color-border)] rounded p-2 block">{{ $joinUrl }}</code>
+    <div class="mt-2"
+         x-data="{
+           copied: false,
+           async copy() {
+             try {
+               await navigator.clipboard.writeText(@js($joinUrl));
+             } catch (e) {
+               // Clipboard API unavailable (insecure context, old
+               // browser, permissions). Surface the URL so the
+               // principal can long-press / select-all manually.
+               window.prompt(@js(__('tch.invite.copyFallbackPrompt')), @js($joinUrl));
+               return;
+             }
+             this.copied = true;
+             setTimeout(() => this.copied = false, 1800);
+           },
+         }">
+      <x-button type="button" variant="secondary" size="sm" @click="copy()">
+        <template x-if="! copied"><x-icon name="copy" class="w-4 h-4" /></template>
+        <template x-if="copied"><x-icon name="check" class="w-4 h-4" /></template>
+        <span x-text="copied ? @js(__('tch.invite.copied')) : @js(__('tch.invite.copy'))">{{ __('tch.invite.copy') }}</span>
+      </x-button>
+    </div>
   </x-card>
 @endif
 
 <section class="mb-8">
-  <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-2">Teachers</div>
   <div class="space-y-2">
     @foreach ($teachers as $i => $t)
       @php
@@ -63,7 +86,7 @@
             @endphp
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-serif text-base text-[var(--color-ink)]">{{ $t->name }}</span>
-              @if ($t->id === $me->id)<x-badge variant="accent">You</x-badge>@endif
+              @if ($t->id === $me->id)<x-badge variant="accent">{{ __('tch.youBadge') }}</x-badge>@endif
               @if ($t->role === 'principal')<x-badge variant="accent">{{ __('tch.role.principal') }}</x-badge>@endif
               @if ($tierLabel)<x-badge variant="neutral">{{ $tierLabel }}</x-badge>@endif
               @if ($isDeactivated)<x-badge variant="danger">{{ __('tch.revoked') }}</x-badge>@endif
@@ -179,7 +202,10 @@
                           <span x-text="s"></span>
                         </label>
                       </template>
-                      <span class="text-sm text-[var(--color-ink-subtle)] basis-full mt-1">{{ __('tch.subjects.allByDefault') }}</span>
+                      {{-- Only while nothing is ticked: once a subject is
+                           picked the hint no longer applies. --}}
+                      <span x-show="rows['{{ $c->id }}'].allSubjects.length && ! rows['{{ $c->id }}'].subjects.length"
+                            class="text-sm text-[var(--color-ink-subtle)] basis-full mt-1">{{ __('tch.subjects.allByDefault') }}</span>
                     </div>
 
                   </div>
@@ -226,7 +252,6 @@
             }
           }
         @endphp
-        @php $joinUrl = url('/join/'.$i->id); @endphp
         <x-card>
           <div class="flex items-start justify-between gap-3 flex-wrap">
             <div class="min-w-0 flex-1">
@@ -241,34 +266,11 @@
               </div>
             </div>
             @if ($me->isPrincipal())
-              <div class="shrink-0 flex items-center gap-2"
-                   x-data="{
-                     copied: false,
-                     async copy() {
-                       try {
-                         await navigator.clipboard.writeText(@js($joinUrl));
-                       } catch (e) {
-                         // Clipboard API unavailable (insecure context, old
-                         // browser, permissions). Surface the URL so the
-                         // principal can long-press / select-all manually.
-                         window.prompt(@js(__('tch.invite.copyFallbackPrompt')), @js($joinUrl));
-                         return;
-                       }
-                       this.copied = true;
-                       setTimeout(() => this.copied = false, 1800);
-                     },
-                   }">
-                <button type="button" @click="copy()"
-                        class="inline-flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5
-                               rounded-[var(--radius-sm)]
-                               text-[var(--color-ink-muted)] hover:bg-[var(--color-elevated)] hover:text-[var(--color-ink)]
-                               transition-colors"
-                        :class="copied && 'text-[var(--color-success)]'"
-                        :aria-label="copied ? @js(__('tch.invite.copied')) : @js(__('tch.invite.copy'))">
-                  <template x-if="! copied"><x-icon name="copy" class="w-4 h-4" /></template>
-                  <template x-if="copied"><x-icon name="check" class="w-4 h-4" /></template>
-                  <span x-text="copied ? @js(__('tch.invite.copied')) : @js(__('tch.invite.copy'))"></span>
-                </button>
+              {{-- No "Copy link" here: only the token's hash is stored, so
+                   the plaintext join link exists once, in the card shown
+                   right after the invite is created. A pending invite
+                   that was never shared is cancelled and sent again. --}}
+              <div class="shrink-0 flex items-center gap-2">
                 <form method="POST" action="{{ route('settings.teachers.cancelInvite', $i->id) }}">
                   @csrf @method('DELETE')
                   <x-confirm
@@ -294,8 +296,6 @@
                         <span class="text-sm text-[var(--color-ink-muted)] bg-[var(--color-elevated)] px-1.5 py-0.5 rounded">{{ $s }}</span>
                       @endforeach
                     </div>
-                  @else
-                    <span class="text-sm text-[var(--color-ink-subtle)] italic">{{ __('tch.subjects.allByDefault') }}</span>
                   @endif
                 </div>
               @endforeach
@@ -394,7 +394,8 @@
                         <span x-text="s"></span>
                       </label>
                     </template>
-                    <span class="text-sm text-[var(--color-ink-subtle)] basis-full mt-1">{{ __('tch.subjects.allByDefault') }}</span>
+                    <span x-show="rows['{{ $c->id }}'].allSubjects.length && ! rows['{{ $c->id }}'].subjects.length"
+                          class="text-sm text-[var(--color-ink-subtle)] basis-full mt-1">{{ __('tch.subjects.allByDefault') }}</span>
                   </div>
                 </div>
               @endforeach

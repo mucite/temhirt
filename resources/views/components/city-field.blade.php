@@ -98,7 +98,7 @@ x-init="
                  child must be a single root element, and x-if inside the
                  for sometimes confuses Alpine's keyed reconciliation. --}}
             <svg x-show="city === opt"
-                 class="w-5 h-5 text-[var(--color-accent)] shrink-0"
+                 class="w-5 h-5 text-[var(--color-accent-text)] shrink-0"
                  fill="none" stroke="currentColor" viewBox="0 0 24 24"
                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 12l5 5L20 7"/>

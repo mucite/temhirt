@@ -25,10 +25,10 @@
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
 @include("layouts.partials.guest-lang-toggle")
-<div class="min-h-screen flex items-center justify-center p-6">
+<div class="min-h-screen flex items-center justify-center p-6 pt-20 sm:pt-6">
   <div class="w-full max-w-lg">
     <div class="text-center mb-8">
-      <x-brand class="font-serif text-2xl text-[var(--color-ink)] block"/>
+      @include("layouts.partials.guest-home-link")
     </div>
 
     <x-card padding="lg">
@@ -115,7 +115,7 @@
                       {{ __($r) }}
                     </span>
                   <template x-if="region === '{{ $r }}'">
-                    <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0"/>
+                    <x-icon name="check" class="w-5 h-5 text-[var(--color-accent-text)] shrink-0"/>
                   </template>
                 </button>
               @endforeach
@@ -143,7 +143,7 @@
         <x-input name="principal_phone" :label="__('auth.signup.field.phone')"
                  :placeholder="__('auth.signup.schoolPhonePh')" :value="old('principal_phone')"
                  inputmode="tel" pattern="0\d{9}" maxlength="10" autocomplete="tel-national"
-                 :hint="__('auth.signup.principalPhone.hint')" required/>
+                 required/>
         <x-input name="email" type="email" :label="__('auth.signup.field.email')"
                  :placeholder="__('auth.signup.emailPh')" :value="old('email')"
                  autocomplete="email" required/>
@@ -169,8 +169,8 @@
 
         <p class="text-sm text-[var(--color-ink-subtle)] text-center leading-relaxed">
           {!! __('auth.signup.legalConsent', [
-            'terms'   => '<a href="/terms" target="_blank" class="text-[var(--color-accent)] hover:underline">'.__('legal.terms.title').'</a>',
-            'privacy' => '<a href="/privacy" target="_blank" class="text-[var(--color-accent)] hover:underline">'.__('legal.privacy.title').'</a>',
+            'terms'   => '<a href="/terms" target="_blank" class="text-[var(--color-accent-text)] hover:underline">'.__('legal.terms.title').'</a>',
+            'privacy' => '<a href="/privacy" target="_blank" class="text-[var(--color-accent-text)] hover:underline">'.__('legal.privacy.title').'</a>',
           ]) !!}
         </p>
       </form>
@@ -178,7 +178,7 @@
 
     <p class="font-sans text-sm text-[var(--color-ink-muted)] text-center mt-6">
       {{ __('auth.signup.haveAccount') }}
-      <a href="{{ route('login') }}" class="text-[var(--color-accent)] hover:underline font-medium">
+      <a href="{{ route('login') }}" class="text-[var(--color-accent-text)] hover:underline font-medium">
         {{ __('btn.signIn') }}
       </a>
     </p>

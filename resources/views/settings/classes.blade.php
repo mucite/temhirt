@@ -14,7 +14,7 @@
   </div>
   <a href="{{ route('settings.structure') }}"
      class="inline-flex items-center gap-1.5 text-sm text-[var(--color-ink-muted)]
-            hover:text-[var(--color-accent)] hover:underline underline-offset-4">
+            hover:text-[var(--color-accent-text)] hover:underline underline-offset-4">
     {{ __('set.section.structure') }} →
   </a>
 </header>
@@ -24,7 +24,7 @@
   <div class="bg-[var(--color-accent-soft)]/40 border border-[var(--color-accent)]/20
               rounded-[var(--radius-md)] p-3 mb-4 text-sm text-[var(--color-ink-muted)] flex items-center gap-2 flex-wrap">
     <span>{{ __('set.classes.defaultGrades') }}</span>
-    <a href="{{ route('settings.structure') }}" class="text-[var(--color-accent)] hover:underline">
+    <a href="{{ route('settings.structure') }}" class="text-[var(--color-accent-text)] hover:underline">
       {{ __('set.classes.noStructure.cta') }} →
     </a>
   </div>

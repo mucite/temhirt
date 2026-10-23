@@ -50,6 +50,23 @@ class BillingPageTest extends TestCase
             ->assertDontSee(e($this->sentenceHead('bill.renewsOn')), false);
     }
 
+    public function test_unsubscribed_school_sees_no_trial_copy(): void
+    {
+        // No free trial (BILLING_TRIAL_DAYS=0): a new school's trial ends
+        // the moment it signs up. The status card must read as "School
+        // Pass, not subscribed", never "Free trial" or a trial-ended date.
+        $this->actingAsPrincipal([
+            'school' => ['plan' => 'trial', 'trial_ends_at' => now()->subMinute()],
+        ]);
+
+        $this->get('/settings/billing')
+            ->assertOk()
+            ->assertSee(e(__('bill.status.schoolPass')), false)
+            ->assertSee(e(__('bill.badge.trialEnded')), false)
+            ->assertDontSee(e(__('bill.status.trial')), false)
+            ->assertDontSee(e($this->sentenceHead('bill.trialEndsOn')), false);
+    }
+
     public function test_paid_school_sees_renews_copy_not_trial_ends(): void
     {
         $ctx = $this->actingAsPrincipal([

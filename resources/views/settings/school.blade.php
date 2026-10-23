@@ -16,7 +16,7 @@
   </div>
   <a href="{{ route('settings.subjects') }}"
      class="inline-flex items-center gap-1.5 text-sm text-[var(--color-ink-muted)]
-            hover:text-[var(--color-accent)] hover:underline underline-offset-4">
+            hover:text-[var(--color-accent-text)] hover:underline underline-offset-4">
     {{ __('set.section.subjects') }} →
   </a>
 </header>
@@ -31,7 +31,7 @@
               bg-[var(--color-accent-soft)]/40 border border-[var(--color-accent)]/20
               px-4 py-3">
     <div class="w-8 h-8 rounded-[var(--radius-sm)] bg-[var(--color-accent-soft)]
-                text-[var(--color-accent)] flex items-center justify-center shrink-0">
+                text-[var(--color-accent-text)] flex items-center justify-center shrink-0">
       <x-icon name="clock" class="w-4 h-4" />
     </div>
     <div class="min-w-0 flex-1">
@@ -65,7 +65,7 @@
       </label>
       <label class="flex items-center gap-3 cursor-pointer py-2.5">
         <input type="checkbox" name="saturday_class" value="1" @checked($saturdayClass)
-               class="w-4 h-4 rounded border-[var(--color-border)] text-[var(--color-accent)] focus:ring-[var(--color-accent)]/30">
+               class="w-4 h-4 rounded border-[var(--color-border)] text-[var(--color-accent-text)] focus:ring-[var(--color-accent)]/30">
         <span class="text-sm text-[var(--color-ink)]">{{ __('set.school.classDays.saturday') }}</span>
       </label>
       <p class="text-sm text-[var(--color-ink-subtle)] mt-1.5">{{ __('set.school.classDays.hint') }}</p>
@@ -229,7 +229,7 @@
               <a href="{{ route('announcements.create') }}?prefill_title={{ urlencode($greetingTitle) }}"
                  title="{{ __('set.school.holidays.sendGreeting') }}"
                  class="inline-flex items-center gap-1 text-sm px-3.5 py-2.5 rounded-[var(--radius-sm)]
-                        text-[var(--color-accent)] hover:bg-[var(--color-elevated)]">
+                        text-[var(--color-accent-text)] hover:bg-[var(--color-elevated)]">
                 <x-icon name="message" class="w-4 h-4" />
                 {{ __('set.school.holidays.sendGreeting') }}
               </a>
@@ -306,13 +306,12 @@
     <x-icon name="message" class="w-5 h-5 text-[var(--color-ink-subtle)] shrink-0" />
   </div>
 
+  {{-- The "Active sender" box above already says what parents see, so
+       neither branch restates the sender name in a sentence. --}}
   @if ($customSender)
-    <p class="text-sm text-[var(--color-ink-muted)] mt-3 leading-relaxed">
-      {{ __('set.school.sms.help.custom', ['sender' => $customSender]) }}
-    </p>
     @if ($smsReqHref)
       <a href="{{ $smsReqHref }}"
-         class="inline-flex items-center gap-1.5 text-sm text-[var(--color-accent)]
+         class="inline-flex items-center gap-1.5 text-sm text-[var(--color-accent-text)]
                 hover:underline underline-offset-4 mt-3">
         <x-icon name="message" class="w-4 h-4" />
         {{ __('set.school.sms.changeRequest') }}
@@ -320,7 +319,7 @@
     @endif
   @else
     <p class="text-sm text-[var(--color-ink-muted)] mt-3 leading-relaxed">
-      {{ __('set.school.sms.help.platform', ['current' => $platformSender, 'name' => $me->school->name]) }}
+      {{ __('set.school.sms.help.platform', ['name' => $me->school->name]) }}
     </p>
 
     @if ($smsReqHref)
@@ -339,7 +338,7 @@
       <div class="text-sm text-[var(--color-ink-muted)] mt-3">
         {{ __('set.school.sms.callHint') }}
         <a href="tel:{{ $supportPhoneTel }}"
-           class="text-[var(--color-accent)] hover:underline tabular-nums">{{ $supportPhone }}</a>
+           class="text-[var(--color-accent-text)] hover:underline tabular-nums">{{ $supportPhone }}</a>
       </div>
     @endif
   @endif

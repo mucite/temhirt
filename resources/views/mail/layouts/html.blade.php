@@ -20,17 +20,17 @@
   <meta name="supported-color-schemes" content="light">
   <title>{{ $title ?? 'Temhirt' }}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#F7F9FC;-webkit-text-size-adjust:100%;">
+<body style="margin:0;padding:0;background-color:#F5F6F8;-webkit-text-size-adjust:100%;">
   @if (! empty($preheader))
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">{{ $preheader }}</div>
   @endif
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F7F9FC;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F5F6F8;">
     <tr>
       <td align="center" style="padding:32px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
           <tr>
-            <td style="padding:0 4px 20px 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:700;letter-spacing:-0.2px;color:#1F3F73;">
+            <td style="padding:0 4px 20px 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:700;letter-spacing:-0.2px;color:#000000;">
               Temhirt
             </td>
           </tr>

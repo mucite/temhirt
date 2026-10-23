@@ -31,7 +31,7 @@
                 bg-[var(--color-surface)] border border-[var(--color-border)]
                 rounded-[var(--radius-lg)] shadow-[var(--shadow-lg)] p-3
                 flex items-center gap-3">
-      <div class="w-10 h-10 rounded-[var(--radius-md)] bg-[#1F3F73] text-[#D4A24A]
+      <div class="w-10 h-10 rounded-[var(--radius-md)] bg-black text-white
                   flex items-center justify-center font-serif text-xl shrink-0">ት</div>
       <div class="flex-1 min-w-0">
         <div class="font-medium text-sm text-[var(--color-ink)] leading-tight">
@@ -74,7 +74,7 @@
                 bg-[var(--color-surface)] border-t border-[var(--color-border)]
                 rounded-t-[var(--radius-lg)] shadow-[var(--shadow-lg)] p-5">
       <div class="flex items-start gap-3 mb-4">
-        <div class="w-12 h-12 rounded-[var(--radius-md)] bg-[#1F3F73] text-[#D4A24A]
+        <div class="w-12 h-12 rounded-[var(--radius-md)] bg-black text-white
                     flex items-center justify-center font-serif text-2xl shrink-0">ት</div>
         <div class="flex-1">
           <div class="font-serif text-lg text-[var(--color-ink)] leading-tight">

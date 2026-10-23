@@ -33,8 +33,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F7F9FC" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0A0A0A" media="(prefers-color-scheme: dark)">
 
   {{-- Apply dark mode before paint to avoid flash --}}
   <script>
@@ -104,10 +104,10 @@
          toggle posted lang=… and bounced back to this same URL, so it
          never switched — and put a CSRF form in a publicly cached page. --}}
     <nav class="flex items-center justify-between gap-4 text-sm">
-      <a href="{{ $homeUrl }}" class="text-[var(--color-accent)] hover:underline">← {{ __('guide.backHome') }}</a>
+      <a href="{{ $homeUrl }}" class="text-[var(--color-accent-text)] hover:underline">← {{ __('guide.backHome') }}</a>
       <a href="{{ $isAm ? route('guide.schoolSms') : route('guide.schoolSms.am') }}"
          hreflang="{{ $isAm ? 'en' : 'am' }}" rel="alternate"
-         class="px-3 py-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
+         class="px-3 py-2.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
         {{ $isAm ? 'English' : 'አማርኛ' }}
       </a>
     </nav>
@@ -245,12 +245,12 @@
       <p class="mt-2 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __('guide.cta.body', $planVars) }}</p>
       <div class="mt-5 flex flex-wrap gap-3 justify-center">
         <a href="{{ route('register') }}"
-           class="text-sm font-medium px-4 py-2 rounded-[var(--radius-sm)]
+           class="text-sm font-medium px-4 py-3 rounded-[var(--radius-sm)]
                   bg-[var(--color-ink)] text-[var(--color-bg)] hover:opacity-90 transition-opacity">
-          {{ __('guide.cta.primary') }}
+          {{ __('landing.hero.cta') }}
         </a>
         <a href="{{ $homeUrl }}"
-           class="text-sm px-4 py-2 rounded-[var(--radius-sm)] border border-[var(--color-border)]
+           class="text-sm px-4 py-3 rounded-[var(--radius-sm)] border border-[var(--color-border)]
                   text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-elevated)]">
           {{ __('guide.cta.secondary') }}
         </a>

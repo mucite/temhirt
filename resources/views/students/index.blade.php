@@ -9,7 +9,7 @@
   @if ($isPrincipal)
     <div class="flex items-center gap-4">
       <a href="{{ route('students.import') }}"
-         class="inline-flex items-center gap-1.5 text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-accent)] hover:underline underline-offset-4 transition-colors">
+         class="inline-flex items-center gap-1.5 text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-accent-text)] hover:underline underline-offset-4 transition-colors">
         <x-icon name="arrow-right" class="w-4 h-4" />
         {{ __('stu.import.cta') }}
       </a>
@@ -276,7 +276,7 @@
                     @endif
                   </div>
                   <template x-if="classId === '{{ $c->id }}'">
-                    <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0 mt-0.5" />
+                    <x-icon name="check" class="w-5 h-5 text-[var(--color-accent-text)] shrink-0 mt-0.5" />
                   </template>
                 </button>
               @endforeach

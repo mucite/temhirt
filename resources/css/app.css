@@ -1,66 +1,81 @@
 @import "tailwindcss";
 
 /* Self-hosted fonts. Latin-subset woff2 files live in public/fonts/
-   and are committed to the repo. Replaces the Google Fonts <link>:
-   no third-party DNS hop on first paint, no privacy footprint, and
-   the files cache forever via Plesk's static asset headers.
-   Weights are exactly what the app uses — adding more weights costs
-   ~22KB each, so don't extend the set without checking usage first. */
+   and are committed to the repo: no third-party DNS hop on first paint,
+   no privacy footprint, and the files cache forever.
+
+   The look follows lut.fi: DIN Pro headings over Noto Sans body copy.
+   DIN Pro is a licensed face, so headings use Barlow, the open-licence
+   DIN-style grotesk closest to it. Barlow 500 also answers weight 400 so
+   a bare heading lands on DIN "Medium", the weight lut.fi sets every
+   heading in. Noto Sans Ethiopic carries Amharic in the same family as
+   the Latin body text; its unicode-range keeps the 75KB file off pages
+   that hold no Ge'ez. Don't extend the weight set without checking usage
+   first: each one costs ~13-80KB. */
 @font-face {
-  font-family: 'Inter';
+  font-family: 'Barlow';
   font-style: normal;
   font-display: swap;
-  font-weight: 400;
-  src: url('/fonts/inter-latin-400-normal.woff2') format('woff2');
+  font-weight: 400 500;
+  src: url('/fonts/barlow-latin-500-normal.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 500;
-  src: url('/fonts/inter-latin-500-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Inter';
+  font-family: 'Barlow';
   font-style: normal;
   font-display: swap;
   font-weight: 600;
-  src: url('/fonts/inter-latin-600-normal.woff2') format('woff2');
+  src: url('/fonts/barlow-latin-600-normal.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Inter';
+  font-family: 'Barlow';
   font-style: normal;
   font-display: swap;
   font-weight: 700;
-  src: url('/fonts/inter-latin-700-normal.woff2') format('woff2');
+  src: url('/fonts/barlow-latin-700-normal.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Lora';
+  font-family: 'Noto Sans';
   font-style: normal;
   font-display: swap;
   font-weight: 400;
-  src: url('/fonts/lora-latin-400-normal.woff2') format('woff2');
+  src: url('/fonts/noto-sans-latin-400-normal.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Lora';
+  font-family: 'Noto Sans';
   font-style: normal;
   font-display: swap;
   font-weight: 500;
-  src: url('/fonts/lora-latin-500-normal.woff2') format('woff2');
+  src: url('/fonts/noto-sans-latin-500-normal.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Lora';
+  font-family: 'Noto Sans';
   font-style: normal;
   font-display: swap;
   font-weight: 600;
-  src: url('/fonts/lora-latin-600-normal.woff2') format('woff2');
+  src: url('/fonts/noto-sans-latin-600-normal.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Lora';
+  font-family: 'Noto Sans';
   font-style: normal;
   font-display: swap;
   font-weight: 700;
-  src: url('/fonts/lora-latin-700-normal.woff2') format('woff2');
+  src: url('/fonts/noto-sans-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Noto Sans Ethiopic';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 500;
+  src: url('/fonts/noto-sans-ethiopic-ethiopic-400-normal.woff2') format('woff2');
+  unicode-range: U+1200-139F, U+2D80-2DDF, U+AB00-AB2F;
+}
+@font-face {
+  font-family: 'Noto Sans Ethiopic';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600 700;
+  src: url('/fonts/noto-sans-ethiopic-ethiopic-600-normal.woff2') format('woff2');
+  unicode-range: U+1200-139F, U+2D80-2DDF, U+AB00-AB2F;
 }
 @font-face {
   font-family: 'JetBrains Mono';
@@ -71,9 +86,10 @@
 }
 
 /* ─────────────────────────────────────────────────────────────
-   DESIGN SYSTEM — clean, modern, Ethiopian-inflected.
-   Identical token names + values to the Next.js version, so any
-   Blade view can use bg-[var(--color-surface)], text-[var(--color-ink)] etc.
+   DESIGN SYSTEM, after lut.fi: black and white, one green, square
+   corners, DIN-style headings. Every Blade view reads these tokens
+   (bg-[var(--color-surface)], text-[var(--color-ink)] etc.), so the
+   look lives here and not in the views.
    ───────────────────────────────────────────────────────────── */
 
 @theme {
@@ -99,58 +115,67 @@
        text-base+ → emphasis and headings */
 
   /* ── Fonts ── */
-  /* Inter and Lora ship Latin only, so every Amharic glyph comes from the
-     fallback chain. Name the Ethiopic faces each platform actually has
-     (Android: Noto Sans Ethiopic, Windows: Nyala / Ebrima, macOS/iOS: Kefa)
-     so Ge'ez gets a real font instead of whatever the browser guesses.
-     Latin text never reaches them — Inter/Lora cover it first. */
-  --font-serif: 'Lora', 'Tiempos Text', Georgia, 'Noto Serif Ethiopic', 'Abyssinica SIL', 'Nyala', 'Kefa', serif;
-  --font-sans:  'Inter', ui-sans-serif, system-ui, 'Noto Sans Ethiopic', 'Nyala', 'Ebrima', 'Kefa', sans-serif;
+  /* `font-serif` is the heading face. The name is historical (it was
+     Lora); it now points at Barlow so the 50-odd headings that carry the
+     class follow the lut.fi DIN look without touching each view.
+     Noto Sans Ethiopic sits right behind the Latin face so Ge'ez renders
+     in the same family everywhere, with the platform Ethiopic faces
+     (Android: Noto, Windows: Nyala / Ebrima, macOS/iOS: Kefa) as the
+     fallback if the webfont hasn't arrived yet. */
+  --font-serif: 'Barlow', 'Noto Sans Ethiopic', 'Nyala', 'Kefa', ui-sans-serif, system-ui, sans-serif;
+  --font-sans:  'Noto Sans', 'Noto Sans Ethiopic', ui-sans-serif, system-ui, 'Nyala', 'Ebrima', 'Kefa', sans-serif;
   --font-mono:  'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
 
-  /* ── Cool neutral palette ── */
-  --color-bg:            #F7F9FC;
+  /* ── Neutrals: white page, lut.fi grey (#EAEDF0) for bands + hovers ── */
+  --color-bg:            #F5F6F8;
   --color-surface:       #FFFFFF;
-  --color-elevated:      #FBFCFE;
-  --color-border:        #E2E8F0;
-  --color-border-soft:   #EEF2F6;
-  --color-divider:       #E2E8F0;
+  --color-elevated:      #EAEDF0;
+  --color-border:        #D5DAE0;
+  --color-border-soft:   #EAEDF0;
+  --color-divider:       #D5DAE0;
 
-  /* ── Text hierarchy ── */
-  --color-ink:           #0F172A;
-  --color-ink-muted:     #475569;
-  --color-ink-subtle:    #64748B;
-  --color-ink-faint:     #94A3B8;
+  /* ── Text hierarchy: black ink, lut.fi #686868 for secondary ── */
+  --color-ink:           #000000;
+  --color-ink-muted:     #3D3D3D;
+  --color-ink-subtle:    #686868;
+  --color-ink-faint:     #8F8F8F;
 
-  /* ── Primary accent: Lake Tana / manuscript indigo ── */
-  --color-accent:        #1F3F73;
-  --color-accent-soft:   #E8EEF7;
-  --color-accent-text:   #1F3F73;
-  --color-accent-hover:  #173058;
+  /* ── Primary accent ──
+     lut.fi buttons are black and turn green on hover, so `accent` (every
+     primary button, the active nav item, focus ring) is black and
+     `accent-hover` is the darker lut.fi green (#188500, 4.9:1 on white,
+     so white text on it still passes AA). The soft/text pair is the green
+     tint used for selected states and links. */
+  --color-accent:        #000000;
+  --color-accent-soft:   #E6F3E2;
+  --color-accent-text:   #146E00;
+  --color-accent-hover:  #188500;
 
-  /* ── Brand secondary (used sparingly) ── */
-  --color-brand-gold:    #D4A24A;
+  /* ── Brand green (lut.fi "limeade"): decoration only — progress fills, the hero underline. 3.3:1 on white, so never text. */
+  --color-brand-gold:    #1FA800;
 
   /* ── Semantic ── */
-  --color-success:       #047857;
-  --color-success-bg:    #ECFDF5;
-  --color-warning:       #B45309;
-  --color-warning-bg:    #FFFBEB;
-  --color-danger:        #B91C1C;
-  --color-danger-bg:     #FEF2F2;
-  --color-info:          #0369A1;
-  --color-info-bg:       #F0F9FF;
+  --color-success:       #146E00;
+  --color-success-bg:    #E6F3E2;
+  --color-warning:       #A64B00;
+  --color-warning-bg:    #FFF3E8;
+  --color-danger:        #C8102E;
+  --color-danger-bg:     #FDECEF;
+  --color-info:          #005A8C;
+  --color-info-bg:       #EAF4FA;
 
-  /* ── Radii ── */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  /* ── Radii: lut.fi is square-cornered. Tailwind's own rounded-sm/md/lg
+        read these same variables, so they square up too; rounded-full
+        (avatars, pills) is untouched. ── */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
 
-  /* ── Elevation ── */
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 2px 8px rgba(15, 23, 42, 0.06);
-  --shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.10);
+  /* ── Elevation: lut.fi is flat; borders do the separating ── */
+  --shadow-sm: none;
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
 
   /* ── Animations ── */
   --animate-fade-in:  fade-in 0.2s ease-out;
@@ -165,35 +190,36 @@
 .dark          { color-scheme: dark; }
 
 .dark {
-  --color-bg:            #0B1220;
-  --color-surface:       #131C2E;
-  --color-elevated:      #1A2438;
-  --color-border:        #27324A;
-  --color-border-soft:   #1F2939;
-  --color-divider:       #27324A;
+  --color-bg:            #0A0A0A;
+  --color-surface:       #141414;
+  --color-elevated:      #1F1F1F;
+  --color-border:        #2E2E2E;
+  --color-border-soft:   #222222;
+  --color-divider:       #2E2E2E;
 
-  --color-ink:           #F1F5F9;
-  --color-ink-muted:     #CBD5E1;
-  --color-ink-subtle:    #94A3B8;
-  --color-ink-faint:     #64748B;
+  --color-ink:           #FFFFFF;
+  --color-ink-muted:     #D0D0D0;
+  --color-ink-subtle:    #A3A3A3;
+  --color-ink-faint:     #737373;
 
-  --color-accent:        #7BA3D8;
-  --color-accent-soft:   rgba(123, 163, 216, 0.16);
-  --color-accent-text:   #B1C8E5;
-  --color-accent-hover:  #9BBAE3;
+  /* White-on-green buttons: #188500 keeps white text at AA on dark too. */
+  --color-accent:        #188500;
+  --color-accent-soft:   rgba(31, 168, 0, 0.18);
+  --color-accent-text:   #7FDB66;
+  --color-accent-hover:  #1FA800;
 
-  --color-brand-gold:    #E0B260;
+  --color-brand-gold:    #3FC21F;
 
-  --color-success:       #34D399;
-  --color-success-bg:    rgba(52, 211, 153, 0.14);
-  --color-warning:       #FBBF24;
-  --color-warning-bg:    rgba(251, 191, 36, 0.14);
-  --color-danger:        #F87171;
-  --color-danger-bg:     rgba(248, 113, 113, 0.14);
-  --color-info:          #60A5FA;
-  --color-info-bg:       rgba(96, 165, 250, 0.14);
+  --color-success:       #7FDB66;
+  --color-success-bg:    rgba(31, 168, 0, 0.16);
+  --color-warning:       #FFA45C;
+  --color-warning-bg:    rgba(255, 134, 33, 0.14);
+  --color-danger:        #FF6B85;
+  --color-danger-bg:     rgba(237, 23, 77, 0.16);
+  --color-info:          #6CC0F0;
+  --color-info-bg:       rgba(108, 192, 240, 0.14);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-sm: none;
   --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.40);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.50);
 }
@@ -204,7 +230,6 @@
     font-family: var(--font-sans);
     background: var(--color-bg);
     color: var(--color-ink);
-    font-feature-settings: "ss01", "cv11";
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -213,12 +238,16 @@
     /* The conventional 16px root. Anything that inherits (bare <p>, <li>,
        <td>) lands here; Tailwind's own scale handles everything else. */
     font-size: 16px;
-    line-height: 1.6;
+    line-height: 1.5;
   }
 
-  .font-serif {
+  /* Headings, lut.fi style: DIN-ish face at medium weight, tight
+     leading. Views add their own size; this only sets the voice. */
+  .font-serif,
+  h1, h2, h3 {
     font-family: var(--font-serif);
-    font-feature-settings: "kern", "liga";
+    font-weight: 500;
+    line-height: 1.15;
   }
 
   /* Smooth scrollbar */

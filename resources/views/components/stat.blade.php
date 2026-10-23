@@ -11,7 +11,7 @@
     'success' => 'text-[var(--color-success)]',
     'warning' => 'text-[var(--color-warning)]',
     'danger'  => 'text-[var(--color-danger)]',
-    'accent'  => 'text-[var(--color-accent)]',
+    'accent'  => 'text-[var(--color-accent-text)]',
     default   => 'text-[var(--color-ink)]',
   };
 
@@ -19,7 +19,7 @@
     'success' => 'bg-[var(--color-success-bg)] text-[var(--color-success)]',
     'warning' => 'bg-[var(--color-warning-bg)] text-[var(--color-warning)]',
     'danger'  => 'bg-[var(--color-danger-bg)] text-[var(--color-danger)]',
-    'accent'  => 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]',
+    'accent'  => 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]',
     default   => 'bg-[var(--color-border-soft)] text-[var(--color-ink-muted)]',
   };
 @endphp

@@ -32,8 +32,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F7F9FC" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0A0A0A" media="(prefers-color-scheme: dark)">
 
   {{-- Apply dark mode before paint to avoid flash --}}
   <script>
@@ -97,10 +97,10 @@
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
   <main class="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-12">
     <nav class="flex items-center justify-between gap-4 text-sm">
-      <a href="{{ $homeUrl }}" class="text-[var(--color-accent)] hover:underline">← {{ __('guide.backHome') }}</a>
+      <a href="{{ $homeUrl }}" class="text-[var(--color-accent-text)] hover:underline">← {{ __('guide.backHome') }}</a>
       <a href="{{ $isAm ? route("topic.{$slug}") : route("topic.{$slug}.am") }}"
          hreflang="{{ $isAm ? 'en' : 'am' }}" rel="alternate"
-         class="px-3 py-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
+         class="px-3 py-2.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
         {{ $isAm ? 'English' : 'አማርኛ' }}
       </a>
     </nav>
@@ -168,12 +168,12 @@
       <p class="mt-2 text-sm leading-relaxed text-[var(--color-ink-muted)]">{{ __('topic.common.cta.body', $planVars) }}</p>
       <div class="mt-5 flex flex-wrap gap-3 justify-center">
         <a href="{{ route('register') }}"
-           class="text-sm font-medium px-4 py-2.5 rounded-[var(--radius-sm)]
+           class="text-sm font-medium px-4 py-3 rounded-[var(--radius-sm)]
                   bg-[var(--color-ink)] text-[var(--color-bg)] hover:opacity-90 transition-opacity">
           {{ __('landing.hero.cta') }}
         </a>
         <a href="{{ $homeUrl }}#pricing"
-           class="text-sm px-4 py-2.5 rounded-[var(--radius-sm)] border border-[var(--color-border)]
+           class="text-sm px-4 py-3 rounded-[var(--radius-sm)] border border-[var(--color-border)]
                   text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-elevated)]">
           {{ __('guide.cta.secondary') }}
         </a>
@@ -185,7 +185,7 @@
       <h2 class="text-sm font-medium text-[var(--color-ink-subtle)] mb-3">{{ __('topic.common.related') }}</h2>
       <ul class="space-y-2">
         @foreach ($related as $r)
-          <li><a href="{{ $r['href'] }}" class="text-[var(--color-accent)] hover:underline">{{ $r['label'] }}</a></li>
+          <li><a href="{{ $r['href'] }}" class="text-[var(--color-accent-text)] hover:underline">{{ $r['label'] }}</a></li>
         @endforeach
       </ul>
     </section>

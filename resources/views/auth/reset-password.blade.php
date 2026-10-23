@@ -14,10 +14,10 @@
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
   @include("layouts.partials.guest-lang-toggle")
-  <div class="min-h-screen flex items-center justify-center p-6">
+  <div class="min-h-screen flex items-center justify-center p-6 pt-20 sm:pt-6">
     <div class="w-full max-w-md">
       <div class="text-center mb-10">
-        <x-brand class="font-serif text-2xl text-[var(--color-ink)] block" />
+        @include("layouts.partials.guest-home-link")
       </div>
 
       <x-card padding="lg">
@@ -32,7 +32,7 @@
                    :hint="__('auth.reset.codeHint')"
                    placeholder="ABCD1234"
                    maxlength="8" autocomplete="one-time-code"
-                   class="font-mono tracking-[0.18em] uppercase" required />
+                   class="font-serif tracking-[0.18em] uppercase" required />
           {{-- No show/hide eye on the reset flow: typing the password
                twice (new + confirm) already verifies typing, and a
                toggle on a fresh-from-SMS reset adds shoulder-surfing
@@ -55,14 +55,14 @@
         </form>
 
         <div class="text-center mt-4">
-          <a href="{{ route('password.request') }}" class="text-sm text-[var(--color-ink-subtle)] hover:text-[var(--color-accent)] hover:underline">
+          <a href="{{ route('password.request') }}" class="text-sm text-[var(--color-ink-subtle)] hover:text-[var(--color-accent-text)] hover:underline">
             {{ __('auth.reset.requestNew') }}
           </a>
         </div>
       </x-card>
 
       <p class="font-sans text-sm text-[var(--color-ink-muted)] text-center mt-6">
-        <a href="{{ route('login') }}" class="text-[var(--color-accent)] hover:underline">← {{ __('btn.signIn') }}</a>
+        <a href="{{ route('login') }}" class="text-[var(--color-accent-text)] hover:underline">← {{ __('btn.signIn') }}</a>
       </p>
     </div>
   </div>

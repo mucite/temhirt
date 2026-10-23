@@ -22,7 +22,6 @@
       </div>
     @endforeach
   </div>
-  <div class="text-sm text-[var(--color-ink-subtle)] mt-3">{{ __('auth.tfa.recovery.hint') }}</div>
 </x-card>
 
 <div class="flex justify-end">

@@ -58,6 +58,14 @@
   // today, we still need today's values to anchor the future-only floor.
   // EthiopianDate::nowEc gives the actual today.
   [$todayY, $todayM, $todayD] = \App\Support\EthiopianDate::nowEc();
+
+  // A hidden picker must not submit: x-show only hides, so without this a
+  // "General" announcement posted today's date + 09:00 and the review
+  // page showed a date the user never picked. Disabled inputs are left
+  // out of the form post.
+  $dateOff = $show !== null ? ':disabled="!('.e($show).')"' : '';
+  $timeCond = collect([$show, $showTime])->filter()->map(fn ($c) => "($c)")->implode(' && ');
+  $timeOff = $timeCond !== '' ? ':disabled="!('.e($timeCond).')"' : '';
 @endphp
 
 {{-- Self-contained Alpine scope so the component composes cleanly inside
@@ -136,7 +144,7 @@
     {{-- Year --}}
     <div class="relative">
       <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('ec.year') }}</label>
-      <input type="hidden" name="{{ $name }}_year" :value="ecYear">
+      <input type="hidden" name="{{ $name }}_year" :value="ecYear" {!! $dateOff !!}>
       <button type="button" @click="open = open === 'year' ? null : 'year'"
               class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
                      rounded-[var(--radius-md)] px-3.5 py-3 text-sm hover:border-[var(--color-ink-faint)]
@@ -157,7 +165,7 @@
                   class="w-full text-left px-3.5 py-3 text-sm rounded-[var(--radius-sm)] flex items-center justify-between tabular-nums">
             <span x-text="y"></span>
             <template x-if="ecYear === y">
-              <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0" />
+              <x-icon name="check" class="w-5 h-5 text-[var(--color-accent-text)] shrink-0" />
             </template>
           </button>
         </template>
@@ -167,7 +175,7 @@
     {{-- Month --}}
     <div class="relative">
       <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('ec.month') }}</label>
-      <input type="hidden" name="{{ $name }}_month" :value="ecMonth">
+      <input type="hidden" name="{{ $name }}_month" :value="ecMonth" {!! $dateOff !!}>
       <button type="button" @click="open = open === 'month' ? null : 'month'"
               class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
                      rounded-[var(--radius-md)] px-3.5 py-3 text-sm hover:border-[var(--color-ink-faint)]
@@ -188,7 +196,7 @@
                   class="w-full text-left px-3.5 py-3 text-sm rounded-[var(--radius-sm)] flex items-center justify-between gap-2">
             <span class="truncate" x-text="entry[1]"></span>
             <template x-if="ecMonth === +entry[0]">
-              <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0" />
+              <x-icon name="check" class="w-5 h-5 text-[var(--color-accent-text)] shrink-0" />
             </template>
           </button>
         </template>
@@ -198,7 +206,7 @@
     {{-- Day --}}
     <div class="relative">
       <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('ec.day') }}</label>
-      <input type="hidden" name="{{ $name }}_day" :value="ecDay">
+      <input type="hidden" name="{{ $name }}_day" :value="ecDay" {!! $dateOff !!}>
       <button type="button" @click="open = open === 'day' ? null : 'day'"
               class="w-full flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
                      rounded-[var(--radius-md)] px-3.5 py-3 text-sm hover:border-[var(--color-ink-faint)]
@@ -219,7 +227,7 @@
                   class="w-full text-left px-3.5 py-3 text-sm rounded-[var(--radius-sm)] flex items-center justify-between tabular-nums">
             <span x-text="d"></span>
             <template x-if="ecDay === d">
-              <x-icon name="check" class="w-5 h-5 text-[var(--color-accent)] shrink-0" />
+              <x-icon name="check" class="w-5 h-5 text-[var(--color-accent-text)] shrink-0" />
             </template>
           </button>
         </template>
@@ -232,13 +240,13 @@
     <div
       @if($showTime !== null) x-show="{{ $showTime }}" @endif
       class="mt-3 flex items-end gap-2 flex-wrap">
-      <input type="hidden" name="{{ $timeFieldName }}" :value="timeAt">
+      <input type="hidden" name="{{ $timeFieldName }}" :value="timeAt" {!! $timeOff !!}>
 
       <div class="relative">
         <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('ec.time.hour') }}</label>
         <button type="button" @click="open = open === 'h' ? null : 'h'"
                 class="min-w-[7rem] flex items-center justify-between gap-2 bg-[var(--color-surface)] border border-[var(--color-border)]
-                       rounded-[var(--radius-md)] px-2.5 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
+                       rounded-[var(--radius-md)] px-2.5 py-3 text-sm hover:border-[var(--color-ink-faint)]
                        focus:border-[var(--color-accent)] focus:outline-none transition-colors">
           <span class="text-[var(--color-ink)] tabular-nums">
             <span x-text="String(hour12).padStart(2,'0')"></span>:<span x-text="String(minute).padStart(2,'0')"></span>
@@ -256,7 +264,7 @@
           <template x-for="h in [6,7,8,9,10,11,12,13,14,15,16,17,18]" :key="h">
             <button type="button" @click="hour24 = h; open = null"
                     :class="hour24 === h ? 'bg-[var(--color-accent-soft)]' : 'hover:bg-[var(--color-elevated)]'"
-                    class="w-full flex items-center justify-between gap-3 py-2.5 px-3 rounded-[var(--radius-sm)] text-sm">
+                    class="w-full flex items-center justify-between gap-3 py-3 px-3 rounded-[var(--radius-sm)] text-sm">
               <span class="tabular-nums"
                     :class="hour24 === h ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-ink)]'">
                 <span x-text="String(h % 12 === 0 ? 12 : h % 12).padStart(2,'0')"></span>:00
@@ -272,7 +280,7 @@
         <label class="block text-sm font-medium text-[var(--color-ink)] mb-2">{{ __('ec.time.minute') }}</label>
         <button type="button" @click="open = open === 'm' ? null : 'm'"
                 class="w-16 flex items-center justify-between gap-1 bg-[var(--color-surface)] border border-[var(--color-border)]
-                       rounded-[var(--radius-md)] px-2 py-2.5 text-sm hover:border-[var(--color-ink-faint)]
+                       rounded-[var(--radius-md)] px-2 py-3 text-sm hover:border-[var(--color-ink-faint)]
                        focus:border-[var(--color-accent)] focus:outline-none transition-colors">
           <span class="tabular-nums text-[var(--color-ink)]" x-text="String(minute).padStart(2,'0')"></span>
           <svg class="w-4 h-4 text-[var(--color-ink-faint)] transition-transform shrink-0" :class="open === 'm' && 'rotate-180'"
@@ -287,7 +295,7 @@
           <template x-for="mm in [0, 15, 30, 45]" :key="mm">
             <button type="button" @click="minute = mm; open = null"
                     :class="minute === mm ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]' : 'hover:bg-[var(--color-elevated)] text-[var(--color-ink)]'"
-                    class="w-full text-left px-3.5 py-2.5 text-sm rounded-[var(--radius-sm)] tabular-nums">
+                    class="w-full text-left px-3.5 py-3 text-sm rounded-[var(--radius-sm)] tabular-nums">
               <span x-text="String(mm).padStart(2,'0')"></span>
             </button>
           </template>

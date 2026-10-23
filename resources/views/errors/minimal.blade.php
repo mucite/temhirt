@@ -22,11 +22,9 @@
         <p class="text-sm text-[var(--color-ink-muted)] mt-3">{{ $body }}</p>
       @endisset
       <div class="mt-6 flex justify-center gap-3 flex-wrap">
-        <a href="{{ url('/') }}"
-           class="inline-flex items-center gap-1.5 text-sm px-4 py-2
-                  bg-[var(--color-accent)] text-white rounded-[var(--radius-md)] hover:opacity-90 transition-opacity">
-          {{ __('errors.cta.home') }}
-        </a>
+        {{-- x-button keeps the 48px tap target; the old hand-rolled
+             link was ~36px tall. --}}
+        <x-button :href="url('/')">{{ __('errors.cta.home') }}</x-button>
       </div>
     </div>
   </div>

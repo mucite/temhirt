@@ -5,14 +5,15 @@
 ])
 
 @php
-  // Cool-leaning pastels — same palette as the Next.js avatar.
+  // Muted tints off the lut.fi palette (green, grey, orange, blue, pink),
+  // each text colour at AA on its own background.
   $palette = [
-    ['bg-[#E0EAFB]', 'text-[#1F3F73]'],
-    ['bg-[#D8EEE3]', 'text-[#047857]'],
-    ['bg-[#FDE2E2]', 'text-[#B91C1C]'],
-    ['bg-[#E4E9F2]', 'text-[#334E80]'],
-    ['bg-[#F5E6CA]', 'text-[#8C6A1F]'],
-    ['bg-[#DCE9F5]', 'text-[#0369A1]'],
+    ['bg-[#E6F3E2]', 'text-[#146E00]'],
+    ['bg-[#EAEDF0]', 'text-[#3D3D3D]'],
+    ['bg-[#FFF3E8]', 'text-[#A64B00]'],
+    ['bg-[#EAF4FA]', 'text-[#005A8C]'],
+    ['bg-[#FDECEF]', 'text-[#C8102E]'],
+    ['bg-[#E3E8E1]', 'text-[#2F4A28]'],
   ];
   $seed = $idx ?? abs(crc32($name));
   [$bg, $fg] = $palette[$seed % count($palette)];

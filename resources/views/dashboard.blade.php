@@ -56,6 +56,11 @@
   </p>
 </header>
 
+@php
+  // Steps the checklist is still showing. A banner or card below that
+  // repeats one of these steps is hidden so the step has one home.
+  $openSteps = collect($checklist['items'] ?? [])->reject(fn ($i) => $i['done'])->pluck('key');
+@endphp
 @if (! empty($checklist ?? []))
   <x-setup-checklist :flavor="$checklist['flavor']" :items="$checklist['items']" />
 @endif
@@ -69,7 +74,7 @@
   <div class="bg-[var(--color-warning-bg)] border border-[var(--color-warning)]/20 rounded-lg p-4 mb-6 flex items-center justify-between gap-3 flex-wrap">
     <div class="text-sm text-[var(--color-ink)]">{{ __('dash.verifyPhoneBanner') }}</div>
     <a href="{{ route('verify.phone') }}"
-       class="text-sm font-medium text-[var(--color-accent)] hover:underline shrink-0">
+       class="text-sm font-medium text-[var(--color-accent-text)] hover:underline shrink-0">
       {{ __('auth.verify.cta') }} →
     </a>
   </div>
@@ -95,7 +100,11 @@
     if ($b['state'] === 'trial_active' && ! empty($b['expiresAt']) && ($b['daysLeft'] ?? 99) <= 3) {
       $needsBanner = true; $variant = 'warning';
       $msgKey = 'dash.bill.trialEndingSoon';
-    } elseif ($b['state'] === 'trial_expired') {
+    } elseif ($b['state'] === 'trial_expired'
+              && (! $openSteps->contains('billing') || ! empty($queuedSmsCount))) {
+      // Never subscribed: the checklist's "Activate your subscription"
+      // row already says this, so the banner is skipped while that row
+      // shows, unless messages are queued (the banner carries that count).
       $needsBanner = true; $variant = 'danger';
       $msgKey = 'dash.bill.trialExpired';
     } elseif ($b['state'] === 'paid_monthly_exhausted') {
@@ -139,7 +148,7 @@
         @endif
       </div>
       <a href="{{ route('settings.billing') }}"
-         class="text-sm font-medium text-[var(--color-accent)] hover:underline shrink-0">
+         class="text-sm font-medium text-[var(--color-accent-text)] hover:underline shrink-0">
         {{ __('dash.bill.cta') }} →
       </a>
     </div>
@@ -153,7 +162,7 @@
         {{ __('dash.bill.queuedSmsSolo', ['count' => number_format($queuedSmsCount)]) }}
       </div>
       <a href="{{ route('sms-log', ['status' => 'scheduled']) }}"
-         class="text-sm font-medium text-[var(--color-accent)] hover:underline shrink-0">
+         class="text-sm font-medium text-[var(--color-accent-text)] hover:underline shrink-0">
         {{ __('dash.bill.queuedSmsCta') }} →
       </a>
     </div>
@@ -234,8 +243,9 @@
      the dashboard renders 0/0/0/0 — useless and demoralising. Surface
      the next concrete step instead, with a single CTA. Once any student
      exists in the active class, this card hides and the normal stats
-     take over. --}}
-@if ($me->isPrincipal() && $metrics['totalStudents'] === 0)
+     take over. Also hidden while the checklist's "Add your students"
+     step is open, which carries the same CTA. --}}
+@if ($me->isPrincipal() && $metrics['totalStudents'] === 0 && ! $openSteps->contains('students'))
   <div class="bg-[var(--color-accent-soft)] border border-[var(--color-accent)]/30 rounded-lg p-5 mb-6 flex items-center justify-between gap-4 flex-wrap">
     <div>
       <div class="text-sm uppercase tracking-wider text-[var(--color-accent-text)] mb-1">
@@ -280,7 +290,6 @@
       <x-stat
         :label="__('dash.stat.students')"
         :value="$metrics['totalStudents']"
-        :hint="__('dash.stat.inClass', ['className' => $activeClass->name])"
         icon="users"
       />
       <x-stat
@@ -310,7 +319,6 @@
       <x-stat
         :label="__('dash.stat.students')"
         :value="$metrics['totalStudents']"
-        :hint="__('dash.stat.inClass', ['className' => $activeClass->name])"
         icon="users"
       />
       <x-stat
@@ -335,7 +343,6 @@
     <x-stat
       :label="__('dash.stat.smsToday')"
       :value="$metrics['smsSentToday']"
-      :hint="__('dash.stat.smsHint')"
       icon="message"
     />
     <x-stat
@@ -352,41 +359,37 @@
   <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
     <x-card class="hover:border-[var(--color-accent)] transition-colors">
       <a href="{{ route('attendance') }}" class="block">
-        <div class="flex items-start justify-between gap-3 mb-1">
+        <div class="flex items-center justify-between gap-3">
           <div class="font-serif text-base text-[var(--color-ink)]">{{ __('dash.quick.attendance.title') }}</div>
           @if ($isClassDay && $metrics['absentToday'])
             <x-badge variant="danger">{{ __('dash.stat.absent') }} {{ $metrics['absentToday'] }}</x-badge>
           @endif
         </div>
-        <div class="font-sans text-sm text-[var(--color-ink-subtle)]">{{ __('dash.quick.attendance.desc') }}</div>
       </a>
     </x-card>
 
     <x-card class="hover:border-[var(--color-accent)] transition-colors">
       <a href="{{ route('grades') }}" class="block">
-        <div class="font-serif text-base text-[var(--color-ink)] mb-1">{{ __('dash.quick.grades.title') }}</div>
-        <div class="font-sans text-sm text-[var(--color-ink-subtle)]">{{ __('dash.quick.grades.desc') }}</div>
+        <div class="font-serif text-base text-[var(--color-ink)]">{{ __('dash.quick.grades.title') }}</div>
       </a>
     </x-card>
 
     @if ($canCompose)
       <x-card class="hover:border-[var(--color-accent)] transition-colors">
         <a href="{{ route('announcements.create') }}" class="block">
-          <div class="font-serif text-base text-[var(--color-ink)] mb-1">{{ __('dash.quick.announce.title') }}</div>
-          <div class="font-sans text-sm text-[var(--color-ink-subtle)]">{{ __('dash.quick.announce.desc') }}</div>
+          <div class="font-serif text-base text-[var(--color-ink)]">{{ __('dash.quick.announce.title') }}</div>
         </a>
       </x-card>
     @endif
 
     <x-card class="hover:border-[var(--color-accent)] transition-colors">
       <a href="{{ route('students') }}?filter=overdue" class="block">
-        <div class="flex items-start justify-between gap-3 mb-1">
+        <div class="flex items-center justify-between gap-3">
           <div class="font-serif text-base text-[var(--color-ink)]">{{ __('dash.quick.tuition.title') }}</div>
           @if ($metrics['tuitionOverdue'])
             <x-badge variant="danger">{{ $metrics['tuitionOverdue'] }} {{ __('stu.tuition.overdue') }}</x-badge>
           @endif
         </div>
-        <div class="font-sans text-sm text-[var(--color-ink-subtle)]">{{ __('dash.quick.tuition.desc') }}</div>
       </a>
     </x-card>
   </div>
@@ -395,7 +398,7 @@
 <section class="mb-8">
   <div class="flex items-baseline justify-between mb-4">
     <h2 class="font-serif text-xl text-[var(--color-ink)]">{{ __('dash.recent.title') }}</h2>
-    <a href="{{ route('announcements') }}" class="font-sans text-sm text-[var(--color-accent)] hover:underline">
+    <a href="{{ route('announcements') }}" class="font-sans text-sm text-[var(--color-accent-text)] hover:underline">
       {{ __('btn.viewAll') }} →
     </a>
   </div>
@@ -404,7 +407,7 @@
       <div class="font-sans text-sm text-[var(--color-ink-subtle)] text-center py-6">
         {{ __('dash.recent.empty') }}
         @if ($canCompose)
-          <a href="{{ route('announcements.create') }}" class="text-[var(--color-accent)] hover:underline">
+          <a href="{{ route('announcements.create') }}" class="text-[var(--color-accent-text)] hover:underline">
             {{ __('dash.recent.createOne') }}
           </a>.
         @endif
@@ -434,65 +437,6 @@
     </div>
   @endif
 </section>
-
-@isset ($smsUsage)
-  {{-- Platform SMS-volume readout (principal-only). Lives at the bottom of
-       the dashboard because it's a founder-billing view, not a daily-use
-       tool — Quick Actions and Announcements are what principals come
-       here for. Hidden from teachers entirely. --}}
-  <section class="mt-8">
-    @php
-      $usage  = $smsUsage;
-      $tierLabel = strtoupper($usage['tier']);
-      $barColor = $usage['capPct'] >= 75 ? 'var(--color-danger)'
-                : ($usage['capPct'] >= 50 ? 'var(--color-warning)' : 'var(--color-accent)');
-    @endphp
-    <x-card padding="lg">
-      <div class="flex items-start justify-between gap-3 flex-wrap mb-4">
-        <div>
-          <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)]">{{ __('dash.sms.title') }}</div>
-          <h2 class="font-serif text-xl text-[var(--color-ink)] mt-1">{{ __('dash.sms.subtitle') }}</h2>
-        </div>
-        <x-badge>{{ __('dash.sms.tierLabel', ['tier' => $tierLabel]) }}</x-badge>
-      </div>
-
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5 mb-5">
-        <div>
-          <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('dash.sms.today') }}</div>
-          <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ number_format($usage['today']) }}</div>
-          <div class="text-sm text-[var(--color-ink-muted)] mt-1.5 tabular-nums">~{{ number_format($usage['todayCostEtb'], 2) }} ETB</div>
-        </div>
-        <div>
-          <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('dash.sms.mtd') }}</div>
-          <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ number_format($usage['mtd']) }}</div>
-          <div class="text-sm text-[var(--color-ink-muted)] mt-1.5 tabular-nums">~{{ number_format($usage['mtdCostEtb'], 2) }} ETB</div>
-        </div>
-        <div>
-          <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('dash.sms.projected') }}</div>
-          <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ number_format($usage['projectedMonth']) }}</div>
-          <div class="text-sm text-[var(--color-ink-muted)] mt-1.5 tabular-nums">~{{ number_format($usage['projMonthCostEtb'] + $usage['planFeeEtb'], 2) }} ETB</div>
-        </div>
-        <div>
-          <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('dash.sms.dailyCap') }}</div>
-          <div class="font-serif text-2xl tabular-nums text-[var(--color-ink)] leading-none">{{ number_format($usage['cap']) }}</div>
-          <div class="text-sm text-[var(--color-ink-muted)] mt-1.5 tabular-nums">{{ __('dash.sms.capPct', ['pct' => $usage['capPct']]) }}</div>
-        </div>
-      </div>
-
-      <div class="h-1.5 rounded-full bg-[var(--color-elevated)] overflow-hidden">
-        <div class="h-full rounded-full transition-all" style="width: {{ $usage['capPct'] }}%; background-color: {{ $barColor }};"></div>
-      </div>
-
-      @if ($usage['capPct'] >= 75)
-        <div class="mt-3 text-sm text-[var(--color-danger)]">{{ __('dash.sms.warnNearCap') }}</div>
-      @elseif ($usage['tier'] === 'small' && $usage['projectedMonth'] >= 25000)
-        <div class="mt-3 text-sm text-[var(--color-warning)]">{{ __('dash.sms.warnUpgradeMedium') }}</div>
-      @elseif ($usage['tier'] === 'medium' && $usage['projectedMonth'] >= 450000)
-        <div class="mt-3 text-sm text-[var(--color-warning)]">{{ __('dash.sms.warnUpgradeEnterprise') }}</div>
-      @endif
-    </x-card>
-  </section>
-@endisset
 
 @endif
 </x-layouts.app>

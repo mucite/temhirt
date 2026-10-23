@@ -14,14 +14,14 @@
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">
   @include("layouts.partials.guest-lang-toggle")
-  <div class="min-h-screen flex items-center justify-center p-6">
+  <div class="min-h-screen flex items-center justify-center p-6 pt-20 sm:pt-6">
     <div class="w-full max-w-md">
       <div class="text-center mb-8">
-        <x-brand class="font-serif text-2xl text-[var(--color-ink)] block" />
+        @include("layouts.partials.guest-home-link")
       </div>
       <x-card padding="lg">
-        <h1 class="font-serif text-2xl text-[var(--color-ink)]">Join {{ $schoolName }}</h1>
-        <p class="text-sm text-[var(--color-ink-muted)] mt-2">Hi {{ $name }}, set a password to activate your teacher account.</p>
+        <h1 class="font-serif text-2xl text-[var(--color-ink)]">{{ __('auth.join.title', ['school' => $schoolName]) }}</h1>
+        <p class="text-sm text-[var(--color-ink-muted)] mt-2">{{ __('auth.join.helloName', ['name' => $name]) }}</p>
 
         <form method="POST" action="{{ url('/join/'.$token) }}" class="space-y-4 mt-5">
           @csrf

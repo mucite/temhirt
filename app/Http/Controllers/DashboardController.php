@@ -14,9 +14,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\BillingGate;
 use App\Services\SmsService;
-use App\Support\TenantContext;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -117,12 +115,6 @@ class DashboardController extends Controller
             ->limit(3)
             ->get();
 
-        // Platform-side SMS readout (principals only). Counts ACROSS the
-        // platform (every school) — this is the founder's view of what
-        // the gateway bill is going to look like, plus headroom against
-        // the current tier's daily cap. Hidden for teachers.
-        $smsUsage = $me->isPrincipal() ? $this->smsUsageReadout() : null;
-
         // Billing-lifecycle banner. Visible to everyone (parents getting
         // SMS depends on it), surfaced as info/warning/danger based on
         // current state. Computed once here so the view stays clean.
@@ -159,7 +151,7 @@ class DashboardController extends Controller
         $canCompose = $me->isPrincipal()
             || $me->classes()->wherePivot('is_primary', true)->exists();
 
-        return view('dashboard', compact('me', 'activeClass', 'metrics', 'announcements', 'smsUsage', 'billing', 'isClassDay', 'checklist', 'queuedSmsCount', 'canCompose'));
+        return view('dashboard', compact('me', 'activeClass', 'metrics', 'announcements', 'billing', 'isClassDay', 'checklist', 'queuedSmsCount', 'canCompose'));
     }
 
     /**
@@ -353,73 +345,6 @@ class DashboardController extends Controller
         ];
 
         return $items;
-    }
-
-    /**
-     * Tiny helper: today + month-to-date sent counts across ALL schools,
-     * priced at the gateway tier configured in services.sms. Returns
-     * null fields when there's nothing to report so the view can hide the
-     * card cleanly on a fresh install.
-     *
-     * Counts only outbound SMS that actually left the gateway (status in
-     * sent/delivered) — pending and failed don't bill.
-     */
-    private function smsUsageReadout(): array
-    {
-        $startOfDay = now('Africa/Addis_Ababa')->startOfDay()->utc();
-        $startOfMonth = now('Africa/Addis_Ababa')->startOfMonth()->utc();
-
-        // We DO NOT want this readout to be tenant-scoped — it's the
-        // platform-wide bill view. Run outside TenantContext.
-        return TenantContext::runWithout(function () use ($startOfDay, $startOfMonth) {
-            // Today + month-to-date in one aggregate (today rows are a
-            // subset of MTD rows, so we scan once and split with a CASE).
-            // Replaces two separate count() round-trips.
-            $row = DB::table('sms_messages')
-                ->where('created_at', '>=', $startOfMonth)
-                ->whereIn('status', ['sent', 'delivered'])
-                ->selectRaw(
-                    'COUNT(*) AS mtd, '.
-                    'SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today, '.
-                    'SUM(segments) AS mtd_segments, '.
-                    'SUM(CASE WHEN created_at >= ? THEN segments ELSE 0 END) AS today_segments',
-                    [$startOfDay, $startOfDay]
-                )
-                ->first();
-            // Message counts drive the volume display (a principal counts
-            // messages); segment sums drive the money (the SMS gateway bills
-            // segments).
-            $today = (int) ($row->today ?? 0);
-            $mtd = (int) ($row->mtd ?? 0);
-            $todaySegments = (int) ($row->today_segments ?? 0);
-            $mtdSegments = (int) ($row->mtd_segments ?? 0);
-
-            $vat = 1 + ((float) config('services.sms.vat_pct', 15) / 100);
-            $cap = (int) config('services.sms.daily_cap', 1000);
-            $tier = (string) config('services.sms.tier', 'small');
-            $plan = (float) config('services.sms.plan_fee_etb', 1999);
-
-            // Days elapsed in the month (use 1 minimum so day-1 doesn't divide-by-zero).
-            $daysIn = max(1, (int) now()->day);
-            $projectedMonth = (int) round(($mtd / $daysIn) * (int) now()->daysInMonth);
-            $projectedSegments = (int) round(($mtdSegments / $daysIn) * (int) now()->daysInMonth);
-
-            return [
-                'tier' => $tier,
-                'today' => $today,
-                'mtd' => $mtd,
-                'projectedMonth' => $projectedMonth,
-                'cap' => $cap,
-                'capPct' => $cap > 0 ? min(100, (int) round(($today / $cap) * 100)) : 0,
-                // Priced off the summed segment counts stored on each
-                // row — exact, where multiplying messages by an average
-                // would be an estimate.
-                'todayCostEtb' => SmsService::costEtbForSegments($todaySegments),
-                'mtdCostEtb' => SmsService::costEtbForSegments($mtdSegments),
-                'projMonthCostEtb' => SmsService::costEtbForSegments($projectedSegments),
-                'planFeeEtb' => round($plan * $vat, 2),
-            ];
-        });
     }
 
     /**

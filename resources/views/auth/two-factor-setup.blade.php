@@ -34,7 +34,6 @@
           <div class="flex-1 min-w-0">
             <div class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] mb-1">{{ __('auth.tfa.setup.manualKey') }}</div>
             <code class="font-mono text-sm text-[var(--color-ink)] break-all bg-[var(--color-elevated)] border border-[var(--color-border)] rounded p-2 block select-all">{{ $secret }}</code>
-            <div class="text-sm text-[var(--color-ink-subtle)] mt-1">{{ __('auth.tfa.setup.manualKeyHint') }}</div>
           </div>
         </div>
       </div>
@@ -42,8 +41,7 @@
     <li class="flex gap-4">
       <div class="w-9 h-9 rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] flex items-center justify-center font-serif text-sm shrink-0">3</div>
       <div class="flex-1 min-w-0">
-        <div class="font-serif text-base text-[var(--color-ink)] mb-1">{{ __('auth.tfa.setup.step3.title') }}</div>
-        <p class="text-sm text-[var(--color-ink-muted)] mb-3">{{ __('auth.tfa.setup.step3.desc') }}</p>
+        <div class="font-serif text-base text-[var(--color-ink)] mb-3">{{ __('auth.tfa.setup.step3.title') }}</div>
         <form method="POST" action="{{ route('admin.security.setup') }}" class="flex gap-2 max-w-sm">
           @csrf
           <input type="text" name="code" required

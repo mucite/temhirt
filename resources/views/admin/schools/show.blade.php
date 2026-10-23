@@ -83,9 +83,9 @@
       <div class="text-xs text-[var(--color-ink-subtle)] mb-1">{{ __('admin.schools.principal') }}</div>
       <div class="flex flex-wrap items-center gap-3 text-sm">
         <span class="font-serif text-[var(--color-ink)]">{{ $principal->name }}</span>
-        <a href="mailto:{{ $principal->email }}" class="text-[var(--color-accent)] hover:underline">{{ $principal->email }}</a>
+        <a href="mailto:{{ $principal->email }}" class="text-[var(--color-accent-text)] hover:underline">{{ $principal->email }}</a>
         @if ($principal->phone)
-          <a href="tel:{{ $principal->phone }}" class="font-mono tabular-nums text-[var(--color-accent)] hover:underline">{{ $principal->phone }}</a>
+          <a href="tel:{{ $principal->phone }}" class="font-mono tabular-nums text-[var(--color-accent-text)] hover:underline">{{ $principal->phone }}</a>
         @endif
         @if ($principal->phone_verified_at)
           <x-badge variant="success">{{ __('admin.schools.phoneVerified') }}</x-badge>
@@ -325,7 +325,7 @@
                  placeholder="{{ __('admin.schools.tools.sender.placeholder') }}"
                  value="{{ $school->effectiveSmsSender() ?? '' }}"
                  class="w-40 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]
-                        px-3.5 py-3 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
+                        px-3.5 py-3 text-sm font-serif uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/30">
           <div class="text-xs text-[var(--color-ink-faint)]">{{ __('admin.schools.tools.sender.hint') }}</div>
           <textarea name="reason" rows="2" maxlength="500" required minlength="3"
                     placeholder="{{ __('admin.schools.tools.reasonPh') }}"
@@ -349,12 +349,12 @@
         <span class="text-sm font-medium text-[var(--color-ink)]">{{ __('admin.schools.tools.chapaSandbox.title') }}</span>
         <span class="flex items-center gap-2 shrink-0">
           @if ($school->chapa_sandbox)
-            <span class="text-xs uppercase tracking-wider px-2 py-1 rounded font-mono"
+            <span class="text-xs uppercase tracking-wider px-2 py-1 rounded font-serif"
                   style="background: var(--color-warning-bg); color: var(--color-warning); border: 1px solid var(--color-warning)/40;">
               {{ __('admin.schools.tools.chapaSandbox.badge.on') }}
             </span>
           @else
-            <span class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] font-mono">
+            <span class="text-sm uppercase tracking-wider text-[var(--color-ink-subtle)] font-serif">
               {{ __('admin.schools.tools.chapaSandbox.badge.off') }}
             </span>
           @endif
