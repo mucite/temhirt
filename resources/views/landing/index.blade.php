@@ -358,8 +358,8 @@
             {{ __('landing.demo.attendance.heading') }}
           </div>
           @foreach ([
-            ['name' => 'አቤል በቀለ', 'present' => true],
-            ['name' => 'ሩት አለሙ', 'present' => false],
+            ['name' => 'አቤል በቀለ', 'present' => false],
+            ['name' => 'ሩት አለሙ', 'present' => true],
             ['name' => 'ዳንኤል ከበደ', 'present' => true],
             ['name' => 'ሃና በቀለ', 'present' => true],
           ] as $s)

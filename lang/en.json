@@ -1587,8 +1587,8 @@
   "landing.preview.chipYesterday": "Yesterday · 10:15 AM",
   "landing.preview.chipToday": "Today · 8:32 AM",
   "landing.demo.gradesChip": "Today · 5:00 PM",
-  "landing.preview.sms1": "ሩት ተስፋዬ ዛሬ ትምህርት ቤት የለም። ይደውሉ፦ 0911 22 33 44",
-  "landing.preview.sms2": "የሩት ተስፋዬ ክፍያ (ጥቅምት 2019) 3,500 ብር አልተከፈለም።",
+  "landing.preview.sms1": "አቤል በቀለ ዛሬ ትምህርት ቤት የለም። ይደውሉ፦ 0911 22 33 44",
+  "landing.preview.sms2": "የአቤል በቀለ ክፍያ (ጥቅምት 2019) 3,500 ብር አልተከፈለም።",
 
   "landing.demo.attendance.heading": "Today's attendance · Grade 4A",
   "landing.demo.attendance.note": "Save → SMS goes out to absent students' parents in seconds.",
@@ -1731,7 +1731,6 @@
   "guide.phone.chip1": "Today · 8:32 AM",
   "guide.phone.chip2": "Today · 10:15 AM",
   "guide.phone.chip3": "Today · 5:00 PM",
-  "guide.phone.grade": "የሩት ተስፋዬ የሒሳብ ውጤት 76/100። የክፍል አማካኝ 72።",
   "guide.phone.caption": "One parent's day: the absence in the morning, a fee reminder, the grade at 5 PM.",
   "guide.s3.i1.title": "Attendance: the same morning",
   "guide.s3.i1.desc": "The parent of an absent student is texted the moment the teacher saves the register. If it can't be delivered that day it is dropped rather than sent stale. Tomorrow's parent doesn't need yesterday's absence.",

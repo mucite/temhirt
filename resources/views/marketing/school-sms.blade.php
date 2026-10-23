@@ -167,13 +167,13 @@
       <p class="text-[var(--color-ink)] leading-relaxed mb-6">{{ __('guide.s3.intro') }}</p>
       {{-- One parent's day on their own phone, in the order the rules
            below send it: the absence in the morning, a fee reminder
-           mid-morning, the grade held to 5 PM, all for the same child. The
-           texts match what the templates send. --}}
+           mid-morning, the grade held to 5 PM, all for the same child. Same texts
+           as the landing page previews, which match what the templates send. --}}
       <figure class="mb-8">
         <x-sms-phone clock="5:01" :groups="[
           ['chip' => __('guide.phone.chip1'), 'messages' => [__('landing.preview.sms1')]],
           ['chip' => __('guide.phone.chip2'), 'messages' => [__('landing.preview.sms2')]],
-          ['chip' => __('guide.phone.chip3'), 'messages' => [__('guide.phone.grade')]],
+          ['chip' => __('guide.phone.chip3'), 'messages' => [__('landing.demo.gradesSms')]],
         ]" />
         <figcaption class="mt-3 text-sm text-center text-[var(--color-ink-subtle)]">{{ __('guide.phone.caption') }}</figcaption>
       </figure>
