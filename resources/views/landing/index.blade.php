@@ -186,29 +186,6 @@
     /* Ge'ez glyphs are taller and carry vowel marks above and below the
        base; Latin's tight display leading makes Amharic lines collide. */
     .editorial-h1:lang(am) { line-height: 1.3; letter-spacing: 0; }
-    /* SMS bubble — a faux iMessage-style speech for the product preview. */
-    .sms-bubble {
-      position: relative;
-      border-radius: 18px;
-      padding: 0.75rem 1rem;
-      max-width: 19rem;
-      box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
-    }
-    .sms-bubble.from-school {
-      background: var(--color-accent-soft);
-      color: var(--color-accent-text);
-      border-bottom-left-radius: 6px;
-    }
-    .sms-bubble.from-school::before {
-      content: '';
-      position: absolute;
-      bottom: 0; left: -6px;
-      width: 16px; height: 16px;
-      background: var(--color-accent-soft);
-      border-bottom-right-radius: 14px;
-      mask: radial-gradient(circle at 100% 0, transparent 16px, black 16px);
-      -webkit-mask: radial-gradient(circle at 100% 0, transparent 16px, black 16px);
-    }
     /* Vertical timeline rail for the steps section. */
     .step-rail {
       position: relative;
@@ -316,27 +293,10 @@
       <div class="lg:col-span-5">
         <div class="relative mx-auto max-w-sm">
           <div class="absolute -inset-4 bg-gradient-to-br from-[var(--color-accent-soft)] to-transparent rounded-[3rem] blur-2xl opacity-60" aria-hidden="true"></div>
-          <div class="relative bg-[var(--color-surface)] border border-[var(--color-border)]
-                      rounded-[2rem] shadow-[var(--shadow-lg)] p-5 sm:p-6">
-            <div class="flex items-center justify-between text-sm font-serif uppercase tracking-wider text-[var(--color-ink-subtle)] mb-3">
-              <span>{{ __('landing.preview.from', ['name' => 'BOLE PRIMARY']) }}</span>
-              <span class="tabular-nums">{{ __('landing.preview.time') }}</span>
-            </div>
-
-            <div class="space-y-3">
-              <div class="sms-bubble from-school text-sm leading-relaxed">
-                {{ __('landing.preview.sms1') }}
-              </div>
-              <div class="sms-bubble from-school text-sm leading-relaxed">
-                {{ __('landing.preview.sms2') }}
-              </div>
-            </div>
-
-            <div class="mt-5 pt-4 border-t border-[var(--color-border)] flex items-center justify-between text-sm text-[var(--color-ink-subtle)]">
-              <span>{{ __('landing.preview.sent') }}</span>
-              <span class="flex items-center gap-1.5"><span class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--color-success)]"></span> {{ __('landing.preview.delivered') }}</span>
-            </div>
-          </div>
+          <x-sms-phone class="relative" clock="8:33" :groups="[
+            ['chip' => __('landing.preview.chipYesterday'), 'messages' => [__('landing.preview.sms2')]],
+            ['chip' => __('landing.preview.chipToday'), 'messages' => [__('landing.preview.sms1')]],
+          ]" />
         </div>
       </div>
     </div>
@@ -434,9 +394,7 @@
       </div>
       <div class="lg:col-span-5 lg:order-1">
         <div class="space-y-3">
-          <div class="sms-bubble from-school text-sm leading-relaxed mx-auto">
-            {{ __('landing.demo.gradesSms') }}
-          </div>
+          <x-sms-phone clock="5:01" :groups="[['chip' => __('landing.demo.gradesChip'), 'messages' => [__('landing.demo.gradesSms')]]]" />
           <div class="text-sm text-center text-[var(--color-ink-subtle)]">
             {{ __('landing.demo.gradesNote') }}
           </div>

@@ -331,3 +331,29 @@
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/* ─── SMS phone preview (components/sms-phone) ──────────────
+   Drawn after Google Messages, the default Android SMS app, so the
+   colours are the app's own rather than the site tokens. */
+.sms-phone { --sp-bg:#FFFFFF; --sp-ink:#1F1F1F; --sp-sub:#444746; --sp-bubble:#E9EEF6; --sp-chip:#5E5E5E; --sp-input:#F0F4F9; --sp-avatar:#188500; }
+.dark .sms-phone { --sp-bg:#131314; --sp-ink:#E3E3E3; --sp-sub:#C4C7C5; --sp-bubble:#282A2C; --sp-chip:#A8A8A8; --sp-input:#1E1F20; --sp-avatar:#188500; }
+.sms-phone__frame { background:var(--sp-bg); color:var(--sp-ink); border:8px solid #111; border-radius:2.25rem; overflow:hidden;
+  box-shadow:0 20px 40px -12px rgba(0,0,0,.25); font-family:Roboto,'Noto Sans','Noto Sans Ethiopic',system-ui,sans-serif; }
+.sms-phone__status { display:flex; justify-content:space-between; align-items:center; padding:.5rem 1.1rem .25rem; font-size:.75rem; color:var(--sp-ink); }
+.sms-phone__bar { display:flex; align-items:center; gap:.75rem; padding:.5rem .9rem .75rem; color:var(--sp-sub); }
+.sms-phone__name { font-size:1.05rem; color:var(--sp-ink); letter-spacing:0; }
+.sms-phone__avatar { width:2rem; height:2rem; border-radius:9999px; background:var(--sp-avatar); color:#fff;
+  display:inline-flex; align-items:center; justify-content:center; font-size:.95rem; font-weight:500; flex-shrink:0; }
+.sms-phone__avatar--sm { width:1.75rem; height:1.75rem; font-size:.8rem; align-self:flex-end; }
+.sms-phone__thread { padding:.25rem .75rem 1rem; }
+.sms-phone__chip { text-align:center; font-size:.7rem; color:var(--sp-chip); margin:.75rem 0 .5rem; }
+.sms-phone__group { display:flex; flex-direction:column; gap:2px; }
+.sms-phone__row { display:flex; align-items:flex-end; gap:.5rem; }
+.sms-phone__bubble { background:var(--sp-bubble); color:var(--sp-ink); margin:0; padding:.6rem .85rem; max-width:82%;
+  font-size:.9rem; line-height:1.5; border-radius:4px 20px 20px 4px; overflow-wrap:anywhere; }
+.sms-phone__bubble.is-first { border-top-left-radius:20px; }
+.sms-phone__bubble.is-last  { border-bottom-left-radius:20px; }
+      .sms-phone__compose { display:flex; align-items:center; gap:.5rem; padding:.5rem .75rem .9rem; }
+.sms-phone__plus { width:2rem; height:2rem; border-radius:9999px; display:inline-flex; align-items:center; justify-content:center;
+  color:var(--sp-sub); font-size:1.25rem; line-height:1; }
+.sms-phone__input { flex:1; background:var(--sp-input); color:var(--sp-chip); border-radius:9999px; padding:.55rem 1rem; font-size:.85rem; }
