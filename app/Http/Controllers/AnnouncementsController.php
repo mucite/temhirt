@@ -16,6 +16,7 @@ use App\Support\EthiopianPhone;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
 
 class AnnouncementsController extends Controller
@@ -102,6 +103,92 @@ class AnnouncementsController extends Controller
      * worker has already advanced to 'pending' / 'sent' stay where they
      * are; only those still 'scheduled' flip to 'cancelled'.
      */
+    /**
+     * Download the delivery record for one sent announcement as CSV: every
+     * parent it was addressed to, the exact text they were sent, its status
+     * and when it was sent. This is the school's own copy of who was told
+     * what and when, for a fee-change notice in particular, where a school
+     * may later have to show that parents were informed.
+     *
+     * The SMS log is pruned after services.sms.retention_days, so the copy
+     * only exists if the school downloads it before then; the button says
+     * so. Same auth as cancelScheduled: the principal, or the teacher who
+     * wrote the announcement. Parent phone numbers are in the file, which
+     * is why it is not open to every teacher who can see the announcement.
+     */
+    public function deliveryRecord(Request $request, string $announcement)
+    {
+        $me = $request->attributes->get('me');
+
+        $row = Announcement::where('id', $announcement)
+            ->where('school_id', $me->school_id)
+            ->where('status', 'sent')
+            ->first();
+        if (! $row) {
+            abort(404);
+        }
+        if (! $me->isPrincipal() && $row->created_by !== $me->id) {
+            abort(403);
+        }
+
+        $school = $me->school;
+        $statusLabel = function (string $status): string {
+            $key = $status === 'delivered' ? 'log.status.delivered' : "log.filter.{$status}";
+
+            return Lang::has($key) ? __($key) : $status;
+        };
+        $filename = 'temhirt-delivery-record-'.($row->sent_at ?? $row->created_at)->format('Y-m-d').'-'
+            .(Str::slug($row->title) ?: Str::limit($row->id, 8, '')).'.csv';
+
+        // A cell that starts with = + - or @ is run as a formula by Excel
+        // and Sheets. Names and message text are typed by people, so quote
+        // those with a leading apostrophe, which the spreadsheet hides.
+        $cell = fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
+        $put = fn ($out, array $cells) => fputcsv($out, array_map($cell, $cells));
+
+        return response()->streamDownload(function () use ($row, $school, $statusLabel, $put) {
+            $out = fopen('php://output', 'w');
+            // UTF-8 byte-order mark, or Excel opens the file as ANSI and
+            // every Amharic name and message turns into question marks.
+            fwrite($out, "\xEF\xBB\xBF");
+
+            $put($out, [__('ann.record.school'), $school->name]);
+            $put($out, [__('ann.record.announcement'), $row->title]);
+            $put($out, [__('ann.record.sentAt'), ec_date($row->sent_at ?? $row->created_at, 'date_time'), ($row->sent_at ?? $row->created_at)->timezone('Africa/Addis_Ababa')->format('Y-m-d H:i')]);
+            $put($out, [__('ann.record.downloadedAt'), ec_date(now(), 'date_time'), now()->timezone('Africa/Addis_Ababa')->format('Y-m-d H:i')]);
+            $put($out, []);
+            $put($out, [
+                __('ann.record.col.parent'), __('ann.record.col.phone'), __('ann.record.col.status'),
+                __('ann.record.col.sentEc'), __('ann.record.col.sentGc'), __('ann.record.col.message'),
+                __('ann.record.col.reason'),
+            ]);
+
+            SmsMessage::where('school_id', $row->school_id)
+                ->where('related_id', $row->id)
+                ->orderBy('recipient_name')
+                ->orderBy('id')
+                ->lazy(500)
+                ->each(function (SmsMessage $m) use ($out, $statusLabel, $put) {
+                    $at = $m->sent_at ?? $m->scheduled_for ?? $m->created_at;
+                    $put($out, [
+                        $m->recipient_name,
+                        // Spaced as 0911 000 111: a bare 0911000111 opens in
+                        // Excel as a number and loses its leading zero.
+                        preg_match('/^0\d{9}$/', (string) $m->recipient_phone)
+                            ? preg_replace('/^(\d{4})(\d{3})(\d{3})$/', '$1 $2 $3', $m->recipient_phone)
+                            : $m->recipient_phone,
+                        $statusLabel((string) $m->status),
+                        ec_date($at, 'date_time'),
+                        $at->copy()->timezone('Africa/Addis_Ababa')->format('Y-m-d H:i'),
+                        $m->body,
+                        $m->error_message,
+                    ]);
+                });
+
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     public function cancelScheduled(Request $request, string $announcement)
     {
         $me = $request->attributes->get('me');

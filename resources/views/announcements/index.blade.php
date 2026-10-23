@@ -65,6 +65,11 @@
         $failed = ($byStatus['failed'] ?? 0) + $otherSkipped;
         $canCancelBulk = $scheduled > 0 && ($me->isPrincipal() || $a->created_by === $me->id);
         $canFollowUp = $expired > 0 && ($me->isPrincipal() || $a->created_by === $me->id);
+        // Delivery record download: same people as cancel, and only once
+        // there are SMS rows to put in it (they are pruned after the
+        // retention window, so an old announcement has nothing to export).
+        $canDownloadRecord = ($me->isPrincipal() || $a->created_by === $me->id)
+            && $delivered + $scheduled + $cancelled + $expired + $failed + $pending > 0;
       @endphp
       <x-card>
         <div class="flex items-start justify-between gap-3 mb-1">
@@ -157,6 +162,17 @@
             {{ __('ann.list.viewLog') }} →
           </a>
         </div>
+        @if ($canDownloadRecord)
+          <div class="mt-3 pt-3 border-t border-[var(--color-border-soft)] flex items-center gap-3 flex-wrap">
+            <x-button variant="secondary" size="sm" :href="route('announcements.deliveryRecord', $a->id)">
+              <x-icon name="download" class="w-4 h-4" />
+              {{ __('ann.record.download') }}
+            </x-button>
+            <span class="text-xs text-[var(--color-ink-subtle)]">
+              {{ __('ann.record.keepUntil', ['date' => ec_date(($a->sent_at ?? $a->created_at)->copy()->addDays((int) config('services.sms.retention_days', 90)), 'long')]) }}
+            </span>
+          </div>
+        @endif
       </x-card>
     @endforeach
   </div>
