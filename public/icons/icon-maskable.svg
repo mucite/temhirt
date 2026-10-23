@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Same mark as the header logo: white ት (Noto Sans Ethiopic) on black,
+       glyph at the logo's 18/32 size. Outline, not text, so it renders
+       the same with or without the font installed. -->
   <rect width="512" height="512" fill="#000000"/>
-  <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle"
-        font-family="'Noto Sans Ethiopic', 'Nyala', 'Kefa', sans-serif" font-size="220" fill="#FFFFFF">ት</text>
+  <path fill="#FFFFFF" transform="translate(169.46 371.78) scale(0.28800 -0.28800)" d="M262 0V553Q182 556 138.0 597.0Q94 638 94 728V804H185V736Q185 671 210.0 649.0Q235 627 287 627H353V0ZM15 328 49 483H552L586 328H566Q536 328 512.5 350.5Q489 373 478 410H123Q113 373 89.0 350.5Q65 328 35 328Z"/>
 </svg>

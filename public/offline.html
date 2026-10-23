@@ -25,12 +25,8 @@
       text-align: center;
     }
     .logo {
-      width: 64px; height: 64px; border-radius: 0;
-      background: #000000; color: #FFFFFF;
-      display: inline-flex; align-items: center; justify-content: center;
-      font-family: "Noto Sans Ethiopic", "Nyala", "Kefa", sans-serif;
-      font-size: 42px; font-weight: 600;
-      margin-bottom: 20px;
+      display: block; width: 64px; height: 64px;
+      margin: 0 auto 20px;
     }
     h1 { font-size: 20px; margin: 0 0 8px; font-weight: 600; }
     p  { font-size: 14px; opacity: .75; margin: 0 0 20px; line-height: 1.5; }
@@ -44,7 +40,7 @@
 </head>
 <body>
   <div class="card">
-    <div class="logo">ት</div>
+    <img class="logo" src="/icons/icon.svg" alt="" width="64" height="64">
     <h1>You're offline</h1>
     <p>Temhirt needs the internet to load fresh attendance and student data. Check your connection and try again.</p>
     <button onclick="location.reload()">Retry</button>

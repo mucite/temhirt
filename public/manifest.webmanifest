@@ -1,7 +1,7 @@
 {
-  "name": "Temhirt by Easymaz — School-Parent SMS",
+  "name": "Temhirt by Easymaz",
   "short_name": "Temhirt",
-  "description": "Attendance, grades, and parent SMS for Ethiopian schools.",
+  "description": "Parent SMS for Ethiopian private schools: attendance, grades, fees.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",

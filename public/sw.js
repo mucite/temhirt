@@ -19,7 +19,7 @@
  * Bump CACHE_VERSION on any change to this file or the precache list to
  * force every client to drop the old caches on next activation.
  */
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const STATIC_CACHE  = `temhirt-static-${CACHE_VERSION}`;
 const SHELL_CACHE   = `temhirt-shell-${CACHE_VERSION}`;
 
