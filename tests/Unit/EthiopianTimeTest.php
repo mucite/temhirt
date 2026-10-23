@@ -58,7 +58,7 @@ class EthiopianTimeTest extends TestCase
         $vars = ['title' => 'የወላጆች ስብሰባ', 'date' => '2026-09-26', 'time' => '09:00', 'schoolName' => 'Bole Primary'];
 
         $am = Templates::render('announce_event', $vars, 'am');
-        $this->assertStringContainsString('ጠዋት 3:00 ይካሄዳል', $am);
+        $this->assertStringContainsString('ጠዋት 3:00።', $am);
         $this->assertStringNotContainsString('09:00', $am);
 
         $this->assertStringContainsString('at 09:00', Templates::render('announce_event', $vars, 'en'));

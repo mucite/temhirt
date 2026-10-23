@@ -73,6 +73,19 @@ final class SmsService
     }
 
     /**
+     * Template variables plus the `signSchool` flag Templates reads: false
+     * when the school sends from its own sender ID, so the SMS doesn't
+     * spend part of its one-segment budget repeating the name the parent
+     * already sees as the sender. See Templates::sign().
+     */
+    public function withSignature(string $schoolId, array $variables): array
+    {
+        return $variables + [
+            'signSchool' => $this->school($schoolId)?->effectiveSmsSender() === null,
+        ];
+    }
+
+    /**
      * Centralized "no sender allocated" logger. Every call site that
      * refuses a send because resolveSender() returned null calls this
      * exactly once per refusal — so production operators get one
@@ -670,6 +683,7 @@ final class SmsService
         ?string $relatedId = null,
         ?string $sentBy = null,
     ): array {
+        $variables = $this->withSignature($schoolId, $variables);
         $body = Templates::render($templateId, $variables, $language);
         // What is kept: the same text with a verification or reset code masked. $body, unmasked,
         // is what the gateway sends.
@@ -1424,6 +1438,7 @@ final class SmsService
         ?string $relatedId = null,
         ?string $sentBy = null,
     ): array {
+        $variables = $this->withSignature($schoolId, $variables);
         $normalized = collect($recipients)->map(fn ($r) => [
             'name' => $r['name'],
             // Permissive fallback to E.164 for non-canonical shapes — see
@@ -1754,6 +1769,7 @@ final class SmsService
         array $sharedVars = [],
         ?string $sentBy = null,
     ): array {
+        $sharedVars = $this->withSignature($schoolId, $sharedVars);
         $normalized = collect($recipients)->map(fn ($r) => [
             'name' => $r['name'],
             // Permissive fallback to E.164 for non-canonical shapes — see

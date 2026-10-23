@@ -431,6 +431,7 @@ class AnnouncementsController extends Controller
         $extra = session('ann.draft.'.$draft->id, []);
 
         [$templateId, $vars] = $this->compileTemplate($draft, $school, $extra);
+        $vars = app(SmsService::class)->withSignature($school->id, $vars);
 
         // Render in BOTH languages so the principal sees both.
         $previews = [

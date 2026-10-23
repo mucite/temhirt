@@ -42,11 +42,13 @@ return [
         // — BillingGate::monthlyMessageAllowance() and friends — because
         // "segment" is a telecoms term no principal should have to learn.
         //
-        // 2 is the measured average across every send site for a normal
-        // Amharic template mix (UCS-2: 70 characters per segment, 67 once
-        // multipart, and every parent-facing template but announce_general
-        // is longer than that). Changing it changes advertised message
-        // counts — not what is enforced, and not what anything costs.
+        // 2 was the measured average when the Amharic templates ran past
+        // 70 characters (UCS-2: 70 per segment, 67 once multipart). The
+        // templates now fit one segment with typical names, so the real
+        // average should fall towards 1 plus whatever free text adds;
+        // re-measure from sms_messages.segments before lowering this.
+        // Changing it changes advertised message counts — not what is
+        // enforced, and not what anything costs.
         'tier' => env('SMS_TIER', 'small'),         // small | medium | enterprise
         'unit_cost_etb' => (float) env('SMS_UNIT_COST_ETB', 0.345),
         'avg_segments' => (float) env('SMS_AVG_SEGMENTS', 2),

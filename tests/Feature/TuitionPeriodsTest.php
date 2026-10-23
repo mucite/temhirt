@@ -257,7 +257,7 @@ class TuitionPeriodsTest extends TestCase
 
         $body = TenantContext::runWithout(fn () => SmsMessage::where('related_id', $s->id)->value('body'));
         $this->assertStringContainsString('Meskerem, Tikimt', $body);
-        $this->assertStringContainsString('ጠቅላላ 7,000 ብር', $body);
+        $this->assertStringContainsString('7,000 ብር አልተከፈለም', $body);
     }
 
     public function test_the_total_is_left_out_when_a_period_has_no_amount(): void

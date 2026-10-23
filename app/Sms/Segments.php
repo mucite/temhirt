@@ -13,12 +13,13 @@ namespace App\Sms;
  *   GSM-7  (Latin, the default alphabet)  160 chars, 153 when multipart
  *   UCS-2  (anything else, incl. Fidel)    70 chars,  67 when multipart
  *
- * Every parent-facing template in App\Sms\Templates except
- * announce_general renders past 70 characters in Amharic, so the normal
- * message is two segments — and an announcement composed at the
- * validator's ceiling (255-char title + 500-char body) is twelve. That
- * is why the billing caps count what this returns rather than counting
- * rows: a message cap cannot bound a segment bill.
+ * The templates in App\Sms\Templates are worded to fit one segment with
+ * typical names (SmsTemplatesTest holds them to it), but free text does
+ * not: an announcement composed at the validator's ceiling (255-char
+ * title + 500-char body) is twelve, and a multi-subject grade summary or
+ * a long teacher note runs to two or more. That is why the billing caps
+ * count what this returns rather than counting rows: a message cap
+ * cannot bound a segment bill.
  *
  * Pure functions, no Laravel dependencies — same rule as Templates.
  */

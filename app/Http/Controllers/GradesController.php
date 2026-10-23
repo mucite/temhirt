@@ -243,7 +243,7 @@ class GradesController extends Controller
             $classAvg = (int) round((float) ($row->a ?? 0));
             $classAvgSuffix = $count >= 3
                 ? ($student->parent_language === 'am'
-                    ? " የክፍሉ አማካኝ: {$classAvg}።"
+                    ? " የክፍል አማካኝ {$classAvg}።"
                     : " Class avg: {$classAvg}.")
                 : '';
 
