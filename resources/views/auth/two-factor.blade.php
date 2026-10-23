@@ -9,7 +9,7 @@
        and picking its own canonical) while still following the links out
        to the pages that should rank. --}}
   <meta name="robots" content="noindex,follow">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="{{ brand_icon('/favicon.svg') }}" type="image/svg+xml">
   @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-ink)] antialiased">

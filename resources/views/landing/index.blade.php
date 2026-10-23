@@ -76,8 +76,8 @@
     'ogImage'     => $imageUrl,
   ])
 
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/favicon.svg">
+  <link rel="icon" href="{{ brand_icon('/favicon.svg') }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ brand_icon('/icons/icon-192.png') }}">
 
   {{-- Fonts (Inter + Lora) are self-hosted via @fontsource and bundled
        into resources/css/app.css. No third-party connection on first

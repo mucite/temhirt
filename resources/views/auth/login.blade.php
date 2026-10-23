@@ -22,9 +22,9 @@
     'description' => $pageDescription,
     'url'         => \App\Support\Seo::route('login'),
   ])
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="{{ brand_icon('/favicon.svg') }}" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="{{ brand_icon('/icons/icon-192.png') }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Temhirt">
   <meta name="mobile-web-app-capable" content="yes">

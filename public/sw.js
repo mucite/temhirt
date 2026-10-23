@@ -19,16 +19,16 @@
  * Bump CACHE_VERSION on any change to this file or the precache list to
  * force every client to drop the old caches on next activation.
  */
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const STATIC_CACHE  = `temhirt-static-${CACHE_VERSION}`;
 const SHELL_CACHE   = `temhirt-shell-${CACHE_VERSION}`;
 
 const SHELL_ASSETS = [
   '/offline.html',
   '/manifest.webmanifest',
-  '/icons/icon.svg',
-  '/icons/icon-maskable.svg',
-  '/favicon.svg',
+  '/icons/icon.svg?v=2',
+  '/icons/icon-maskable.svg?v=2',
+  '/favicon.svg?v=2',
 ];
 
 self.addEventListener('install', (event) => {

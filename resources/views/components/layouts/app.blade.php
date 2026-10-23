@@ -13,11 +13,11 @@
   <meta name="theme-color" content="#0A0A0A" media="(prefers-color-scheme: dark)">
   <title>{{ $title ?? __('common.appName') }} · Temhirt by Easymaz</title>
 
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="{{ brand_icon('/favicon.svg') }}" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   {{-- iOS Safari refuses SVG for apple-touch-icon. PNG mandatory for the
        "Add to Home Screen" badge to render at all. --}}
-  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="{{ brand_icon('/icons/icon-192.png') }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Temhirt">

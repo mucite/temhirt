@@ -57,7 +57,7 @@
     'url'         => $pageUrl,
     'ogType'      => 'article',
   ])
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="{{ brand_icon('/favicon.svg') }}" type="image/svg+xml">
   @vite(['resources/css/app.css', 'resources/js/app.js'])
 
   @php
